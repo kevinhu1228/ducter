@@ -22,9 +22,9 @@ describe("the waiting words", () => {
   });
 
   test("a settled hand-off reads as no longer needed, with the PR's own why", () => {
-    expect(TABLES.zh["handoff.settled"]).toBe("用不着了：%s");
-    expect(TABLES.zh["handoff.settled.merged"]).toBe("PR 已合并");
-    expect(TABLES.zh["handoff.settled.closed"]).toBe("PR 已关闭");
-    expect(TABLES.en["handoff.settled"]).toBe("No longer needed: %s");
+    expect(TABLES.zh["handoff.settled"]).toBe("%s %s，%s 不用再管了");
+    expect(TABLES.zh["handoff.settled.merged"]).toBe("已合并");
+    expect(TABLES.zh["handoff.settled.closed"]).toBe("已关闭");
+    expect(TABLES.en["handoff.settled"]).toBe("%s %s, so %s has nothing left to do");
   });
 });

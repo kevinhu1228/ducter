@@ -47,6 +47,7 @@ type ntLogin struct {
 	// failed; via: what it last asked (再试一次 asks it again); nogh: gh
 	// can't be put there (再看看).
 	todos      bool
+	dev        bool // D1145: on a computer's own card (ghrow.go)
 	install    *protocol.GhInstallPlan
 	installing bool
 	progress   float64
@@ -299,6 +300,7 @@ func (a *App) gitLoginState(r protocol.ServerFrame) {
 	case "signed_in", "signed_out", "no_gh":
 		nt.gh[key] = r
 	}
+	a.heardGitHub(key, r)
 	g := a.loginOf(r.ClientID)
 	if g == nil {
 		return
@@ -329,6 +331,10 @@ func (a *App) gitLoginState(r protocol.ServerFrame) {
 			a.todos.connected = r.Account
 			return
 		}
+		if g.dev {
+			a.ghr.login = nil // its row says as whom
+			return
+		}
 		nt.login = nil
 		nt.ghDone = a.L.T("newtask.gh.done", name, r.Account)
 		// A clone that failed for access goes again, now that it can.
@@ -343,13 +349,13 @@ func (a *App) gitLoginState(r protocol.ServerFrame) {
 		switch {
 		case r.GhInstall != nil:
 			g.phase, g.install, g.err, g.cid = "offer", r.GhInstall, "", ""
-		case g.todos:
+		case g.todos || g.dev:
 			g.phase, g.err, g.cid, g.nogh = "failed", a.L.T("newtask.gh.nogh", name), "", true
 		default:
 			nt.login = nil
 		}
 	case "signed_out":
-		if g.phase != "token" && !g.todos {
+		if g.phase != "token" && !g.todos && !g.dev {
 			nt.login = nil
 		}
 	default:
@@ -389,14 +395,20 @@ func (a *App) loginOf(cid string) *ntLogin {
 	if g := a.nt.login; g != nil && g.cid == cid {
 		return g
 	}
+	if g := a.ghr.login; g != nil && g.cid == cid {
+		return g
+	}
 	return nil
 }
 
 // dropLogin closes that sign-in panel.
 func (a *App) dropLogin(g *ntLogin) {
-	if g.todos {
+	switch {
+	case g.todos:
 		a.todos.login = nil
-	} else {
+	case g.dev:
+		a.ghr.login = nil
+	default:
 		a.nt.login = nil
 	}
 }
@@ -477,7 +489,7 @@ func (a *App) cancelGitLogin(g *ntLogin) {
 // sign-in already in flight with the same code; install joins the one
 // running).
 func (a *App) resendGitLogin() {
-	for _, g := range []*ntLogin{a.nt.login, a.todos.login} {
+	for _, g := range []*ntLogin{a.nt.login, a.todos.login, a.ghr.login} {
 		if g == nil || g.cid == "" {
 			continue
 		}
@@ -560,7 +572,7 @@ func (a *App) loginPanel(c *ui.Context, g *ntLogin, key string) {
 		uiText(c.Key(key+k), s).FontSize(t.XS).TextColor(col).LineHeight(a.leading(1.5)).Padding(t.S1, t.S3)
 	}
 	codeSize := t.XL
-	if g.todos {
+	if g.todos || g.dev {
 		codeSize = t.XXL
 	}
 	switch g.phase {

@@ -278,7 +278,7 @@ func (a *App) taskBody(c *ui.Context, task *store.Task) {
 				top = t.S5
 			}
 			if i == n-1 {
-				bottom = t.S6
+				bottom = t.S4
 			}
 			// D457: compact, the turns close up.
 			if a.compact() {
@@ -376,20 +376,17 @@ func (a *App) taskHead(c *ui.Context, task *store.Task, m *taskMemo) {
 }
 
 // taskTail is what comes after the turns: what the user sent that the Log
-// has yet to carry, the end line, then the task's changes, what it did
-// outside, and how a keep-going loop checks.
+// has yet to carry, the end line, then the task's changes and one row for
+// what it sent out (D1138: nothing else stands after the end).
 func (a *App) taskTail(c *ui.Context, task *store.Task, m *taskMemo) {
 	t := a.T
 	// A gap stands between parts that show, never above an empty one: an
 	// empty end and an empty wait's facts made a band of nothing (S6 each)
 	// between the last step and what went out.
-	ui.Column(c.Key("tailcol")).Gap(t.S6).MinWidth(0).Children(func() {
+	ui.Column(c.Key("tailcol")).Gap(t.S4).MinWidth(0).Children(func() {
 		if !a.tailEndShows(task, m) {
 			a.changes(c, task)
 			a.outsideActs(c, task)
-			if task.Card != nil && task.Card.Until != nil {
-				a.waitFacts(c, task)
-			}
 			return
 		}
 		ui.Column(c.Key("end")).Gap(t.S5).MinWidth(0).Children(func() {
@@ -416,15 +413,14 @@ func (a *App) taskTail(c *ui.Context, task *store.Task, m *taskMemo) {
 				})
 			}
 			a.endLine(c, task, m)
-			a.handoffNote(c, task)
+			if handoffStands(task, m) {
+				a.handoffNote(c, task)
+			}
 		})
 		// D530: where its files are lives in the header's place and in 看细节,
 		// never as a raw path in the transcript.
 		a.changes(c, task)
 		a.outsideActs(c, task)
-		if task.Card != nil && task.Card.Until != nil {
-			a.waitFacts(c, task)
-		}
 	})
 }
 
@@ -436,13 +432,37 @@ func (a *App) tailEndShows(task *store.Task, m *taskMemo) bool {
 			return true
 		}
 	}
-	if len(a.waitingTaskSends(task.ID)) > 0 || task.Card != nil && task.Card.Handoff != nil {
+	if len(a.waitingTaskSends(task.ID)) > 0 || handoffStands(task, m) {
 		return true
 	}
 	if m.working && m.inTurn {
 		return a.workingLineShows(task, m.turns, m.blocks)
 	}
 	return a.S.WaiterFor(task.ID) != nil && task.Attention() != protocol.NeedsYou && !finished(task)
+}
+
+// handoffStands (D1138): the hand-off's line stands at rest, never under work
+// going on; one that is over goes with the person's next words.
+func handoffStands(task *store.Task, m *taskMemo) bool {
+	if task.Card == nil || task.Card.Handoff == nil || m.working && m.inTurn {
+		return false
+	}
+	h := task.Card.Handoff
+	switch h.State {
+	case "given", "unclaimed", "taken":
+		return true
+	}
+	for i := len(m.turns) - 1; i >= 0; i-- {
+		if p := m.turns[i].Prompt; p != nil && p.K == "you" {
+			for j := len(task.Events) - 1; j >= 0; j-- {
+				if task.Events[j].Seq == p.Seq {
+					return !store.ParseTime(task.Events[j].TS).After(store.ParseTime(h.At))
+				}
+			}
+			break
+		}
+	}
+	return true
 }
 
 // D609: the one quiet line under the task's last report: given → taken → its outcome. No card,
@@ -482,7 +502,11 @@ func (a *App) handoffNote(c *ui.Context, task *store.Task) {
 		if h.SettledBy == "merged" {
 			why = "handoff.settled.merged"
 		}
-		key, args = "handoff.settled", []any{a.L.T(why)}
+		ref := gist
+		if i := strings.LastIndex(h.Item.Ref, "#"); i >= 0 {
+			ref = h.Item.Ref[i:]
+		}
+		key, args = "handoff.settled", []any{ref, a.L.T(why), h.To}
 	}
 	uiText(c.Key("handoff:"+h.ID), autospace(a.L.T(key, args...))).FontSize(t.SM).TextColor(t.InkSoft).LineHeight(a.leading(1.6))
 }
@@ -564,7 +588,7 @@ func (a *App) waitLine2(c *ui.Context, task *store.Task, w *protocol.Waiter) {
 		}
 		ui.Column(c.Key("waitdetail")).Gap(t.S3).Padding(t.S2, 0, t.S1, 22).MinWidth(0).Children(func() {
 			// When it last looked is said under how often (waitCadence).
-			a.waitRows(c, task, false, row, value)
+			a.waitRows(c, task, row, value)
 		})
 	})
 }
@@ -756,12 +780,14 @@ func (a *App) savedLine(c *ui.Context, task *store.Task, b *Block) {
 func (a *App) jumpToLatest(c *ui.Context, ls *ui.ListState) {
 	t := a.T
 	label := a.L.T("jump.latest")
-	b := ui.Box(c.Key("jumpbtn")).Absolute().Bottom(t.S3).LeftPercent(50).Margin(0, 0, 0, -t.ControlMD/2).Size(t.ControlMD, t.ControlMD).Radius(t.ControlMD/2).Background(t.Surface).
-		Shadow(0, t.Raised.Y, t.Raised.Blur, 0, t.Raised.Color).Cursor(ui.CursorPointer).Role(ui.RoleButton).Focusable().Label(label).Tooltip(label)
-	b.Draw(drawDown(t.InkSoft))
-	if b.Clicked() {
-		ls.ScrollToEnd()
-	}
+	atColumnEnd(c, "jump", t.S3, t.S5, func() {
+		b := ui.Box(c.Key("jumpbtn")).Size(t.ControlMD, t.ControlMD).Radius(t.ControlMD/2).Background(t.Surface).
+			Shadow(0, t.Raised.Y, t.Raised.Blur, 0, t.Raised.Color).Cursor(ui.CursorPointer).Role(ui.RoleButton).Focusable().Label(label).Tooltip(label)
+		b.Draw(drawDown(t.InkSoft))
+		if b.Clicked() {
+			ls.ScrollToEnd()
+		}
+	})
 }
 
 // ---------- the locator (D271, D284) ----------
@@ -1421,7 +1447,6 @@ func (a *App) taskHeadCompact(c *ui.Context, task *store.Task, m *taskMemo) {
 			if d := a.S.PendingDecision(task.ID); d != nil && (d.Resolved != nil || d.Pending != "") {
 				a.decisionAnswered(c, d)
 			}
-			a.switchSheet(c, task)
 			if !finished(task) {
 				a.handsetTaskLine(c, task)
 			}

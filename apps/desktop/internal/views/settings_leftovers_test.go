@@ -204,7 +204,7 @@ func TestSetFindWhereFilesAreKept(t *testing.T) {
 }
 
 // TestSettingsLeftoversShots draws the after of each leftover on the Mac: the Look tiles with the
-// keyboard's focus moved by an arrow, the Switch sheet's refused move, and Memory landed on by
+// keyboard's focus moved by an arrow, the refused move, and Memory landed on by
 // 文件存到哪; 1000 and 1400, zh and en, light and dark, 2x, with a 2x crop of each. Only with
 // DUCTER_SHOTS_DIR set.
 func TestSettingsLeftoversShots(t *testing.T) {
@@ -252,7 +252,7 @@ func TestSettingsLeftoversShots(t *testing.T) {
 					d539Crop(t, tt, w, image.Rect(267+16, int(r.Y)-150, min(w-16, 267+16+560), int(r.Y)+60), name+"-crop@2x")
 				}
 
-				// The Switch sheet's refused move.
+				// The card's refused move.
 				ta, _, tt2 := newTaskApp(t, lang)
 				ta.Local.SetAppearance(paper)
 				tt2 = ui.NewTesterWith(ta.View, w, 1000, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})

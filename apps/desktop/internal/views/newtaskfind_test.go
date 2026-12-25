@@ -40,7 +40,7 @@ func TestNewTaskReportedCopy(t *testing.T) {
 
 func TestNewTaskFindAFolder(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
-		app, sent, tt := tuneAppUI(t, lang, []protocol.PlaceChoice{tuneHelRepo, tuneNone}, tuneCandsAtHel())
+		app, sent, tt := tuneAppUI(t, lang, []protocol.PlaceChoice{tuneHelBare, tuneNone}, tuneCandsAtHel())
 		L := app.L
 		app.nt.words = map[i18n.Lang]string{i18n.ZH: "给博客加一个 RSS", i18n.EN: "Add an RSS feed to the blog"}[lang]
 		rows, _ := app.ntCands(app.S.NewTaskOptions.Candidates)

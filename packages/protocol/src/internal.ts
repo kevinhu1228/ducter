@@ -209,6 +209,11 @@ export interface CoreApi {
    * Undefined for every other task, or when the Auto names none. Absent in tests and stubs.
    */
   pushAllowFor?(taskId: string, forAuto?: string): string[] | undefined;
+  /** D1135: the person's goal a task about to open is part of, from facts its door knows (goal.ts). Absent in tests and stubs. */
+  goalFor?(taskId: string, input: { brief: string; origin?: "you"; from?: string; adopt?: unknown; untrusted?: unknown; goalFrom?: import("./goal.ts").GoalFrom }): string | undefined;
+  /** D1135: the partner's turn began, woken by these events; its goal, for its own question. */
+  goalTurn?(persona: string, seqs: number[]): void;
+  goalOfTurn?(seqs: number[]): string | undefined;
   /** D1119: a round of an Auto with a goal whose every open question holds one item only (D1117): it may
    *  report done with them open. Absent in tests and stubs (then: an open question always refuses done). */
   askedAside?(taskId: string): boolean;
@@ -835,7 +840,7 @@ export interface ConnectionsApi {
   /** Runs a read. A write is refused here: it needs stage() and the user's Go. */
   read(who: ConnectionCaller, connection: string, action: string, input: unknown, account?: string): Promise<ConnectionOutcome>;
   /** Records a write that waits for Go on decisionId (the partner made the card). */
-  stage(connection: string, action: string, input: unknown, decisionId: string, account?: string, o?: { wake?: "always" | "fail" | "none" | "quietDone" }): { ok: true; callId: string; write: { connection: string; action: string } } | { ok: false; error: string };
+  stage(connection: string, action: string, input: unknown, decisionId: string, account?: string, o?: { wake?: "always" | "fail" | "none" | "quietDone"; /** D1134: the task that asked: the outcome goes to it. */ taskId?: string }): { ok: true; callId: string; write: { connection: string; action: string }; /** D1134: the files that go with it, for the card. */ media?: import("./media.ts").MediaRef[] } | { ok: false; error: string };
   /** Runs the write staged on decisionId, once, only if the user said Go. */
   runApproved(decisionId: string): Promise<ConnectionOutcome>;
   /**
@@ -874,6 +879,8 @@ export interface ConnectionsApi {
    * (a restart inside its window) is recorded failed, never sent on its own; how many.
    */
   recoverWords?(): number;
+  /** D1134: at a start: a task's write whose Go was given and whose outcome a restart lost: recorded as not known, never run again. */
+  recoverTaskWrites?(): number;
   /** D832 (research/271 §4.1): 撤回 / Undo inside the window: true when it was still waiting (nothing sent). */
   undoWords?(callId: string): boolean;
 }
@@ -1314,12 +1321,12 @@ export interface Runner {
   // adopt (D299): a session the person ran in their own agent outside Ducter, carried on as this
   // task in its own folder: its conversation (the person's words and the agent's) goes into the
   // task's history; the same agent resumes it by id, another agent starts from what it said.
-  openTask(input: { persona: string; title: string; brief: string; place?: Place; project?: string; /** D654 private research, 2026-11-27 §3.2): core's project identity, stamped at open. */ projectKey?: string; projectName?: string; projectGroup?: "computer" | "none"; harness?: string; model?: string; effort?: string; language?: LangTag; origin?: "you"; needs?: TaskNeeds; workKind?: WorkKind; media?: MediaRef[]; from?: string; fromStep?: number; fromCommit?: string; adopt?: AdoptSession; /** D476 */ bound?: import("./index.ts").TaskBound; /** D479 */ replaces?: string; /** D522: the to-do's number(s) its branch starts with (`11028`, `11028-11029`) */ todo?: string; /** D770: a run nobody asked for in the moment (a routine's, a Keep's): never on an agent that works only when asked (D594) */ unattended?: true; /** D780: its brief carries untrusted content (set by code) */ untrusted?: import("./untrusted.ts").TaskUntrusted; /** D890: an Auto's Ready check: it changes nothing outside its scratch folder */ readyCheck?: true; /** D939 (research/304 row 16): work for an Auto (its run, or an item opened for it): never in the person's own copy of a repository; it clones fresh in its scratch folder */ forAuto?: string }): Promise<TaskCard>;
+  openTask(input: { persona: string; title: string; brief: string; place?: Place; project?: string; /** D654 private research, 2026-11-27 §3.2): core's project identity, stamped at open. */ projectKey?: string; projectName?: string; projectGroup?: "computer" | "none"; harness?: string; model?: string; effort?: string; language?: LangTag; origin?: "you"; needs?: TaskNeeds; workKind?: WorkKind; media?: MediaRef[]; from?: string; fromStep?: number; fromCommit?: string; adopt?: AdoptSession; /** D476 */ bound?: import("./index.ts").TaskBound; /** D479 */ replaces?: string; /** D522: the to-do's number(s) its branch starts with (`11028`, `11028-11029`) */ todo?: string; /** D770: a run nobody asked for in the moment (a routine's, a Keep's): never on an agent that works only when asked (D594) */ unattended?: true; /** D780: its brief carries untrusted content (set by code) */ untrusted?: import("./untrusted.ts").TaskUntrusted; /** D890: an Auto's Ready check: it changes nothing outside its scratch folder */ readyCheck?: true; /** D939 (research/304 row 16): work for an Auto (its run, or an item opened for it): never in the person's own copy of a repository; it clones fresh in its scratch folder */ forAuto?: string; /** D1135: what its door knows of where the work came from */ goalFrom?: import("./goal.ts").GoalFrom }): Promise<TaskCard>;
   // Optional (D120, ack and go): open a task while its brief is still being written. The card,
   // the place and the session start now; the brief becomes the session's first turn when it
   // settles. If it rejects, the task is dropped before it did anything.
   // media (D206): settles with the brief (the call's last part), the pictures the brief carries.
-  openTaskEarly?(input: { persona: string; title: string; place?: Place; project?: string; harness?: string; model?: string; language?: LangTag; needs?: TaskNeeds; workKind?: WorkKind }, brief: Promise<string>, media?: Promise<MediaRef[]>): Promise<TaskCard>;
+  openTaskEarly?(input: { persona: string; goalFrom?: import("./goal.ts").GoalFrom; title: string; place?: Place; project?: string; harness?: string; model?: string; language?: LangTag; needs?: TaskNeeds; workKind?: WorkKind }, brief: Promise<string>, media?: Promise<MediaRef[]>): Promise<TaskCard>;
   // Logs the text as task_event {role:"user", from, clientId} before delivering it.
   // media (D206): pictures that go with the text (an agent that can't see them gets a line saying so).
   // conversation: the partner's own words in the conversation (task_send), the only partner-origin
@@ -1497,7 +1504,7 @@ export interface PlacesPort {
   /** D120's early open: a place on this computer that is that repository now (read at once, no git). */
   quick(place: Place, remote?: string): boolean;
   /** Why a task couldn't start and the fixes, in the task's language (the runner asks before it marks it failed). */
-  cantStart(taskId: string, p: { why: import("./index.ts").CantStart["why"]; path: string; device: string; /** #363: it had run and couldn't carry on (没能接着做). */ resume?: boolean }): Promise<import("./index.ts").CantStart & { line: string }>;
+  cantStart(taskId: string, p: { why: import("./index.ts").CantStart["why"]; path: string; device: string; /** D1127: its download broke off. */ download?: boolean; /** D1127: git couldn't make its working copy. */ copy?: boolean; /** #363: it had run and couldn't carry on (没能接着做). */ resume?: boolean }): Promise<import("./index.ts").CantStart & { line: string }>;
   /** 再试一次 / 在 X 上做 / 拉一份到这里 on a task that couldn't start: the place it starts in now. */
   replan(taskId: string, how: { action: "reopen" | "start_at" | "clone_here" | "clear_lock"; device?: string }, by?: "ducter" | "person"): Promise<{ ok: true; place: Place } | { ok: false; message: string }>;
   /**
@@ -1506,6 +1513,8 @@ export interface PlacesPort {
    * computer it leaves (a Windows path means nothing on a Mac). undefined: its origin isn't known.
    */
   moveTarget?(taskId: string, device: string): Promise<{ ok: true; place: Place } | { ok: false; message: string } | undefined>;
+  /** D1127: the home's own copy of the repository at this address, the one to use, when it has any. */
+  ownCopy?(address: string): Promise<{ path: string; defaultBranch?: string } | undefined>;
   /** D476: the person's word on where this task's work runs (its own words, and the task it carries on). */
   boundOf?(taskId: string): import("./index.ts").TaskBound | undefined;
   /** D476: a computer's name, for words (its device id; "local" for the home). */

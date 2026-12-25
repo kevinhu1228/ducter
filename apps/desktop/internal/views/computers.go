@@ -87,7 +87,7 @@ func (a *App) fold() folding {
 	if a.S.Reach == nil {
 		return f
 	}
-	key := func(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
+	key := computer.Key // D1139: one computer by any of its names (D310), as on the web
 	workers := map[string]string{}
 	for i := range a.S.Devices {
 		dv := &a.S.Devices[i]
@@ -123,6 +123,21 @@ func (a *App) fold() folding {
 		f.members[owner] = append(f.members[owner], cl)
 	}
 	return f
+}
+
+// goesWith is what removing a card's computer cuts off with it (D1139): its
+// app window and its command line, so the computer doesn't come back as a
+// card of what is left. The window in use is kept, and here says so.
+func (a *App) goesWith(card, comp string) (ids []string, here bool) {
+	mine := comp != "" && a.isThisMac(comp)
+	for _, cl := range a.fold().members[card] {
+		if mine && !isCLI(cl) {
+			here = true
+			continue
+		}
+		ids = append(ids, cl.ID)
+	}
+	return ids, here
 }
 
 // lastReach names the newest phone or window that reaches Ducter (a

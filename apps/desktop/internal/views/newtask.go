@@ -37,6 +37,8 @@ type newTaskState struct {
 	placeKey  string
 	prefill   *protocol.Place
 	placeOpen bool
+	// clonePlace (D1142) is the chosen repo on a computer with no copy yet: its code goes there first.
+	clonePlace *protocol.PlaceChoice
 	// branch is the picked base branch ("" = the repo's default);
 	// branchOpen shows the branch list.
 	branch     string
@@ -216,6 +218,9 @@ func (a *App) newTaskPlaces() []protocol.PlaceChoice {
 			places = append([]protocol.PlaceChoice{{Place: *nt.prefill, Name: lastPath(placePath(*nt.prefill))}}, places...)
 		}
 	}
+	if k := nt.clonePlace; k != nil {
+		places = append([]protocol.PlaceChoice{*k}, places...)
+	}
 	if len(places) == 0 || places[len(places)-1].Place.Kind != "none" {
 		places = append(places, protocol.PlaceChoice{Place: protocol.Place{Kind: "none"}})
 	}
@@ -229,6 +234,11 @@ func (a *App) chosenPlace(places []protocol.PlaceChoice) protocol.PlaceChoice {
 			if placeKey(p.Place) == a.nt.placeKey {
 				return p
 			}
+		}
+	}
+	for _, p := range places {
+		if p.Place.Clone == "" {
+			return p
 		}
 	}
 	return places[0]
@@ -405,7 +415,7 @@ func (a *App) StartNewTask(again ...bool) bool {
 	place := a.chosenPlace(a.newTaskPlaces())
 	switch place.Place.Kind {
 	case "repo":
-		p := protocol.Place{Kind: "repo", Device: place.Place.Device, RepoPath: place.Place.RepoPath}
+		p := protocol.Place{Kind: "repo", Device: place.Place.Device, RepoPath: place.Place.RepoPath, Clone: place.Place.Clone}
 		if nt.branch != "" && nt.branch != place.DefaultBranch {
 			p.BaseBranch = nt.branch
 		}
@@ -977,8 +987,9 @@ func (a *App) branchPill(c *ui.Context, p protocol.PlaceChoice) {
 	})
 }
 
-// computerPill is the computer, only when the choice is real (D157): No
-// folder with two or more computers that run tasks.
+// computerPill is the computer, only when the choice is real (D157): two
+// or more computers that run tasks, for No folder and for a repo (D1142:
+// any of them, one without a copy gets the code first).
 func (a *App) computerPill(c *ui.Context, place protocol.PlaceChoice) {
 	t := a.T
 	nt := &a.nt
@@ -986,7 +997,7 @@ func (a *App) computerPill(c *ui.Context, place protocol.PlaceChoice) {
 	if o := a.S.NewTaskOptions; o != nil {
 		cands = o.Candidates
 	}
-	if place.Place.Kind != "none" || !a.manyComputers() || !whereRows(cands) {
+	if (place.Place.Kind != "none" && place.Place.Kind != "repo") || !a.manyComputers() || !whereRows(cands) {
 		return
 	}
 	d := a.computerOf(a.ntComputer(cands))
@@ -1130,6 +1141,9 @@ func (a *App) awayLine(cd protocol.Candidate, place protocol.PlaceChoice) string
 	}
 	if cp := a.ntCopyOn(cd.Device, place); cp != nil {
 		return a.L.T("newtask.agent.copy", cd.DeviceName, a.placeName(*cp))
+	}
+	if a.ntCloneOn(cd.Device, place) != nil {
+		return a.L.T("newtask.agent.clone", cd.DeviceName)
 	}
 	return a.L.T("newtask.agent.needsfolder", cd.DeviceName)
 }

@@ -227,7 +227,7 @@ export function ResultCard({ task, b, at, children }: { task: Task; b: Extract<B
           <Changed f={f} />
         </div>
       )}
-      {b.text && <div class="rc-sum tx assistant md" dir="auto" ref={mermaidRef} dangerouslySetInnerHTML={{ __html: markdown(b.text) }} />}
+      {b.text && <div class="rc-sum tx assistant md" dir="auto" ref={mermaidRef} dangerouslySetInnerHTML={{ __html: markdown(b.text, undefined, true) }} />}
       {children}
     </section>
   );

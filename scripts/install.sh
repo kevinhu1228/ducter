@@ -274,7 +274,7 @@ as_user() {
   if ! id -u "$U" >/dev/null 2>&1; then
     if command -v useradd >/dev/null 2>&1; then useradd --create-home --shell /bin/bash "$U" >/dev/null
     elif command -v adduser >/dev/null 2>&1; then adduser -D -s /bin/sh "$U" >/dev/null
-    else m "没法新建用户 $U（没有 useradd）。先建一个普通用户，再用 DUCTER_USER=<名字> 运行；或者用 --as-root。" \
+    else m "没法新建用户 ${U}（没有 useradd）。先建一个普通用户，再用 DUCTER_USER=<名字> 运行；或者用 --as-root。" \
       "Couldn't make the user $U (no useradd). Make an ordinary user, then run this with DUCTER_USER=<name>; or pass --as-root."; exit 1
     fi
     made=1
@@ -283,9 +283,9 @@ as_user() {
   [ -n "$UHOME" ] || UHOME="/home/$U"
   UUID="$(id -u "$U")"
   UGROUP="$(id -gn "$U")"
-  step "这台电脑是用 root 登录的：Ducter 装给普通用户 $U，并以 $U 的身份运行" \
+  step "这台电脑是用 root 登录的：Ducter 装给普通用户 ${U}，并以 $U 的身份运行" \
     "You're root here: Ducter is installed for the ordinary user $U, and runs as $U"
-  if [ "$made" = 1 ]; then ok "新建了用户 $U（家目录 $UHOME）" "made the user $U (home $UHOME)"; else ok "用已有的用户 $U" "using the user $U"; fi
+  if [ "$made" = 1 ]; then ok "新建了用户 ${U}（家目录 ${UHOME}）" "made the user $U (home $UHOME)"; else ok "用已有的用户 $U" "using the user $U"; fi
   m "  （Claude Code 不肯以 root 身份运行，而且以 root 运行的任务能改动整台电脑。要照旧装给 root：加 --as-root）" \
     "  (Claude Code won't run as root, and a task running as root can change the whole computer. To install for root anyway: --as-root)"
   poppler
@@ -319,7 +319,7 @@ as_user() {
   rm -rf "$D"
   if [ "$rc" = 0 ]; then
     printf '\n'
-    m "Ducter 以 $U 的身份运行，数据在 $UHOME/.ducter。用 ducter 命令时先切到 $U：" \
+    m "Ducter 以 $U 的身份运行，数据在 $UHOME/.ducter。用 ducter 命令时先切到 ${U}：" \
       "Ducter runs as $U, its data in $UHOME/.ducter. To use the ducter command, switch to $U first:"
     printf '  sudo -iu %s\n' "$U"
   fi
@@ -396,7 +396,7 @@ else
     fi
   fi
   if [ -n "$TS_NAME" ]; then
-    m "  （让它一直运行，开机自动启动。这台服务器已在你的 Tailscale 网络里（$TS_NAME）：之后运行 ducter tailscale，手机和 Mac 就能私下连上它，不开公网端口）" \
+    m "  （让它一直运行，开机自动启动。这台服务器已在你的 Tailscale 网络里（${TS_NAME}）：之后运行 ducter tailscale，手机和 Mac 就能私下连上它，不开公网端口）" \
       "  (keeps it running and starts it at boot. This server is in your tailnet ($TS_NAME): then run ducter tailscale to reach it from your phone and Mac, privately, with no public ports)"
   else
     m "  （让它一直运行，开机自动启动；之后用 ducter tailscale 或 ducter domain <你的域名> 从手机和 Mac 连上它）" \

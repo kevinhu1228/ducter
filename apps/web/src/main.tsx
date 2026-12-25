@@ -432,7 +432,7 @@ function run(me: Me, had: string | undefined, device: string, glance?: Glance) {
   A.onPhoneFrame = phoneFrame; // D217
   A.onHandsetFrame = handsetFrame; // D238
   A.onHandsetWelcome = () => void handsetHello();
-  // D532: a refused socket, Try now and a welcome reach the link's judge; 再连一次 opens the pair
+  // D532: a refused socket, Retry now and a welcome reach the link's judge; 用连接码连接 opens the pair
   // screen over the app (Back returns to it; the token stays until a new pairing replaces it).
   watch.reset();
   A.onLinkRefused = () => void socketRefused();

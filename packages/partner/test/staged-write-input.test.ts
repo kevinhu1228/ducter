@@ -129,6 +129,14 @@ test("a server that states no fields is staged as before", async () => {
   await partner.close();
 });
 
+test("a list's items are held to their own schema (D1134, Gmail's attachments)", () => {
+  const items = { type: "object", properties: { filename: { type: "string" }, contentBase64: { type: "string" }, fileUrl: { type: "string" } }, additionalProperties: false, oneOf: [{ required: ["contentBase64"] }, { required: ["fileUrl"] }] };
+  const schema = { type: "object", properties: { attachments: { type: "array", items } }, additionalProperties: false };
+  expect(inputProblems(schema, { attachments: [{ filename: "a.pdf", contentBase64: "ducter-file:m1" }] })).toEqual([]);
+  expect(inputProblems(schema, { attachments: [{ filename: "a.pdf", path: "~/a.pdf" }] })).toEqual(["`attachments[0]`: no field `path`", "`attachments[0]`: needs `contentBase64` or `fileUrl`"]);
+  expect(inputProblems(schema, { attach: [] })).toEqual(["no field `attach`"]);
+});
+
 test("inputProblems checks only what the schema states outright", () => {
   const schema = { type: "object", properties: { n: { type: "integer" }, tags: { type: "array" }, on: { type: "boolean" }, any: { anyOf: [{ type: "string" }, { type: "null" }] }, opt: { type: "string" } }, required: ["n"] };
   expect(inputProblems(schema, { n: 3, tags: ["a"], on: true, any: 5, extra: "kept", opt: null })).toEqual([]);

@@ -2,6 +2,7 @@
 // every task says which one in a few words ("在 hel 上 · 用 Ducter 自己的浏览器") and a tap on it
 // says why. The same words and rules as the desktop's views/where.go.
 import type { Candidate, ClosingPlan, DeviceView, WhereAsk, WhereWhy } from "@ducter/protocol";
+import { replacedBy } from "@ducter/protocol/src/replaced.ts";
 import { A } from "./app.ts";
 import { harnessName, shownDeviceName } from "./format.ts";
 import { placeOf, title, type Task } from "./store.ts";
@@ -118,7 +119,7 @@ export function computerState(d: DeviceView): string {
 }
 
 export function replacesReason(reason: string): string | undefined {
-  const id = /^(?:replaces:|opened again as )([A-Za-z0-9_-]+)$/.exec(reason)?.[1];
+  const id = replacedBy(reason);
   if (!id) return undefined;
   const task = A.S.tasks.get(id);
   return t("replaces.reason", (task && title(task).trim()) || id);

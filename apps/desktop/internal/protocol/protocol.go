@@ -55,6 +55,8 @@ type Place struct {
 	BaseBranch string `json:"baseBranch,omitempty"`
 	Path       string `json:"path,omitempty"`
 	Profile    string `json:"profile,omitempty"`
+	// Clone: the code is cloned from this address onto Device before the task starts (D395, D1142).
+	Clone string `json:"clone,omitempty"`
 	// HasRemote: the repo has an origin to push to (nil: unknown, a task from before it).
 	HasRemote *bool `json:"hasRemote,omitempty"`
 }
@@ -290,6 +292,48 @@ type Backstory struct {
 	Thread []int64 `json:"thread"`
 }
 
+// GoesOut (D1134) is what a write in the person's account sends, as its card
+// shows it: who and what about, then the words whole.
+type GoesOut struct {
+	Facts []GoesFact `json:"facts"`
+	Text  string     `json:"text"`
+}
+
+// GoesFact is one labelled line of GoesOut (To, Subject).
+type GoesFact struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// WriteAsk (D1134): the write a card's Go runs. Ask is the question alone:
+// the Log's Question also spells out Goes, for an app that doesn't draw it.
+type WriteAsk struct {
+	Connection string   `json:"connection"`
+	Action     string   `json:"action"`
+	Ask        string   `json:"ask,omitempty"`
+	Goes       *GoesOut `json:"goes,omitempty"`
+}
+
+// Asked is the decision with its question apart from what goes out.
+func (d Decision) Asked() Decision {
+	if d.Write != nil && d.Write.Goes != nil && d.Write.Ask != "" {
+		d.Question = d.Write.Ask
+	}
+	return d
+}
+
+// Plain is GoesOut as text, for a chat app.
+func (g *GoesOut) Plain() string {
+	var out []string
+	for _, f := range g.Facts {
+		out = append(out, f.Label+": "+f.Value)
+	}
+	if g.Text != "" {
+		out = append(out, "", g.Text)
+	}
+	return strings.Join(out, "\n")
+}
+
 type Decision struct {
 	DecisionID string `json:"decisionId"`
 	TaskID     string `json:"taskId,omitempty"` // "" = a partner-level decision
@@ -398,6 +442,8 @@ type Decision struct {
 	HoldLabel string `json:"holdLabel,omitempty"`
 	// AfterGo (D950): one short sentence of what the person's own Go also did, after their answer.
 	AfterGo string `json:"afterGo,omitempty"`
+	// Write (D1134): a write in the person's account, and what goes out.
+	Write *WriteAsk `json:"write,omitempty"`
 	// Always (D601): its Go is a standing action a tap may keep: the card
 	// shows 以后这类直接做 / Always do this beside Go; Often leads with GQ4's offer.
 	Always *AlwaysAsk `json:"always,omitempty"`
@@ -1650,6 +1696,9 @@ type CantStart struct {
 	More     string `json:"more,omitempty"`
 	// #363: it had run and couldn't carry on (没能接着做); 再试一次 resumes it.
 	Resume bool `json:"resume,omitempty"`
+	// D1127: clone_failed: the download of its code broke off (that
+	// computer's connection to the Git host).
+	Download bool `json:"download,omitempty"`
 }
 
 // CantElsewhere is another computer that has the task's repository.

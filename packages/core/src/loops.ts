@@ -115,6 +115,8 @@ const W = {
 export interface Loops {
   /** A round's done or failed report is the round's end, not the task's (decisions.ts). */
   keeps(taskId: string): boolean;
+  /** D1141: what the task set itself to be woken for and hasn't come, never the round Ducter armed. */
+  waitsOwn(taskId: string): string[];
   get(taskId: string): TaskLoopBody | undefined;
   /** Loops on or paused. */
   all(): TaskLoopBody[];
@@ -716,6 +718,7 @@ export function createLoops(o: {
       }
       return true;
     },
+    waitsOwn: (taskId) => ownWaits(taskId).filter((v) => !mine.has(v.waiterId)).map((v) => v.reason),
     get: (taskId) => loops.get(taskId)?.b,
     all: () => [...loops.values()].filter((s) => s.b.state !== "ended").map((s) => s.b),
     ever: () => [...loops.values()].map((s) => s.b),

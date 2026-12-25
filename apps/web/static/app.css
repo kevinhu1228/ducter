@@ -1143,13 +1143,6 @@ textarea,
   color: var(--ink-soft);
   margin-inline-end: 0.4em;
 }
-/* D291: a candidate's agent in bold, its model apart in muted ink. */
-.cand .facts.nm {
-  align-items: baseline;
-  column-gap: var(--s2);
-  font-size: var(--sm);
-  color: var(--ink-muted);
-}
 .status-line.failed {
   color: var(--failed-ink);
 }
@@ -1498,6 +1491,10 @@ textarea,
   opacity: 1;
   cursor: default;
   color: var(--ink-soft);
+}
+/* On the ink button the soft ink vanished: its words stay the button's own, a little quieter. */
+.btn.primary.busy:disabled {
+  color: color-mix(in srgb, var(--bg) 78%, transparent);
 }
 .btn.busy .spin {
   margin: 0;
@@ -2942,31 +2939,6 @@ textarea,
 .where-why {
   margin-top: 2px;
 }
-/* D157: who and where together: the list grouped by computer, what a move does above Go. */
-.switch-group {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.switch-head {
-  display: flex;
-  gap: 6px;
-  padding-top: 6px;
-  font-size: var(--sm);
-  color: var(--ink-muted);
-}
-.switch-head b {
-  color: var(--ink-soft, var(--ink));
-}
-.move-lines {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.move-lines .widen {
-  font-weight: 800;
-  color: var(--ink);
-}
 /* A pending ask over the task's composer (D152). */
 .ask-dock {
   padding: 8px 16px 0;
@@ -3775,15 +3747,19 @@ textarea,
 /* Jump to latest: a round raised button over the transcript's foot, never a pill. */
 .jump-dock {
   position: relative;
-  /* D722: the dock is a real lane, so a floating control never sits on a text line. */
-  height: 52px;
+  /* D1128: no height of its own: the button floats over the transcript, and nothing moves as it comes and goes. */
+  height: 0;
+  flex: none;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  /* D1131: at the end of the reading column: a partner's bubbles and cards start at the other side,
+     and a card's Go is as wide as the card on a phone, so in the middle it stood on the Go. */
+  justify-content: flex-end;
+  padding-inline: max(12px, (100% - 720px) / 2);
   z-index: 2;
 }
 .jump {
-  position: static;
+  position: absolute;
+  bottom: 12px;
   display: grid;
   place-items: center;
   width: 40px;
@@ -3804,10 +3780,8 @@ textarea,
   flex-direction: column;
   gap: 4px;
 }
-.outside small {
-  font-size: var(--xs);
-  font-weight: 700;
-  color: var(--ink-muted);
+.outside .work-head ~ .out-act {
+  padding-inline-start: 24px;
 }
 /* D496: each thing that went out, in words; its command only on hover. */
 .outside .out-act {
@@ -5722,21 +5696,18 @@ a.btn {
 .coin-art.generic.off img {
   filter: var(--faded-art);
 }
-.agent .grow,
-.cand .grow {
+.agent .grow {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
   text-align: left;
 }
-.agent b,
-.cand b {
+.agent b {
   font-size: var(--md);
   font-weight: 800;
 }
-.agent small,
-.cand small {
+.agent small {
   font-size: var(--sm);
   color: var(--ink-muted);
   line-height: 1.45;
@@ -5745,36 +5716,6 @@ a.btn {
   /* D296: a fact to know, not an alarm: the soft ink, a little weight. */
   color: var(--ink-soft);
   font-weight: 600;
-}
-.switch-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
-  margin-top: var(--s2);
-}
-.cand {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  min-height: 56px;
-  padding: var(--s2) var(--s3);
-  border-radius: var(--r-md);
-  background: var(--bg);
-  box-shadow: 0 3px 0 var(--line);
-  color: var(--ink);
-}
-.cand.on {
-  box-shadow: 0 3px 0 var(--line), inset 0 0 0 2px var(--ink);
-}
-.cand.off {
-  opacity: 0.55;
-}
-.cand.off .coin-art.generic img {
-  filter: grayscale(1);
-}
-.cand .now {
-  flex: none;
-  font-weight: 700;
 }
 .agent input {
   flex: none;
@@ -6512,6 +6453,10 @@ ol.tries b {
   color: var(--ink-muted);
   white-space: nowrap;
 }
+/* Nothing beside it to keep a line with: a long title wraps (English at 320). */
+.nt-browse-head > small:only-child {
+  white-space: normal;
+}
 .nt-browse-head > code {
   font-size: var(--xs);
   color: var(--ink-soft);
@@ -6599,9 +6544,7 @@ ol.tries b {
   font-family: var(--mono);
   font-size: var(--sm);
   color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .nt-gh-code {
   font-family: var(--mono);
@@ -6657,12 +6600,29 @@ ol.tries b {
   background: var(--bg);
   box-shadow: 0 0 0 1px var(--line-soft);
 }
+/* D1145: on a computer's own card the row is the frame: the panel stands at its text edge. */
+.edit-row .nt-list.gh-in {
+  margin: 0;
+}
+.er-foot:empty {
+  display: none;
+}
 .nt-list.gh-in .nt-browse-foot {
+  border-radius: 0 0 var(--r-md) var(--r-md);
   position: static;
   background: var(--bg);
 }
 .nt-list.gh-in .nt-gh-code {
-  font-size: var(--t28);
+  font-size: clamp(var(--t20), 7vw, var(--t28));
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  /* The code is one piece at every width, its steps' numbers giving the room. */
+  .nt-list.gh-in .nt-gh-code { letter-spacing: 0.02em; }
+  .nt-list.gh-in .nt-gh-step { gap: var(--s2); }
+}
+@media (max-width: 350px) {
+  .nt-list.gh-in .nt-gh-code { font-size: calc(var(--t20) * 0.85); letter-spacing: 0; }
 }
 /* D202: under the chosen agent, its Model and Effort rows: short rows of chips that wrap. */
 .nt-agent {
@@ -6723,12 +6683,6 @@ ol.tries b {
   .nt-tune {
     padding-left: 10px;
   }
-}
-/* D282: the doing agent's model and effort, in place, at the top of Switch who does it. */
-.nt-tune.switch-tune {
-  padding: 0 0 var(--s3);
-  margin-bottom: var(--s2);
-  border-bottom: 1px solid var(--line);
 }
 /* D698 (#289): the model step under Who: 模型 / Model and 思考深度 / Effort as pills of their
    own, each opening its list in place; the person's own pick tagged 你选的, and one quiet line
@@ -7443,16 +7397,6 @@ button.dev-name {
 @media (prefers-reduced-motion: reduce) {
   .dc *, .dc *::before, .dc *::after { animation: none !important; transition: none !important; }
 }
-/* D161: the switch sheet's subtitle and its group heads as mini cards. */
-.switch-sub { font-size: var(--sm); font-weight: 700; color: var(--ink-soft); }
-.switch-head { align-items: center; }
-.switch-head img { flex: none; width: 36px; height: 28px; object-fit: contain; }
-/* D291: the computer's state word with its dot, its own element beside the name. */
-.switch-head .sw-state { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-muted); }
-.switch-head .sw-state.awake { color: var(--working-ink); }
-.switch-head .sw-state.asleep { color: var(--dusk-ink); font-weight: 700; }
-.switch-head .sw-state.unreachable { color: var(--failed-ink); font-weight: 700; }
-
 /* D166: the accounts card as a character sheet (design/connectors.md §12; prototype accounts.html). */
 .src-cards { display: flex; flex-direction: column; gap: var(--s4); }
 .proactive { display: flex; flex-direction: column; gap: 8px; }
@@ -12047,7 +11991,8 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
 }
 .way-back {
   --fill: var(--surface);
-  position: static;
+  position: absolute;
+  bottom: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -13031,7 +12976,7 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
 /* D530: a turn's work under one quiet head: the stack (a spinner while it works), "12 步，3 条消息"
    in 13 medium muted ink, a small × with how many failed, the chevron, a hairline on to the edge.
    Folded once the turn is done, open while it works. Hover darkens the words; nothing moves. */
-:is(.turns, .kp-quiet) .work-head {
+:is(.turns, .kp-quiet, .outside) .work-head {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -13043,17 +12988,17 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
   text-align: left;
   font-variant-numeric: tabular-nums;
 }
-:is(.turns, .kp-quiet) .work-head .g {
+:is(.turns, .kp-quiet, .outside) .work-head .g {
   flex: none;
 }
-:is(.turns, .kp-quiet) .work-head .words {
+:is(.turns, .kp-quiet, .outside) .work-head .words {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-:is(.turns, .kp-quiet) .work-head .failed {
+:is(.turns, .kp-quiet, .outside) .work-head .failed {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -13062,12 +13007,12 @@ button.filecard:focus-visible { outline: 2px solid var(--ink); outline-offset: 3
   font-weight: 600;
   color: var(--failed-ink);
 }
-:is(.turns, .kp-quiet) .work-head .chev-g {
+:is(.turns, .kp-quiet, .outside) .work-head .chev-g {
   flex: none;
   color: var(--faint);
 }
 @media (hover: hover), (any-hover: hover) {
-  :is(.turns, .kp-quiet) .work-head:hover {
+  :is(.turns, .kp-quiet, .outside) .work-head:hover {
     color: var(--ink-soft);
   }
 }
@@ -17703,7 +17648,7 @@ svg .wave.w2.on {
   top: 0;
   visibility: hidden;
   z-index: 40;
-  width: 300px;
+  width: 320px;
   max-width: calc(100vw - 24px);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -17863,24 +17808,28 @@ svg .wave.w2.on {
   font-size: var(--xs);
   color: var(--ink-muted);
 }
-.tp-model {
+/* D1144: who, the model and the computer: one line each, its value at the end, a press turns the card. */
+.tp-effort {
+  padding-bottom: 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.tp-line {
   display: flex;
   align-items: center;
   gap: var(--s2);
   width: 100%;
-  min-height: 44px;
-  margin-top: 10px;
-  padding: 8px 2px 0;
-  border-top: 1px solid var(--line-soft);
+  min-height: 40px;
+  padding: 0 2px;
   text-align: left;
   color: var(--ink-muted);
 }
-.tp-model small {
+.tp-line small {
   flex: none;
   font-size: var(--xs);
   font-weight: 700;
 }
-.tp-model .w {
+.tp-line .w {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -17891,15 +17840,41 @@ svg .wave.w2.on {
   font-weight: 650;
   color: var(--ink);
 }
-.tp-model svg {
+.tp-line svg {
   flex: none;
 }
+.tp-more {
+  margin-top: 6px;
+  border-top: 1px solid var(--line-soft);
+}
+.tp-more .w {
+  text-align: left;
+}
 @media (hover: hover), (any-hover: hover) {
-  .tp-model:hover .w {
+  button.tp-line:hover .w {
     text-decoration: underline;
     text-decoration-color: var(--faint);
     text-underline-offset: 3px;
   }
+}
+.tp-go {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: 10px 0 4px;
+  margin-top: 4px;
+  border-top: 1px solid var(--line-soft);
+}
+.tp-go p,
+.tp-wait {
+  margin: 0;
+  font-size: var(--sm);
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.tp-go .widen {
+  font-weight: 700;
+  color: var(--ink);
 }
 .tp-list-head {
   display: flex;
@@ -17943,11 +17918,45 @@ svg .wave.w2.on {
 .tp-list button.on {
   font-weight: 700;
 }
+.tp-list button.art {
+  min-height: 48px;
+  padding-block: 4px;
+}
+.tp-list button.off {
+  opacity: 0.55;
+}
+.tp-list .pic {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 32px;
+}
+.tp-list .pic img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.tp-list .w small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--xs);
+  font-weight: 500;
+  color: var(--ink-muted);
+}
 .tp-said {
   margin: 8px 0 0;
   font-size: var(--xs);
   color: var(--ink-muted);
   animation: ctune-said var(--t-fast) var(--ease);
+}
+/* D1144: a move that didn't happen, said in the card it was made from. */
+.tp-said.tp-err {
+  font-size: var(--sm);
+  line-height: 1.45;
+  color: var(--failed-ink);
 }
 .ctune-said {
   font-size: var(--xs);
@@ -17962,6 +17971,7 @@ svg .wave.w2.on {
 /* A phone: 44pt targets; the chip wraps under the hint, never pushing Send. */
 @media (pointer: coarse) {
   .ctune-chip,
+  .tp-line,
   .tp-list button {
     min-height: 44px;
   }
@@ -25624,6 +25634,19 @@ html[data-text-size="large"] .brand-mark > svg {
   font-weight: 700;
   color: var(--ink-muted);
 }
+/* D1145: a row with nothing to edit and one action at its right end. */
+.edit-row.er-act {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+.edit-row.er-act > .grow {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
 /* D592: a row that may change is one button (never a lone 改): the drawn chevron at the name's right,
    faint at rest, muted under the pointer; the one row hover (D529) padding into its own negative
    margin, so the words stay on the card's text edge and nothing moves. */
@@ -26344,6 +26367,21 @@ button.tray-main:focus-visible,
   min-width: 0;
   animation: bg-in 220ms var(--ease) both;
 }
+/* D1138: folded, it is one quiet row like the transcript's, never a slab as loud as the composer. */
+.bg-tray.shut {
+  padding: 0;
+  border-color: transparent;
+  background: none;
+}
+@media (max-width: 699px) {
+  /* On the transcript's own left edge. */
+  .bg-tray.shut > .tray-row.head { padding-inline: 0; }
+  .bg-tray.shut > .tray-row.head .tray-main { padding-inline: var(--s1); }
+}
+.bg-tray.shut > .tray-row.head .tray-words {
+  font-weight: 500;
+  color: var(--ink-muted);
+}
 @keyframes bg-in {
   from {
     transform: translateY(6px);
@@ -27023,7 +27061,6 @@ button.ref-chip:focus-visible { outline: 2px solid currentColor; outline-offset:
   font-size: var(--xs);
   padding: 2px 9px;
 }
-.task-head .standing .st-switch,
 .task-head .standing .st-drop {
   min-height: 0;
   padding: 0;
@@ -27079,10 +27116,17 @@ button.ref-chip:focus-visible { outline: 2px solid currentColor; outline-offset:
 .composer .ctune-chip {
   max-width: 220px;
 }
+/* D1144: over the box, at its right, never on the words being written nor past the screen's edge. */
+.composer .ctune {
+  position: static;
+}
 .composer .ctune-said {
   position: absolute;
-  right: 0;
-  bottom: calc(100% + 12px);
+  right: var(--s2);
+  bottom: calc(100% + 8px);
+  max-width: calc(100% - 2 * var(--s2));
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 4px 10px;
   border-radius: var(--pill);
   background: var(--surface);
@@ -27107,9 +27151,6 @@ button.ref-chip:focus-visible { outline: 2px solid currentColor; outline-offset:
   .composer {
     gap: 6px;
   }
-}
-.task-head .standing .st-switch svg {
-  color: inherit;
 }
 /* D542: the head on the reading column's own edges (the turns' 37.5rem, centred), one left edge down the page. */
 .task-page > .task-head {
@@ -29521,7 +29562,7 @@ button.fd-link,
   color: var(--ink-soft);
 }
 /* A turn's work as a work object: a sunken clay pill holding its counts, each its own element. */
-:is(.turns, .kp-quiet) .work-head.counted {
+:is(.turns, .kp-quiet, .outside) .work-head.counted {
   width: auto;
   max-width: 100%;
   align-self: flex-start;
@@ -29530,16 +29571,16 @@ button.fd-link,
   background: var(--sunken);
   box-shadow: inset 0 -1.5px 0 var(--line);
 }
-:is(.turns, .kp-quiet) .work-head .wf {
+:is(.turns, .kp-quiet, .outside) .work-head .wf {
   flex: none;
   font-weight: 400;
   white-space: nowrap;
 }
-:is(.turns, .kp-quiet) .work-head.counted .words {
+:is(.turns, .kp-quiet, .outside) .work-head.counted .words {
   color: var(--ink-soft);
 }
 @media (max-width: 480px) {
-  :is(.turns, .kp-quiet) .work-head .wf + .wf + .wf { display: none; }
+  :is(.turns, .kp-quiet, .outside) .work-head .wf + .wf + .wf { display: none; }
 }
 /* The card carries the time and Copy of the message it stands for (the same words said once). */
 .turns .result-card .rc-head .vcopy {
@@ -29600,6 +29641,8 @@ button.fd-link,
   .composer.tiered .ctune-chip .a,
   .composer.tiered .ctune-chip .e > span,
   .composer.tiered .ctx-btn > .w { display: none; }
+  /* A model without levels has no mark to stand for it: its name stays, cut by the room left. */
+  .composer.tiered .ctune-chip:not(:has(.lvl)) .m { display: inline; }
 }
 @container composer (max-width: 560px) {
   @media (any-pointer: fine) {
@@ -31998,9 +32041,16 @@ button.sb-name:hover {
 }
 /* A phone: the tabs as one row, each a full touch tall. */
 @media (max-width: 999px) {
-  .ftab { flex: none; height: 44px; }
-  .ftab .more-btn, .ftabs .icon-btn.ftab-plus { width: 44px; height: 44px; }
-  .ftab .more-menu { margin-right: 0; }
+  .ftab { flex: none; height: 44px; max-width: 148px; }
+  .ftab.on { max-width: 172px; }
+  .ftab.on .ftab-b { padding-right: 12px; }
+  .ftab-all { flex: none; margin-left: auto; padding-left: 4px; }
+  .ftab-all .chip-btn { min-height: 44px; white-space: nowrap; }
+  .ftabs .ftab-all .menu { width: min(320px, calc(100vw - 24px)); max-height: 60vh; overflow-y: auto; }
+  .ftabs .ftab-all .menu button { min-height: 44px; }
+  /* D1132: a pinned group's tabs stand together in the one row of everything pinned. */
+  .ftab.start { margin-left: 9px; }
+  .ftab.start::before { content: ""; position: absolute; left: -7px; top: 12px; bottom: 12px; width: 1px; background: var(--line); }
 }
 
 /* ---------- D1121: 概览 列表 专注, one place in every view ---------- */
@@ -32033,3 +32083,78 @@ html.kb .looks-row.in-task { display: none; }
 
 /* D1120: the empty line under 你交给它的 / What you've handed it sits on its own line, as the other groups' small lines. */
 .trust.standin-kinds > small { display: block; font-size: var(--sm); color: var(--ink-muted); }
+
+/* D1134: what goes out on a Go: who, what about, the words whole. */
+.goes { display: flex; flex-direction: column; gap: var(--s3); margin: var(--s2) 0; padding: var(--s3) var(--s4); border-radius: var(--r-md); background: var(--surface); color: var(--ink); font-size: var(--sm); font-weight: 400; line-height: var(--lh-read); overflow-wrap: anywhere; }
+.goes dl { display: flex; flex-direction: column; gap: 2px; margin: 0; }
+.goes dl > div { display: flex; gap: var(--s2); }
+.goes dt { flex: none; color: var(--ink-soft); }
+.goes dd { margin: 0; min-width: 0; font-weight: 600; }
+.goes p { margin: 0; white-space: pre-wrap; }
+.goes dl + p { padding-top: var(--s3); border-top: 1px solid var(--line-soft); }
+
+/* ---------- D1136: a message's Markdown, all of it (the partner's words, a task's, a result's) ---------- */
+/* One renderer with the file viewer (markdown-doc.ts), so its marks are the viewer's (.md-table,
+   .md-check, .md-pic); here is how they sit at a message's size. --md-ground: what the words lie on
+   (a table's staying column covers what scrolls under it). */
+.md { --md-ground: var(--bg); }
+/* A quote's bar, a rule and an empty box in ink, so they are seen on every ground, light and dark. */
+.md, .fv-doc { --md-mark: color-mix(in srgb, var(--ink) 20%, transparent); }
+.md-check { box-shadow: inset 0 0 0 1.5px var(--md-mark); }
+.md-check.on::after { border-color: color-mix(in srgb, var(--done-dot) 25%, black); }
+.fv-doc blockquote { box-shadow: inset 4px 0 0 var(--md-mark); }
+.fv-doc hr { background: var(--md-mark); }
+.partner .md { --md-ground: var(--partner-bubble); }
+.partner > .bubble.note .md, .turns .result-card .md { --md-ground: var(--surface); }
+.turns .result-card .rc-said-body .md { --md-ground: var(--surface-sunken); }
+.md :is(.md-table, blockquote, hr), .partner .md :is(.md-table, blockquote, hr) { margin: 0.75em 0; }
+.md :is(h5, h6) { font-size: 1em; font-weight: 700; margin: 0.6em 0 0.3em; }
+.partner .md :is(h1, h2) { font-size: 1.1em; font-weight: 800; line-height: 1.35; margin: 0.6em 0 0.35em; }
+.md > :first-child, .partner .md > :first-child, .md blockquote > :first-child, .md li > :first-child { margin-top: 0; }
+.md > :last-child, .partner .md > :last-child, .md blockquote > :last-child, .md li > :last-child { margin-bottom: 0; }
+/* Lists: one inside another sits close, on its own indent; numbers keep their width past 9. */
+.md li > :is(ul, ol), .partner .md li > :is(ul, ol), .turns .tx.assistant.md li > :is(ul, ol) { margin: 0.25em 0 0; }
+.md li::marker { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.md li > p + p, .md li > p + :is(ul, ol), .md li > :is(ul, ol) + p { margin-top: 0.4em; }
+.turns .tx.assistant.md ol, .partner .md ol { padding-inline-start: 1.6em; }
+.md li.md-task { list-style: none; margin-inline-start: -1.3em; }
+.md li.md-task.done { color: var(--ink-soft); }
+.md li.md-task .md-check { margin-inline-end: 7px; }
+.md blockquote { padding: 1px 0 1px 14px; color: var(--ink-soft); box-shadow: inset 3px 0 0 var(--md-mark); }
+.md hr, .partner .md hr { border: 0; height: 3px; width: 40px; margin: 1.1em auto; border-radius: 2px; background: var(--md-mark); }
+/* A table: as wide as its words need, scrolling inside its own frame; the message never widens. */
+.md .md-table {
+  max-width: 100%;
+  min-width: 0;
+  overscroll-behavior-x: contain;
+  overflow-wrap: normal;
+  box-shadow: none;
+  border: 1px solid var(--line); /* a border, so the staying column never covers the frame */
+}
+.md .md-table:focus-visible { outline: 2px solid var(--ink-soft); outline-offset: -2px; }
+.md .md-table :is(th, td) { min-width: 4em; padding: 7px 11px; line-height: 1.5; }
+.md .md-table .c { max-width: 18em; }
+.md .md-table.key td:first-child { background: var(--md-ground); }
+.md .md-table.key :is(th, td):first-child .c { max-width: 7.5em; }
+.md .md-table code, .partner .md .md-table code { white-space: normal; overflow-wrap: anywhere; }
+/* What is out of view fades at that edge and shows as the table scrolls, where the browser can say
+   so by itself (no script, nothing to keep in step). */
+@supports (animation-timeline: scroll(self inline)) {
+  @property --md-e { syntax: "<length>"; inherits: false; initial-value: 0px; }
+  @keyframes md-edge { from, 85% { --md-e: 28px; } to { --md-e: 0px; } }
+  .md .md-table {
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--md-e)), transparent);
+    mask-image: linear-gradient(to right, black calc(100% - var(--md-e)), transparent);
+    animation: md-edge linear both;
+    animation-timeline: scroll(self inline);
+  }
+  /* The column that stays gets its edge once something has gone under it. */
+  @property --md-s { syntax: "<color>"; inherits: false; initial-value: transparent; }
+  @keyframes md-stay { from { --md-s: transparent; } 4%, to { --md-s: var(--line); } }
+  .md .md-table.key :is(th, td):first-child {
+    box-shadow: inset -2px 0 0 var(--md-s), inset 0 -1px 0 var(--line-soft);
+    animation: md-stay linear both;
+    animation-timeline: scroll(nearest inline);
+  }
+  .md .md-table.key tr:last-child td:first-child { box-shadow: inset -2px 0 0 var(--md-s); }
+}

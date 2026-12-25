@@ -17,11 +17,13 @@ import (
 // fakeHome is a Ducter elsewhere: /ws needs a device token and answers
 // pair_code; POST /pair trades a code for a token and records the name.
 type fakeHome struct {
-	mu      sync.Mutex
-	tokens  map[string]string // token -> device name
-	codes   map[string]bool
-	paired  []string
-	noCodes bool // an older Ducter: pair_code is an error
+	mu       sync.Mutex
+	tokens   map[string]string // token -> device name
+	codes    map[string]bool
+	paired   []string
+	noCodes  bool // an older Ducter: pair_code is an error
+	down     bool // restarting: a proxy answers 502
+	replaces []string
 }
 
 func newFakeHome() (*fakeHome, *httptest.Server) {
@@ -51,8 +53,13 @@ func newFakeHome() (*fakeHome, *httptest.Server) {
 	}}
 	mux.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
+		down := f.down
 		_, ok := f.tokens[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")]
 		f.mu.Unlock()
+		if down {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
 		if !ok {
 			http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
 			return
@@ -60,7 +67,7 @@ func newFakeHome() (*fakeHome, *httptest.Server) {
 		ws.ServeHTTP(w, r)
 	})
 	mux.HandleFunc("/pair", func(w http.ResponseWriter, r *http.Request) {
-		var b struct{ Code, Name string }
+		var b struct{ Code, Name, Replaces string }
 		_ = json.NewDecoder(r.Body).Decode(&b)
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -72,6 +79,7 @@ func newFakeHome() (*fakeHome, *httptest.Server) {
 		tok := "dvc.cli" + string(rune('0'+len(f.paired)))
 		f.tokens[tok] = b.Name
 		f.paired = append(f.paired, b.Name)
+		f.replaces = append(f.replaces, b.Replaces)
 		_ = json.NewEncoder(w).Encode(map[string]string{"token": tok, "deviceId": "a1b2c3d4e5", "personaName": "Ducter"})
 	})
 	return f, httptest.NewServer(mux)
@@ -107,6 +115,19 @@ func TestAppConnectedPairsTheCLIAsItsOwnDevice(t *testing.T) {
 	if len(f.paired) != 1 {
 		t.Fatalf("paired again: %v", f.paired)
 	}
+	// D1139: a home that is restarting (an update) says nothing about the token: still no second device.
+	f.mu.Lock()
+	f.down = true
+	f.mu.Unlock()
+	if err := AppConnected(context.Background(), dir, s, "ws://127.0.0.1:7777/ws", "weyl-mbp", now, true); err != nil {
+		t.Fatal(err)
+	}
+	if h := LoadHome(dir); len(f.paired) != 1 || h.Token != "dvc.cli0" {
+		t.Fatalf("a restarting home: %v %+v", f.paired, h)
+	}
+	f.mu.Lock()
+	f.down = false
+	f.mu.Unlock()
 	// Disconnected on the home: the next launch pairs a fresh one.
 	f.mu.Lock()
 	delete(f.tokens, "dvc.cli0")
@@ -116,6 +137,9 @@ func TestAppConnectedPairsTheCLIAsItsOwnDevice(t *testing.T) {
 	}
 	if h := LoadHome(dir); len(f.paired) != 2 || h.Token != "dvc.cli1" {
 		t.Fatalf("after revoke: %v %+v", f.paired, h)
+	}
+	if f.replaces[0] != "" || f.replaces[1] != "dvc.cli0" {
+		t.Fatalf("the new one names the one it replaces: %q", f.replaces)
 	}
 }
 

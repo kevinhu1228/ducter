@@ -1,5 +1,187 @@
 # Changelog
 
+## 0.1.283 - 2026-12-25
+
+<!-- whats-new
+zh: 一张卡片里换模型、换 agent、换电脑；电脑可登录 GitHub
+en: One card changes a task's model, agent or computer; GitHub sign-in
+-->
+
+**Tasks and Autos**
+- An opened task's model, who does it and which computer it's on are all changed in one card, on the
+  button under its box. You no longer scroll to the top of the task to move it.
+- From the list of models you can go on to another AI agent's models. Moving to another agent or computer
+  waits for one **Continue on …**.
+- A move that didn't happen says why in that card, and keeps what you had chosen.
+
+**Your computers**
+- Each computer's card in Your devices says who it's signed in to GitHub as, and signs it in with a link and
+  a code from any device. Searching Settings for GitHub finds it.
+- On a narrow phone, the button under a task's box keeps the model's name, and what a change did no longer
+  covers the words you're writing.
+
+## 0.1.282 - 2026-12-25
+
+<!-- whats-new
+zh: 新加的电脑也能直接接任务；做完的任务自己结束，不再来问你
+en: Any computer you add can take tasks; a finished task ends by itself
+-->
+
+**Tasks and Autos**
+- A task that kept coming back and is now finished ends by itself, and you hear its result. Before, Ducter
+  went on waking it and asked you "End it?" without saying what was done.
+- An Auto you asked to keep going is never ended because nobody answered a card, or because its rounds
+  found nothing new.
+
+**Your computers**
+- A computer you just added can take any task: **New task** lets you choose it for a repository too, and
+  gets the code there first when it has none.
+- Every computer that does tasks stands on the map in Your devices. A phone or browser away for long gives
+  its spot up.
+
+**Memory**
+- Settings, Memory no longer says Claude Code isn't connected to Nowledge Mem when it is, with a Connect
+  that never finished.
+
+**Disk space**
+- Ducter now works out which of the repository copies its tasks made can go, and which hold work to save
+  first. For now it only writes that in its log; nothing is removed yet.
+
+## 0.1.281 - 2026-12-25
+
+<!-- whats-new
+zh: 一台电脑只有一张卡片，不再多出来；「移除」就在卡片底部
+en: One computer is one card again, and Remove is at the card's foot
+-->
+
+**Your devices, on the Mac, the web and the phone**
+- One Mac no longer shows up several times. The extra ones, left by its command line, go by themselves.
+- **Remove** is at the foot of every device's card, and it takes the whole computer.
+
+**Fixed**
+- The Mac app no longer connects its command line again when your Ducter is only slow or restarting.
+- The one-line install that lends a Mac to your Ducter stopped after installing, before it joined.
+
+## 0.1.280 - 2026-12-25
+
+<!-- whats-new
+zh: 任务页底下清爽了：过去的事不再占地方，发出去的收成一行
+en: A task's page ends cleanly: old news is gone, what it sent is one row
+-->
+
+**An opened task, on the Mac, the web and the phone**
+- What it sent out is one row you can open, instead of a long list.
+- A goal it already met, or a hand-off that is over, no longer stays at the bottom while it works on something else.
+- A finished hand-off says which pull request it was about.
+- Background work folds to one quiet row over the message box.
+
+**Fixed**
+- Background work no longer counts as running for days after the task was given to another agent.
+
+## 0.1.279 - 2026-12-25
+
+<!-- whats-new
+zh: 打开的任务左边一定找得到，置顶点了就开；手机上消息里的表格能看了
+en: The open task is always in the sidebar; tables show in messages
+-->
+
+**Tasks, on the Mac and the web**
+- The task open on the right always has a row on the left, and it is the one raised, also when it is old or its section is folded.
+- A task at work is no longer hidden because another task reviews its pull request, and the counts include it.
+- A pin opens what it names. One left pointing at an empty group becomes its tasks' pins again by itself.
+- Pressing a row in Focus stays in Focus.
+
+**Messages on the phone and the web**
+- A table in a message is a table. A wide one scrolls inside its own frame, and the column that names the rows stays in view.
+- A list keeps its numbers and the lists inside it. Quotes, check boxes, dividing lines, headings and coloured code show as they should.
+- In a task's words, a link to one of its files opens it, also when the task wrote a short path. A picture it names opens from its words.
+- A web address followed by Chinese text no longer takes the text with it.
+
+**Mac**
+- Copying a message keeps its tables, lists and quotes when you paste into another app.
+- A short path in a task's words opens the file.
+
+## 0.1.278 - 2026-12-25
+
+<!-- whats-new
+zh: 任务能用你的邮箱带附件回信：先给你看清楚，你点了才发
+en: A task can reply from your mail with a file, once you say Go
+-->
+
+**Your accounts**
+- A task you let use your mail can now write the reply itself and attach the file it made. One card shows who gets it, the exact words and the files. It is sent once, only when you press Go. Before, a task could only read, so the letter was handed over and could end up in a browser.
+- When your partner writes the message, its card shows the same: who gets it, the exact words and the files that really go.
+- A task keeps the account you let it use after Ducter restarts or updates.
+- An attachment that would not go through is caught before you are asked.
+
+## 0.1.277 - 2026-12-24
+
+<!-- whats-new
+zh: 手机上往上滑不再卡住、抖动；专注里能看到你置顶的全部任务
+en: Scrolling up on a phone no longer sticks; Focus shows all you pinned
+-->
+
+**Phone**
+- Scrolling up no longer sticks, shakes or jumps, in the conversation and in a task, with the keyboard up or not, and while a task is still working.
+- Focus on a phone shows everything you pinned in one row. **All** at the end of the row lists every pinned task with where it stands.
+- In Safari, the top of the page stays in place when the keyboard is up.
+
+## 0.1.276 - 2026-12-24
+
+<!-- whats-new
+zh: Auto 卡住时先照你说过的做，不再建议和你的话相反的规则
+en: A stuck Auto goes by what you already said, not a rule against it
+-->
+
+**Autos**
+- When an Auto stops finishing things, Ducter reads what you said lately and the rules it has, with the newest first. If you already said what to do, it is told your words again and you aren't asked. Before, Ducter could offer a rule that said the opposite of what you had just told it.
+- When what an Auto waits for can never come, the card says why. A new rule that replaces an old one shows both, and your Go swaps them.
+- If it still gets nowhere, one card offers to pause it.
+
+**Conversation**
+- The button back to the latest message now stands at the right, in line with the message box, so it no longer covers a card's button on a phone.
+- On the Mac, scrolling and clicking beside that button work again (0.1.275).
+
+## 0.1.275 - 2026-12-24
+
+<!-- whats-new
+zh: 电脑上已有的代码不再重新下载，向下的按钮悬浮着不再顶动对话
+en: Code already on a computer isn't downloaded again
+-->
+
+**Tasks**
+- A computer that already has a repository starts from the copy it has, and downloads only what is missing. Before, a copy that was behind could mean cloning the whole repository again.
+- A slow download is no longer stopped at ten minutes. It stops only when nothing has arrived for five.
+- A repository whose download broke off is never used as if it were whole, and trying again goes to another complete copy on that computer when there is one.
+- When the code can't be downloaded, the task says so and offers another computer that has it.
+
+**Conversation**
+- The button back to the latest message floats over the conversation, on the web, the phone and the Mac. It used to take a strip of its own, so the conversation jumped as it came and went.
+
+**Connection**
+- When the connection drops, the two buttons say what they do: **Retry now** tries the same computer again, and **Connect with a code…** opens the connect page.
+- A message sent just as the connection dies goes again within seconds on a new one. It could sometimes wait up to 45 seconds.
+
+## 0.1.274 - 2026-12-24
+
+<!-- whats-new
+zh: 你说过复审通过就转 Ready 的 PR，一次交接好几个也不再逐个问
+en: Reviewed PRs you said may go ready no longer ask one by one
+-->
+
+**Autos**
+- When you have said an Auto's reviewed pull requests may leave draft without asking, that now also holds when it hands several of them to one reviewer in a single message. Before, only the first went through and the rest each asked you.
+
+## 0.1.273 - 2026-12-24
+
+<!-- whats-new
+zh: 复制的图片能直接粘进输入框了，网页里拷的也行
+en: Paste a copied picture straight into a message, from a web page too
+-->
+
+**Mac**
+- A copied picture now pastes as the picture, not as its link or file name (Copy Image in Safari), and so does a copy that holds only a JPEG or a GIF. Words, tables and links still paste as words.
+
 ## 0.1.272 - 2026-12-24
 
 <!-- whats-new

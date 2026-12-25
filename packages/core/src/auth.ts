@@ -15,7 +15,7 @@ import { Database } from "bun:sqlite";
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { join } from "node:path";
-import { CLIENT_SHAPES, computerName, undomainedName, type ClientShape } from "@ducter/protocol";
+import { CLIENT_SHAPES, computerKey, computerName, undomainedName, type ClientShape } from "@ducter/protocol";
 
 export const CODE_TTL_MS = 10 * 60_000;
 /** No I, L, O, U, 0, 1: nothing to misread when typed from a terminal. */
@@ -175,6 +175,24 @@ function renameDomained(db: Database, at: number) {
   })();
 }
 
+/** D1139, once per database (user_version 2): the Mac app paired the command line again whenever the
+ *  home was slow to answer (an update's restart), and each left a live record. One whose last use is
+ *  before the next pairing from the same computer was replaced by it, and is revoked. One used since
+ *  (another computer of the same name) stays. */
+function dropReplacedClis(db: Database, at: number) {
+  if ((db.query("PRAGMA user_version").get() as { user_version: number }).user_version >= 2) return;
+  db.transaction(() => {
+    const rows = (db.query("SELECT id, name, kind, form, computer, created_at, last_seen_at FROM devices WHERE revoked_at IS NULL AND kind = 'client' ORDER BY created_at").all() as { id: string; name: string; kind: DeviceKind; form: string; computer: string; created_at: number; last_seen_at: number | null }[])
+      .map((r) => ({ ...r, ...deviceForm({ name: r.name, kind: r.kind, form: r.form === "cli" || r.form === "app" ? r.form : undefined, computer: r.computer }) }))
+      .filter((r) => r.form === "cli" && r.computer);
+    rows.forEach((r, i) => {
+      const next = rows.slice(i + 1).find((x) => computerKey(x.computer!) === computerKey(r.computer!));
+      if (next && (r.last_seen_at ?? 0) <= next.created_at) db.run("UPDATE devices SET revoked_at = ? WHERE id = ?", [at, r.id]);
+    });
+    db.exec("PRAGMA user_version = 2");
+  })();
+}
+
 export function openDeviceAuth(dataDir: string, opts: { now?: () => number } = {}): DeviceAuth {
   const now = opts.now ?? Date.now;
   if (!existsSync(dataDir)) mkdirSync(dataDir, { recursive: true, mode: 0o700 });
@@ -200,6 +218,7 @@ export function openDeviceAuth(dataDir: string, opts: { now?: () => number } = {
   if (!cols.has("shape")) db.exec("ALTER TABLE devices ADD COLUMN shape TEXT NOT NULL DEFAULT ''"); // D263
   renameJoined(db, now());
   renameDomained(db, now());
+  dropReplacedClis(db, now());
 
   const fails = new Map<string, number[]>();
   const seenAt = new Map<string, number>();
@@ -449,6 +468,11 @@ export function createGate(opts: { auth: DeviceAuth; trustLoopback?: boolean; pe
         const computer = typeof body?.computer === "string" ? body.computer : undefined;
         const r = opts.auth.redeem(String(body?.code ?? ""), { name: String(body?.name ?? ""), platform: String(body?.platform ?? ""), role, form, computer }, key);
         if ("error" in r) return { pass: false, response: json(r.error === "locked" ? 429 : 401, { error: r.error }) };
+        // D1139: a command line paired again hands in the credential it had: that record goes with it.
+        if (r.device.form === "cli" && typeof body?.replaces === "string") {
+          const old = opts.auth.standing(body.replaces);
+          if (old.standing === "live" && old.device !== r.device.id && opts.auth.list().some((d) => d.id === old.device && deviceForm(d).form === "cli")) opts.auth.revoke(old.device);
+        }
         opts.onRedeemed?.(String(body?.code ?? ""), r.device);
         return { pass: false, response: json(200, { token: r.token, deviceId: r.device.id, name: r.device.name, personaName: opts.personaName?.() ?? "Ducter", ...(opts.pairExtra?.() ?? {}) }) };
       }

@@ -39,6 +39,7 @@ async function rounds(o: { blocking: boolean; goal?: string; ends?: "progress" }
   // D1119: through the tool a task really calls: its own guard once refused every later round's done.
   let tool: ToolHandler | undefined;
   registerTaskTools({ log, tasks, mcp: { register: (_r: string, name: string, _d: string, _s: object, h: ToolHandler) => void (name === "report_to_main" && (tool = h)) }, askedAside: (id: string) => Boolean(work.routines.goalOf(id)) && tasks.asideOnly(id) } as unknown as CoreApi);
+  let closed = false;
   const refused: string[] = [];
   let told = 0;
   const report = (taskId: string, body: Record<string, unknown>) =>
@@ -56,7 +57,7 @@ async function rounds(o: { blocking: boolean; goal?: string; ends?: "progress" }
       tasks.setState(taskId, "working", "hot");
       clock.setTimeout(() => {
         if (o.ends === "progress") {
-          void report(taskId, { state: "progress" }).then(flush).then(() => tasks.setState(taskId, "needs_you", "warm")); // its turn ended
+          void report(taskId, { state: "progress" }).then(flush).then(() => void (closed || tasks.setState(taskId, "needs_you", "warm"))); // its turn ended; the test may have
         } else void report(taskId, {});
       }, 5 * MIN);
       return { delivered: "prompted" as const };
@@ -66,6 +67,7 @@ async function rounds(o: { blocking: boolean; goal?: string; ends?: "progress" }
   work = createWork({ log, tasks, mcp: createMcpHub({ secret: "s" }), runner: () => runner, clock, persona: "default", minEveryMs: 1000, restartLookMs: 10, defaultZone: "Asia/Shanghai" });
   work.setKeepGoal(() => o.goal);
   cleanups.push(() => {
+    closed = true;
     work.stop();
     decisions.stop();
     log.close();

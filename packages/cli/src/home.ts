@@ -216,7 +216,7 @@ export type ConnectError = "code" | "locked" | "unreachable" | "notducter" | "no
  * device token at POST <address>/pair and follows that Ducter. A loopback address (an SSH
  * tunnel) needs no code: its /health answering is enough.
  */
-export async function pairCli(o: { address: string; code?: string; name?: string; platform?: string; fetcher?: typeof fetch; now?: () => Date }): Promise<{ ok: true; home: HomeFile } | { ok: false; error: ConnectError; base?: string }> {
+export async function pairCli(o: { address: string; code?: string; /** The home.json there was: its credential at the same address is replaced (D1139). */ had?: HomeFile; name?: string; platform?: string; fetcher?: typeof fetch; now?: () => Date }): Promise<{ ok: true; home: HomeFile } | { ok: false; error: ConnectError; base?: string }> {
   const f = o.fetcher ?? fetch;
   const p = parseAddress(o.address);
   if (!p) return { ok: false, error: "address" };
@@ -239,7 +239,7 @@ export async function pairCli(o: { address: string; code?: string; name?: string
       method: "POST",
       headers: { "content-type": "application/json" },
       // D155: form "cli" + the computer it runs on: the home shows it inside that computer's card.
-      body: JSON.stringify({ code, name: o.name ?? cliDeviceName(), platform: o.platform ?? process.platform, form: "cli", computer: thisComputer() }),
+      body: JSON.stringify({ code, name: o.name ?? cliDeviceName(), platform: o.platform ?? process.platform, form: "cli", computer: thisComputer(), ...(o.had?.token && o.had.address === p.base ? { replaces: o.had.token } : {}) }),
       signal: AbortSignal.timeout(10_000),
     });
   } catch {

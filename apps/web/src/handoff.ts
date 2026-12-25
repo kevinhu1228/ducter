@@ -8,6 +8,14 @@ export type HandoffGroupKey = "waiting" | "working" | "returned" | "declined";
 
 export const HANDOFF_GROUPS: HandoffGroupKey[] = ["waiting", "working", "returned", "declined"];
 
+/** D1138: what was handed over, short: its number, else its title. */
+export const handoffRef = (h: HandoffLine): string => /#\d+$/.exec(h.item.ref)?.[0] ?? (cutAtWord(h.item.title ?? "", 60) || h.item.ref);
+
+/** D1138: the line stands at rest, never under work going on; one that is over goes with the person's
+ *  next words (`saidAt`: when they last spoke to the task). */
+export const handoffStands = (h: HandoffLine | undefined, inTurn: boolean, saidAt: string | undefined): boolean =>
+  !!h && !inTurn && (["given", "unclaimed", "taken"].includes(h.state) || !saidAt || saidAt <= h.at);
+
 /** The one quiet line under a task's last report: given → taken → its outcome. */
 export function handoffTaskWords(h: HandoffLine, L: Strings): string {
   const gist = cutAtWord((h.outcome || h.why || h.item.title || h.item.ref).replace(/\s+/g, " ").trim(), 120);
@@ -23,7 +31,7 @@ export function handoffTaskWords(h: HandoffLine, L: Strings): string {
     case "withdrawn":
       return L.t("handoff.withdrawn", h.to);
     case "settled":
-      return L.t("handoff.settled", L.t(h.settledBy === "merged" ? "handoff.settled.merged" : "handoff.settled.closed"));
+      return L.t("handoff.settled", handoffRef(h), L.t(h.settledBy === "merged" ? "handoff.settled.merged" : "handoff.settled.closed"), h.to);
     default:
       // given and unclaimed: the unclaimed line is the person's, said once.
       return L.t("handoff.given", h.to);

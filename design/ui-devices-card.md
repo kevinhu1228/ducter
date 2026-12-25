@@ -11,8 +11,8 @@
 > **Amended by D398 (2026-11-19, `research/160`).** The card keeps this order and adds, after the
 > chips, what a device can and can't touch (D420: one or two plain sentences in a soft tray, no marks;
 > the home's says where the conversation is kept) and an optional step as a framed row;
-> §3.5's connection line and §3.6's **断开这台 {device}** now sit in one fold at the foot (**怎么连着**,
-> its summary the way), the one destructive action last inside it; the home's addresses fold the
+> §3.5's connection line sits in one fold at the foot (**怎么连着**, its summary the way), and the one
+> destructive action, **移除 {device}**, stands under it in sight and takes the whole computer (D1139); the home's addresses fold the
 > same way. §4's idle word for a computer is **醒着 / Awake** (D802; was 待命 / Ready); a phone that can be lent says so. On the
 > stage, coins carry no name tags and other islands no ability glyphs (`design/ui.md`).
 
@@ -214,7 +214,7 @@ it shows nothing false; the website's tray now shows 用电脑 as a Mac ability,
 
 - The version line only when it says something (D148): **Ducter 0.0.6 · 有新版本 0.0.7** with
   **更新**. Current: nothing (the version is in Settings › About and the popover of ⋯).
-- After a hairline, one **断开这台 MacBook / Disconnect this MacBook**, as the shared
+- After a hairline, one **移除 MacBook / Remove MacBook**, as the shared
   destructive text button (failed ink, flat), left aligned, confirm inline. There is one; the
   connection rows' 断开 lives only inside the ⋯ disclosure.
 - The home has no disconnect; its foot is **停下 Ducter…** only in Settings › 在哪儿运行 (D150),
@@ -305,7 +305,7 @@ Nothing animates on its own except the art (D77): the update dot never pulses.
 | `device.unreachable.line` | 连不上 · 最后在线 {time} | Can't reach · last seen {time} |
 | ★ `card.via` | 通过 {ways} 连着 | Connected through {ways} |
 | ★ `card.via.app` · `.cli` · `.safari` | app · 命令行 · Safari | the app · the command line · Safari |
-| ★ `card.disconnect.device` | 断开这台 {device} | Disconnect this {device} |
+| ★ `card.disconnect.device` | 移除 {device} | Remove {device} |
 | ★ `coin.installed_with` | 用 npm 装的 · 用 Homebrew 装的 · 它自己装的 | installed with npm · with Homebrew · by its own installer |
 | ★ `coin.shared` | 和 {device} 共用一个账号的额度 | Shares one account's limit with {device} |
 | `token.use_for_tasks` | 用它做事 | Use it for tasks |
@@ -365,7 +365,7 @@ The seven issues, checked on the shots:
 | 1 | Default card: name, one status line, coin names, chip labels, the connection line, Disconnect: five lines of text. No path, no paragraph, "not checked" once and only inside pi's or Claude Code's detail | yes |
 | 2 | Four clear levels: clay 150, name 28/26, status 15, then the tray and chips | yes |
 | 3 | The kind line is gone; the status line says one thing (在替 hel 做 2 个任务) | yes |
-| 4 | ⋯ and the coin's detail both open in place; one 断开这台 MacBook at the foot | yes |
+| 4 | ⋯ and the coin's detail both open in place; one 移除 MacBook at the foot | yes |
 | 5 | Each agent is one coin; the update is one dot | yes |
 | 6 | **和 hel 共用一个账号的额度** in Codex's detail | yes, but it is still a sentence about limits a fresh user won't need: it only appears when the same account is signed in on two computers |
 | 7 | One line per device, one word of state | yes (zh and en) |

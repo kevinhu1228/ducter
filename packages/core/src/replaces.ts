@@ -9,6 +9,7 @@
 // the open that first records it retires: a later re-append of the same open (a retitle, a brief
 // that came late, a start again) never retires the old one a second time. The old task must be the
 // same partner's.
+import { replacedReason } from "@ducter/protocol/src/replaced.ts";
 import type { Attention, Bodies } from "@ducter/protocol";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import type { OnHandAway } from "./onhand-away.ts";
@@ -23,13 +24,13 @@ export function replaceTask(o: { tasks: Pick<CoreRegistry, "get" | "setState">; 
   const old = o.tasks.get(oldId);
   if (!old) return { retired: false, why: "unknown" };
   if (AT_WORK.includes(old.attention)) return { retired: false, why: "at_work" };
-  if (old.attention === "failed") o.tasks.setState(oldId, "superseded", "archived", `replaces:${newId}`);
+  if (old.attention === "failed") o.tasks.setState(oldId, "superseded", "archived", replacedReason(newId));
   o.away?.put({ taskIds: [oldId] });
   return { retired: true };
 }
 
 /** D747 (#338): retire, by id, the task a task_open records it replaces; returns the unsubscribe. */
-export function retireOnOpen(o: { log: Pick<LogStore, "subscribe" | "read">; tasks: Pick<CoreRegistry, "get" | "setState">; away?: Pick<OnHandAway, "put"> }): () => void {
+export function retireOnOpen(o: { log: Pick<LogStore, "subscribe" | "read">; tasks: Pick<CoreRegistry, "get" | "setState">; away?: Pick<OnHandAway, "put">; /** D1137: what the person pinned or grouped goes on with the new one. */ replaced?: (oldId: string, newId: string) => void }): () => void {
   const off = o.log.subscribe((e) => {
     if (e.kind !== "task_open") return;
     const b = e.body as Bodies["task_open"];
@@ -38,7 +39,7 @@ export function retireOnOpen(o: { log: Pick<LogStore, "subscribe" | "read">; tas
     if (!old || old.persona !== e.persona) return;
     const earlier = o.log.read({ stream: e.stream, kinds: ["task_open"], beforeSeq: e.seq });
     if (earlier.some((x) => (x.body as Bodies["task_open"]).replaces === b.replaces)) return;
-    replaceTask(o, b.taskId, b.replaces);
+    if (replaceTask(o, b.taskId, b.replaces).retired) o.replaced?.(b.replaces, b.taskId);
   });
   return () => void off();
 }

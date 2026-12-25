@@ -1017,7 +1017,10 @@ func secret(d protocol.Decision) bool {
 
 func (b *Bridge) sendCard(seq int64, d protocol.Decision, lead string) {
 	lang := b.lang()
-	var text string
+	var text, goes string
+	if d.Write != nil && d.Write.Goes != nil { // D1134: its exact words, here too
+		goes = "\n\n" + d.Write.Goes.Plain() + "\n"
+	}
 	switch {
 	case secret(d):
 		text = say(lang, "ask.safe")
@@ -1026,9 +1029,9 @@ func (b *Bridge) sendCard(seq int64, d protocol.Decision, lead string) {
 		if goLabel == "" {
 			goLabel = map[string]string{"zh": "照做", "en": "go ahead"}[lang]
 		}
-		text = plain(lang, d.Question) + "\n" + say(lang, "ask.reply", goLabel)
+		text = plain(lang, d.Question) + goes + "\n" + say(lang, "ask.reply", goLabel)
 	default:
-		text = plain(lang, d.Question) + "\n" + say(lang, "ask.app")
+		text = plain(lang, d.Question) + goes + "\n" + say(lang, "ask.app")
 	}
 	m := outMsg{text: lead + text, card: true}
 	if Answerable(d) && !secret(d) {

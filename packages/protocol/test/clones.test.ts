@@ -1,7 +1,7 @@
 // D395: which copies of one repository a computer has (only that repository's are sent back),
 // whether its git can read it, and a clone planned into the place (the effort is the partner's, D478).
 import { afterEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { answerClones, canReadRemote, clonesOf, remoteKey } from "../src/clones.ts";
@@ -74,3 +74,11 @@ test("cloneTarget: the folder cloneRepo would make, or the same origin's copy al
   expect(cloneTarget("nowledge-co/mem", { dataDir: data })).toBe(join(data, "ducter", "projects", "mem-2"));
 });
 
+
+test("D1127: a copy whose config grew with a thousand task branches is still that repository's copy", () => {
+  const h = home();
+  const at = join(h, "dev", "mem");
+  repo(at, "https://github.com/nowledge-co/mem.git");
+  appendFileSync(join(at, ".git", "config"), Array.from({ length: 5000 }, (_, i) => `[branch "ducter/task-${i}"]\n\tremote = origin\n\tmerge = refs/heads/ducter/task-${i}\n`).join(""));
+  expect(clonesOf("nowledge-co/mem", h, undefined).map((c) => c.path)).toEqual([at]);
+});

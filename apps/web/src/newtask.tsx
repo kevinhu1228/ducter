@@ -246,9 +246,9 @@ export function NewTaskSheet() {
   // D157: the computer of No folder, only when the choice is real.
   const { list: whoList, elsewhere } = A.ntCands();
   const multi = (opts?.candidates ?? []).some((c) => c.device) && manyComputers();
-  const compId = multi && chosen.place.kind === "none" ? A.ntComputer() : "";
+  const compId = multi && (chosen.place.kind === "none" || chosen.place.kind === "repo") ? A.ntComputer() : "";
   const comp = compId ? computerOf(compId) : undefined;
-  const suggested = multi ? (opts?.candidates ?? []).find((c) => !c.blocked && !c.waits && c.device)?.device : undefined;
+  const suggested = multi && chosen.place.kind !== "repo" ? (opts?.candidates ?? []).find((c) => !c.blocked && !c.waits && c.device)?.device : undefined;
   const top = whoList.find((x) => !x.blocked);
   const scheduled = nt.when === "at" || nt.when === "every";
   const start = scheduled ? t("newtask.schedule") : t("newtask.start");
@@ -269,7 +269,7 @@ export function NewTaskSheet() {
     if (chosen.place.kind === "none") return <Facts items={candFacts({ ...c, blocked: undefined })} />;
     const name = c.deviceName ?? computerOf(c.device ?? "")?.name ?? "";
     const copy = c.device ? A.ntCopyOn(c.device, chosen) : undefined;
-    return copy ? t("newtask.agent.copy", name, placeName(copy)) : t("newtask.agent.needsfolder", name);
+    return copy ? t("newtask.agent.copy", name, placeName(copy)) : c.device && A.ntCloneOn(c.device, chosen) ? t("newtask.agent.clone", name) : t("newtask.agent.needsfolder", name);
   };
   const setWhen = (k: (typeof WHEN_KINDS)[number]) => {
     nt.when = k;
@@ -440,16 +440,22 @@ export function NewTaskSheet() {
       {nt.computerOpen && comp && (
         <div class="nt-list" role="radiogroup" aria-label={t("newtask.computer")}>
           <small>{t("newtask.computer")}</small>
-          {computers().map((d) => (
-            <MenuRow key={d.id} label={d.name} on={d.id === compId} off={d.state === "unreachable"} onClick={() => ((nt.computer = d.id === suggested ? "" : d.id), (nt.computerOpen = false), (nt.pick = ""), A.changed())}>
+          {computers().map((d) => {
+            // D1142: a repo goes to any computer: its copy there, or its code goes there first.
+            const move = chosen.place.kind === "repo" && d.id !== compId && !A.ntCopyOn(d.id, chosen);
+            const no = !move || A.ntCloneOn(d.id, chosen) ? "" : A.ntFolder(d.id)?.old ? t("newtask.old.why") : t("newtask.computer.only", comp.name);
+            const line = no || (move && d.state !== "unreachable" ? t("newtask.computer.clone") : computerApart(d));
+            return (
+            <MenuRow key={d.id} label={d.name} on={d.id === compId} off={d.state === "unreachable" || !!no} why={no || undefined} onClick={() => A.pickComputer(d.id, suggested)}>
               <span class="mr-t">
                 <b>
                   {d.name} {d.id === suggested && <Suggested />}
                 </b>
-                <small>{computerApart(d)}</small>
+                <small>{line}</small>
               </span>
             </MenuRow>
-          ))}
+            );
+          })}
         </div>
       )}
       {nt.list === "who" && (who || elsewhere.size > 0) && (

@@ -1025,11 +1025,15 @@ broker speaks only MCP.
 | Who | Tools | May |
 |---|---|---|
 | Partner | `connections_list`, `connection_search`, `connection_guide`, `connection_call`, `connection_share` | Read any connection. A write: `connection_call` with `question` + `goLabel` makes one Go / Hold card (`defaultOption: hold`, not reversible, one per turn, like `ask`) and stages the call. After Go, `connection_call {decisionId}` runs it once. Hold or a reply: it never runs |
-| Task | `connection_search`, `connection_read`, listed only while the user has a connection | Read only what the partner shared (`connection_share`); a routine's new round opens with what its previous round was shared (D963). A write is refused with "tell the partner" |
+| Task | `connection_search`, `connection_read`, `connection_ask`, listed only while the user has a connection | Use only what the partner shared (`connection_share`); a routine's new round opens with what its previous round was shared (D963). A write is `connection_ask` (D1134): its own Go card, run once on Go, the outcome told to the task |
 
 - **D774 (#353): a write the person let go without asking** (`without_asking` connection_write, or their tap on the card's **Always do this**, which code offers only on a write that can stand) runs with no card: `writeGoes.check` in core decides from facts (`writeFactsOf`: the service's `openWorldHint: false`, not destructive, not the floor; the turn opened by the person's own words with nothing read before it; no failure of the same write; no burst), `runCovered` runs it once and records a `connection_call` with `standing`, `said`, `what` and its `inverse`, and the turn ends with one code-written line. A failure or a lost answer is never retried: that call becomes the card. Never is the connection's `policy.deny` (`setNever`, listed in Settings). Undo is `write_undo`: the inverse with the same input, recorded with `undoOf`.
-- **The grant is in memory.** It is recorded as a `connection_call` "grant" line, and lost on
-  restart. The task then asks again.
+- **The grant stands through a restart.** It is a `connection_call` "grant" line in the task's own
+  stream, read back once per task (D1134; before, every update took a task's mailbox away).
+- **A file in a write (D1134).** The model writes `ducter-file:<which>` where the action wants base64: an id
+  in the home's store, or for a task a path on its computer, brought in as the card is made. The bytes
+  replace it only as the call runs; the Log keeps the reference. Never in a field that takes a web
+  address (Ducter puts no file online), never in a read, never under a standing go; 18 MB together.
 - **A write whose answer was lost is never retried.** The partner tells the user to check
   (G-safety).
 - **The partner's prompt** gains a short section. Look there yourself, reads just run, writes

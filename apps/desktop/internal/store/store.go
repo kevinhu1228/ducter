@@ -1496,14 +1496,14 @@ func (s *Store) applyOnHand(o *protocol.OnHand) {
 		if pd := card.PendingDecision; pd != nil {
 			d := s.Decisions[pd.DecisionID]
 			if d == nil {
-				d = &DecisionState{Decision: pd.Decision}
+				d = &DecisionState{Decision: pd.Decision.Asked()}
 				s.Decisions[pd.DecisionID] = d
 			}
 			if d.AskedAt == "" {
 				d.AskedAt = pd.AskedAt
 			}
 			if d.Question == "" {
-				d.Decision = pd.Decision
+				d.Decision = pd.Decision.Asked()
 			}
 			// D382: whether it is put off is the card's.
 			d.Later = pd.Later
@@ -2118,13 +2118,13 @@ func (s *Store) addFinds(ev protocol.LogEvent, b *protocol.Finds) {
 func (s *Store) addDecision(ev protocol.LogEvent, d *protocol.Decision) {
 	s.noteRetry(d)
 	if old := s.Decisions[d.DecisionID]; old != nil {
-		old.Decision = *d
+		old.Decision = d.Asked()
 		if old.Seq == 0 {
 			old.Seq, old.AskedAt = ev.Seq, ev.TS
 		}
 		return
 	}
-	s.Decisions[d.DecisionID] = &DecisionState{Decision: *d, Seq: ev.Seq, AskedAt: ev.TS}
+	s.Decisions[d.DecisionID] = &DecisionState{Decision: d.Asked(), Seq: ev.Seq, AskedAt: ev.TS}
 }
 
 // outwardAsk (D984): the words of a question, or of its Go button, whose Go would reach other

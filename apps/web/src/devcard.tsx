@@ -40,6 +40,7 @@ import { MemAction } from "./mem-plugin.tsx";
 import { RecordsOnDevice } from "./worker-records.tsx";
 import { KeptKeys } from "./autofill.tsx";
 import { FolderRow } from "./folder-row.tsx";
+import { GhRow } from "./gh-row.tsx";
 import { Said } from "./set-grid.tsx";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
@@ -300,6 +301,8 @@ function DeviceSheet({ dv, folded, go }: { dv: DeviceView; folded: Client[]; go:
       {/* D611: this computer's Ducter folder, a rule row like every other (D592). */}
       <FolderRow dv={dv} />
       <Said k={`folder:${dv.id}`} />
+      {/* D1145: this computer's GitHub sign-in, for its tasks' git. */}
+      {dv.kind !== "phone" && <GhRow dv={dv} />}
       <DucterLine dv={dv} />
       {/* D514: what Ducter tidied away here, one quiet line; nothing before the first. */}
       {dv.tidied && dv.tidied.count > 0 && <div class="dc-status dc-tidied">{A.L.t("card.tidied", dv.tidied.count, tidySize(dv.tidied.bytes))}</div>}
@@ -323,9 +326,9 @@ function DeviceSheet({ dv, folded, go }: { dv: DeviceView; folded: Client[]; go:
         <Fold title={t("reach.how")} summary={dv.state === "awake" && dv.via ? t(`reach.via.${dv.via.kind}`) : ""}>
           {dv.state === "awake" && <HowConnected via={dv.via} />}
           <Via card={`dev:${dv.id}`} list={folded} computer={dv.computer || dv.name} />
-          <Foot id={dv.id} name={dv.name} means="device.disconnect.means" />
         </Fold>
       )}
+      {!dv.home && <Foot id={dv.id} folded={folded} name={dv.name} means="device.disconnect.means" />}
     </div>
   );
 }
@@ -352,12 +355,12 @@ function ClientSheet({ cl, folded }: { cl: Client; folded: Client[] }) {
       )}
       <HandsetChip cl={cl} />
       <HandsetBody cl={cl} />
-      {/* D398: how it's connected and its one 断开 wait folded at the foot. */}
+      {/* D398: how it's connected waits folded; its one 移除 stands under it (D1139). */}
       <Fold title={t("reach.how")} summary={cl.connected && cl.via ? t(`reach.via.${cl.via.kind}`) : ""}>
         {cl.connected && <HowConnected via={cl.via} />}
         <Via card={`cl:${cl.id}`} list={[cl, ...folded]} computer={clientComputer(cl)} only={!folded.length} />
-        <Foot id={cl.id} name={name} confirm={isCli(cl) ? t("device.cli.name", clientComputer(cl)) : name} means={isCli(cl) ? "device.disconnect.means.cli" : "device.disconnect.means.client"} />
       </Fold>
+      <Foot id={cl.id} folded={folded} name={name} confirm={isCli(cl) ? t("device.cli.name", clientComputer(cl)) : name} means={isCli(cl) ? "device.disconnect.means.cli" : "device.disconnect.means.client"} />
     </div>
   );
 }
@@ -906,13 +909,13 @@ coinActions.push((dv, h) => <MemAction dv={dv} h={h} />);
 // ---------- how it's connected ----------
 
 /** The confirm in place: what disconnecting means, 断开 or 算了. */
-function Confirm({ id, name, means, onDone }: { id: string; name: string; means: string; onDone: () => void }) {
+function Confirm({ id, also = [], name, means, onDone }: { id: string; also?: string[]; name: string; means: string; onDone: () => void }) {
   return (
     <div class="dev-cut">
       <div class="dev-cut-q">{t("device.disconnect.ask", name)}</div>
       <div class="small sub">{t(means)}</div>
       <div class="btns">
-        <Btn kind="secondary" size="sm" label={t("device.disconnect.ok")} about={name} onClick={() => (A.disconnectDevice(id), onDone())} />
+        <Btn kind="secondary" size="sm" label={t("device.disconnect.ok")} about={name} onClick={() => ([...also, id].forEach((x) => A.disconnectDevice(x)), onDone())} />
         <Btn kind="text" size="sm" label={t("device.disconnect.cancel")} onClick={onDone} />
       </div>
     </div>
@@ -1007,12 +1010,14 @@ export function NotesLink({ version }: { version: string }) {
   return <LinkBtn kind="text" size="sm" class="dc-notes" href={changelogUrl(version)} label={t("devup.notes")} onOpen={() => A.notesSeen(version)} />;
 }
 
-/** A hairline, then one 断开这台 {device}, confirmed in place. */
-function Foot({ id, name, confirm, means }: { id: string; name: string; confirm?: string; means: string }) {
+/** A hairline, then one 移除 {device}, confirmed in place. D1139: its app window and command line go
+ *  with it, so it doesn't come back as a card of what is left; the window in use stays. */
+function Foot({ id, folded = [], name, confirm, means }: { id: string; folded?: Client[]; name: string; confirm?: string; means: string }) {
   const [asking, setAsking] = useState(false);
+  const also = folded.filter((cl) => cl.id !== A.me?.deviceId).map((cl) => cl.id);
   return (
     <div class="dc-foot">
-      {asking ? <Confirm id={id} name={confirm ?? name} means={means} onDone={() => setAsking(false)} /> : <DangerButton label={t("card.disconnect.device", name)} onClick={() => setAsking(true)} />}
+      {asking ? <Confirm id={id} also={also} name={confirm ?? name} means={also.length < folded.length ? "device.disconnect.means.here" : means} onDone={() => setAsking(false)} /> : <DangerButton label={t("card.disconnect.device", name)} onClick={() => setAsking(true)} />}
     </div>
   );
 }

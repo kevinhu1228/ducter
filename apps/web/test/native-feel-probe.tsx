@@ -5,7 +5,7 @@
 import { render } from "preact";
 import {
   AddRow, AppTile, AskText, BackRow, BackstoryLine, BackstoryStep, Btn, CalLeaf, Chev, Chip, ChipButton, Choice, ChoiceMark, CodeChip, CodeToCopy,
-  CoinButton, CountDoor, CountPebble, CrumbStep, DangerButton, EditRow, FactPill, Facts, Field, FileChip, FindField, Fold, How, IconBtn, KeyCaps,
+  CoinButton, CountDoor, CountPebble, CrumbStep, DangerButton, EditRow, FactPill, Facts, Field, GoesOutBox, FileChip, FindField, Fold, How, IconBtn, KeyCaps,
   DragGrip, KeyHint, KindMark, LinkBtn, ListRow, MenuRow, MoreButton, NavBtn, NeedsDoor, Notice, NumberField, OpenRow, OptionRow, RowAct, Pill, PlaceSeg, PlacesMenu,
   PluginCard, RailTab, RenameTitle, SectionHead, Seg, SelectionBar, SelectRow, SetupStep, SocketButton, StepNumber, StepRow, Switch, TableRow, Tag, TaskLink, TextBox,
   TextLink, TimeCol, Toggle, TrayRow, TryBar, WorkHead, LookTiles, FindOpener, SidebarHead, SidebarRow,
@@ -64,6 +64,7 @@ const controls = (
     {C("SectionHead", <SectionHead label="正在做 Working" />)}
     {C("Tag", <Tag text="Auto" />)}
     {C("ChipButton", <ChipButton label="hel" onClick={no} />)}
+    {C("GoesOutBox", <GoesOutBox goes={{ facts: [{ label: "收件人 To", value: "a@example.com" }], text: "你好 Hello" }} />)}
     {C("BackstoryLine", <BackstoryLine quote="修好 CI" open={false} label="来龙去脉" onToggle={no} />)}
     {C("BackstoryStep", <BackstoryStep lead="你说" words="把 CI 修好" onClick={no} />)}
     {C("TimeCol", <TimeCol at="2026-11-30T21:00:00Z" text="21:00" />)}

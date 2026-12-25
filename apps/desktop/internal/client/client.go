@@ -125,12 +125,17 @@ type Client struct {
 	down time.Time
 	// D1068 (D543 on the Mac): heard is when the open socket last said
 	// anything; probing, a probe is out; pings, the home answers pings;
+	// pinged and ponged, the pings sent and pongs heard on this socket (they
+	// come in order); proof, the pong that ends the probe (D1129);
 	// pingAt, the last ping sent; slowest, the slowest pong lately; probeN
 	// numbers the probes, so an old one's timer never ends a newer one.
 	heard   time.Time
 	probing bool
 	probeN  int
 	pings   bool
+	pinged  int
+	ponged  int
+	proof   int
 	pingAt  time.Time
 	slowest time.Duration
 	// D1098: waits are the tasks' newest windows asked on this socket; up, when it connected.
@@ -493,6 +498,7 @@ func (c *Client) session(ctx context.Context) error {
 	c.conn = conn
 	c.down = time.Time{}
 	c.heard, c.probing, c.pings = time.Now(), false, false
+	c.pinged, c.ponged, c.proof = 0, 0, 0
 	// D1098: a ping the last socket never answered is not this one's: its age counted as the
 	// home's slowest answer, and a silent socket was then waited on for up to DeadAfter.
 	c.pingAt = time.Time{}
@@ -530,10 +536,17 @@ func (c *Client) session(ctx context.Context) error {
 		if c.conn == conn {
 			c.heard = time.Now()
 			c.tookLocked(len(msg), c.heard)
-			// A probe is over once anything is heard: the next ask gets its own
-			// (one left out would swallow it, and a link that dies just after
-			// would wait for the steady ping).
-			c.probing = false
+			if len(msg) < 40 && bytes.Contains(msg, []byte(`"pong"`)) {
+				c.ponged++
+			}
+			// D1129: only the pong of the newest ask's own ping ends its probe.
+			// Anything else may have been on its way since before the link died:
+			// it gives the pong behind it that much time again.
+			if c.probing && c.ponged >= c.proof {
+				c.probing = false
+			} else if c.probing {
+				c.listenLocked(conn)
+			}
 		}
 		c.mu.Unlock()
 		data, err := Unzip(msg)
@@ -651,6 +664,7 @@ func (c *Client) Send(frame any) error {
 	}
 	if head.T == "ping" {
 		c.pingAt = time.Now()
+		c.pinged++
 	}
 	if err := websocket.Message.Send(c.conn, string(data)); err != nil {
 		return fmt.Errorf("ducter: send: %w", err)
@@ -666,9 +680,9 @@ func (c *Client) Send(frame any) error {
 }
 
 // Probe asks the open socket to prove it is alive (D1068, D543 on the Mac):
-// a ping (to a home that answers them) and ProbeWait to hear anything at
-// all. Nothing heard: the socket is closed at once and dialled again; the
-// app asks again on the new one (Welcomed). One probe at a time.
+// a ping (to a home that answers them) and ProbeWait of silence at most.
+// Silent: the socket is closed at once and dialled again; the app asks again
+// on the new one (Welcomed). The pong of the newest ask's ping ends it (D1129).
 func (c *Client) Probe() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -678,24 +692,30 @@ func (c *Client) Probe() {
 func (c *Client) probeLocked() {
 	conn := c.conn
 	// A home that answers no pings may be silent for a while with nothing wrong: only its steady limit.
-	if conn == nil || c.probing || !c.pings {
+	if conn == nil || !c.pings {
 		return
 	}
-	from := time.Now()
-	c.probing = true
+	if c.pingAt.IsZero() {
+		c.pingAt = time.Now()
+	}
+	c.pinged++
+	c.proof = c.pinged
+	_ = websocket.Message.Send(conn, `{"t":"ping"}`)
+	if !c.probing {
+		c.probing = true
+		c.listenLocked(conn)
+	}
+}
+
+// listenLocked gives the socket ProbeWait to say something, from now.
+func (c *Client) listenLocked(conn *websocket.Conn) {
 	c.probeN++
 	n := c.probeN
-	if c.pings {
-		if c.pingAt.IsZero() {
-			c.pingAt = from
-		}
-		_ = websocket.Message.Send(conn, `{"t":"ping"}`)
-	}
 	wait := patience(ProbeWait, c.slowest)
 	time.AfterFunc(wait, func() {
 		c.mu.Lock()
-		dead := c.conn == conn && c.probeN == n && c.heard.Before(from)
-		if c.conn == conn && c.probeN == n {
+		dead := c.conn == conn && c.probeN == n && c.probing
+		if dead {
 			c.probing = false
 		}
 		c.mu.Unlock()

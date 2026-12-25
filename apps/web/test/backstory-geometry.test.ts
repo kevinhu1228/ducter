@@ -139,7 +139,7 @@ const screen = (state: State, w: Words, width: number) => {
   return `<div class="${cls}" data-width="${width}" style="width:${width}px">
     ${state === "lens" ? lensHead(w) : ""}
     <div class="scroll" role="log"><div class="convcol">${inner}</div></div>
-    ${state === "before" ? `<button class="way-back" style="position:absolute;left:${width / 2 - 20}px;bottom:12px" aria-label="jump">↓</button>` : `<div class="jump-dock conv-dock" role="status"><button type="button" class="way-back" aria-label="jump">${down}</button></div>`}
+    ${state === "before" ? `<button class="way-back" style="position:absolute;left:${width / 2 - 20}px;bottom:12px" aria-label="jump">↓</button>` : ``}
   </div>`;
 };
 
@@ -252,7 +252,7 @@ function shoot(states: State[], width: number) {
 }
 
 describe("the backstory and the subject lens (D722)", () => {
-  test("390 and 1180, zh and en: nothing spills, no label is clipped, the question stays loudest, no float covers a line", () => {
+  test("390 and 1180, zh and en: nothing spills, no label is clipped, the question stays loudest", () => {
     if (!CHROME) return; // a machine without Chrome skips the rendered geometry tests
     const dir = mkdtempSync(join(tmpdir(), "ducter-bk-"));
     try {
@@ -283,12 +283,6 @@ describe("the backstory and the subject lens (D722)", () => {
     expect(css).toContain(".bk-line");
     expect(css).toMatch(/\.bk-words\s*\{[^}]*overflow-wrap:\s*anywhere/);
     expect(css).toMatch(/\.bk\s*\{[^}]*max-width:\s*min\(88%,\s*var\(--bubble-measure\)\)/);
-    // the way back is a lane, not an overlay
-    const dock = /\.jump-dock\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
-    expect(dock).toMatch(/height:\s*52px/);
-    expect(dock).not.toMatch(/height:\s*0/);
-    expect(/\.way-back\s*\{([^}]*)\}/.exec(css)?.[1] ?? "").toMatch(/position:\s*static/);
-    expect(/\.jump\s*\{([^}]*)\}/.exec(css)?.[1] ?? "").toMatch(/position:\s*static/);
     // the lens's chip is real layout above the list, never a sticky strip over the messages
     expect(/\.lens-head\s*\{([^}]*)\}/.exec(css)?.[1] ?? "").not.toMatch(/position:\s*(sticky|absolute|fixed)/);
     const views = readFileSync(join(import.meta.dir, "../src/views.tsx"), "utf8");

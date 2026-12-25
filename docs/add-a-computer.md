@@ -161,7 +161,7 @@ what to do:
 | `curl: not found` | Install curl (on Debian or Ubuntu: `sudo apt install curl`) and paste the line again. |
 | This computer isn't supported | Computers that can do tasks: a Mac (Apple silicon or Intel, macOS 13 or later), a Linux machine (Intel, AMD or ARM), and a Windows PC (Windows 10/11, 64-bit; preview). Ducter itself lives on a Mac or a Linux server. |
 
-To take a computer back, open its card in **Your devices** and choose **Disconnect**.
+To take a computer back, open its card in **Your devices** and choose **Remove**, at the end of the card.
 
 ## From the command line
 

@@ -78,10 +78,37 @@ export interface SbInput {
   at: (t: Task) => number;
   /** Midnight today (ms): what finished before is in 做过的事. */
   today: number;
+  /** D1137: the task open on the right: it always has a row. */
+  opened?: Task;
   names: { inprogress: string; pinned: string; recent: string };
 }
 
 export const sbKey = (it: Pick<SbItem, "kind" | "id">) => `${it.kind}:${it.id}`;
+
+/** A row's key in the list: a pinned group's own task in 专注 is not its row elsewhere. */
+export const sbRowKey = (it: SbItem) => `${it.sub ? "sub:" : ""}${sbKey(it)}`;
+
+/** What a row is to a task: its own, or a pinned group's or project's that it is part of. */
+export function sbRowOf(r: SbItem, id: string): "own" | "in" | "" {
+  if (r.task?.id === id) return "own";
+  if (r.group?.members.some((m) => "taskId" in m && m.taskId === id) || r.proj?.tasks.some((x) => x.id === id)) return "in";
+  return "";
+}
+
+/** D1137: the one row raised is what is open on the right: the task's own, else its pinned group's.
+ *  desk: in 专注, whether the desk in front is a group's (then its tab's row, never the same task's own pin). */
+export function sbRaised(parts: SbPart[], open: { task?: string; keep?: string; desk?: "group" | "task" }): string {
+  if (open.keep) return `keep:${open.keep}`;
+  if (!open.task) return "";
+  let within = "";
+  for (const p of parts)
+    for (const r of p.rows) {
+      const is = sbRowOf(r, open.task);
+      if (is === "own" && (!open.desk || !!r.sub === (open.desk === "group"))) return sbRowKey(r);
+      if (is === "in" && !within) within = sbRowKey(r);
+    }
+  return within;
+}
 
 /** D966 (1), D1028 (3): the tasks that are an Auto's own rounds (its page holds them). A piece of work
  *  handed to it is a task of its own, and a row. */
@@ -180,6 +207,9 @@ export function sidebarParts(i: SbInput): SbPart[] {
     if (part.startsWith("project:") && used.has(`project:${part.slice(8)}`)) continue;
     parts.get(part)!.rows.push({ kind: "task", id: x.id, task: x, part, done, at });
   }
+  // D1137: a task finished long ago, put away, or one whose PR another row holds stands in 最近 while it is open.
+  const o = i.opened;
+  if (o && ![...parts.values()].some((p) => p.rows.some((r) => sbRowOf(r, o.id)))) parts.get("recent")!.rows.push({ kind: "task", id: o.id, task: o, part: "recent", done: i.finished(o), at: i.at(o) });
   for (const td of sv.todos) {
     let part = "recent";
     if (td.groupId && parts.has(`group:${td.groupId}`)) part = `group:${td.groupId}`;
@@ -233,7 +263,7 @@ export function sbShown(p: SbPart, more: boolean, kept: (r: SbItem) => boolean =
   }
   const open = p.rows.filter((r) => !r.done);
   const done = p.rows.filter((r) => r.done);
-  const shown = more || done.length <= SB_DONE_MAX ? done : done.slice(0, SB_DONE_MAX);
+  const shown = more || done.length <= SB_DONE_MAX ? done : done.filter((r, n) => n < SB_DONE_MAX || kept(r));
   return { rows: [...open, ...shown], folded: done.length - shown.length };
 }
 

@@ -247,3 +247,69 @@ test("a move finds the target's copy by the task's project identity when nothing
   const q = createPlaces({ where, computers: () => [HEL, MAC, HASWELL], tasks: { get: () => folder }, opened: () => ({ title: "Notes", brief: "Tidy notes." }), lang: () => "en", remoteOf: () => undefined });
   expect(await q.moveTarget!("t2", "local")).toBeUndefined();
 });
+
+// D1127 (pi8wgj9w, 2026-12-24): three copies of mem on the Mac, and four whole clones tried beside them.
+const COPIES: Disk = {
+  local: { clones: [] },
+  dev_mac: { clones: [{ path: "/Users/wey/src/mem", touchedAt: "2026-12-01T00:00:00.000Z" }, { path: "/Users/wey/dev/mem", touchedAt: "2026-12-24T00:00:00.000Z" }], canRead: true },
+  dev_haswell: { clones: [{ path: "/home/w/mem" }] },
+};
+
+test("D1127: a computer's own order of its copies is kept, on the project's default branch", async () => {
+  const where = createRepoWhere({
+    computers: () => [HEL, MAC],
+    clones: async (dev) => ({ clones: dev === "dev_mac" ? COPIES.dev_mac!.clones.map((c) => ({ name: "mem", path: c.path, touchedAt: c.touchedAt!, defaultBranch: "main" })) : [] }),
+    folder: async () => ({ exists: false }),
+  });
+  expect(await where.resolve({ remote: "nowledge-co/mem" })).toMatchObject({ ok: true, place: { device: "dev_mac", repoPath: "/Users/wey/src/mem", baseBranch: "main" } });
+  expect(await where.resolve({ remote: "nowledge-co/mem", given: { kind: "repo", device: "local", repoPath: "/x", baseBranch: "release" } })).toMatchObject({ place: { baseBranch: "release" } });
+});
+
+test("D1127: a start that failed where copies are: another copy there, never a clone, never another computer", async () => {
+  const at = { kind: "repo", device: "dev_mac", repoPath: "/Users/wey/src/mem" } as const;
+  const p = places(COPIES, { place: at, harness: "claude-code" });
+  const c = await p.cantStart("t1", { why: "clone_failed", download: true, path: "", device: "dev_mac" });
+  expect(c).toMatchObject({ why: "clone_failed", download: true, computer: "MacBook", what: "mem", copy: "/Users/wey/dev/mem", elsewhere: { device: "dev_haswell", name: "haswell" }, line: "没能开始：mem 的代码没能下载到 MacBook 上，它和 Git 服务器的连接断了" });
+  expect(c.cloneHere).toBeUndefined();
+  const { line: _l, ...cant } = c;
+  const disk: Disk = { ...COPIES, dev_mac: { ...COPIES.dev_mac!, folders: { "/Users/wey/dev/mem": { exists: true, kind: "repo", remote: "github.com/nowledge-co/mem" } } } };
+  const q = places(disk, { place: at, cant });
+  expect(await q.replan("t1", { action: "reopen" }, "ducter")).toMatchObject({ ok: true, place: { device: "dev_mac", repoPath: "/Users/wey/dev/mem" } });
+  // Its git config reaches the host through a mirror (insteadOf), so the folder answers with another
+  // address: still the copy that computer named as this repository, never back to the one that failed.
+  const mirror: Disk = { ...COPIES, dev_mac: { ...COPIES.dev_mac!, folders: { "/Users/wey/dev/mem": { exists: true, kind: "repo", remote: "mirror.internal/nowledge-co/mem" } } } };
+  for (const by of ["ducter", "person"] as const) expect(await places(mirror, { place: at, cant }).replan("t1", { action: "reopen" }, by)).toMatchObject({ ok: true, place: { device: "dev_mac", repoPath: "/Users/wey/dev/mem" } });
+  // A card from before with 拉一份到这里: its own copy, not a second one.
+  const r = await q.replan("t1", { action: "clone_here" });
+  expect(r).toMatchObject({ ok: true, place: { device: "dev_mac" } });
+  expect(r.ok && r.place.kind === "repo" ? r.place.clone : "x").toBeUndefined();
+  // Something else went wrong (an agent): the copies there aren't at fault, and still nothing is cloned.
+  const e = await p.cantStart("t1", { why: "other", path: "", device: "dev_mac" });
+  expect(e.copy).toBeUndefined();
+  expect(e.cloneHere).toBeUndefined();
+});
+
+test("D1127: a copy this task already failed on isn't offered to it again", async () => {
+  const { where } = world(COPIES);
+  const task = { taskId: "t1", title: "Look", place: { kind: "repo", device: "dev_mac", repoPath: "/Users/wey/dev/mem" }, attention: "failed" } as TaskCard;
+  const p = createPlaces({ where, computers: () => [HEL, MAC, HASWELL], tasks: { get: () => task }, opened: () => ({ title: "Look", brief: "nowledge-co/mem#1" }), lang: () => "en", tried: () => [{ kind: "repo", device: "dev_mac", repoPath: "/Users/wey/src/mem" }, task.place] });
+  const c = await p.cantStart("t1", { why: "other", copy: true, path: "", device: "dev_mac" });
+  expect(c.copy).toBeUndefined();
+  expect(c.cloneHere).toBeUndefined();
+});
+
+test("D1127, D477: a clone that broke off is tried again on the same computer, though another has a copy", async () => {
+  const disk: Disk = { ...COPIES, dev_mac: { clones: [], canRead: true } };
+  const card = { place: { kind: "repo", device: "dev_mac", repoPath: "~/ducter/projects/mem", clone: "nowledge-co/mem" } as const, cant: { why: "clone_failed" as const, download: true, computer: "MacBook", what: "mem" } };
+  expect(await places(disk, card).replan("t1", { action: "reopen" }, "ducter")).toMatchObject({ ok: true, place: { device: "dev_mac", clone: "nowledge-co/mem" } });
+  expect(await places(disk, card).replan("t1", { action: "reopen" })).toMatchObject({ ok: true, place: { device: "dev_mac" } });
+});
+
+test("D1127: the other copy is used also when only the project's own origin says which repository it is", async () => {
+  const { where } = world({ ...COPIES, dev_mac: { ...COPIES.dev_mac!, folders: { "/Users/wey/dev/mem": { exists: true, kind: "repo", remote: "github.com/nowledge-co/mem" } } } });
+  let task = { taskId: "t1", title: "Look", place: { kind: "repo", device: "dev_mac", repoPath: "/Users/wey/src/mem" }, attention: "failed" } as TaskCard;
+  const p = createPlaces({ where, computers: () => [HEL, MAC, HASWELL], tasks: { get: () => task }, opened: () => ({ title: "Look", brief: "Look again." }), lang: () => "en", remoteOf: () => "github.com/nowledge-co/mem" });
+  const { line: _l, ...cant } = await p.cantStart("t1", { why: "other", copy: true, path: "", device: "dev_mac" });
+  task = { ...task, cant };
+  expect(await p.replan("t1", { action: "reopen" }, "ducter")).toMatchObject({ ok: true, place: { device: "dev_mac", repoPath: "/Users/wey/dev/mem" } });
+});

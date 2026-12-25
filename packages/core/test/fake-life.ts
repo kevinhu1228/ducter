@@ -97,6 +97,9 @@ const shiftEvent =
   (delta: number) =>
   (e: LifeEvent): LifeEvent => ({ ...e, start: moved(e.start, delta), ...(e.end ? { end: moved(e.end, delta) } : {}), ...(e.with ? { with: [...e.with] } : {}) });
 
+/** A file sent with a mail, by its content. */
+const FILE = { type: "object", properties: { name: { type: "string" }, contentBase64: { type: "string" } }, required: ["name", "contentBase64"] };
+
 /**
  * The person's life world as a fake MCP server (reads and writes with truthful annotations) and a
  * fake oo calendar (the `calendar` tool's agenda and its staged create/patch run on it).
@@ -225,10 +228,10 @@ export function fakeLife(w: LifeWorld, o: { now?: () => number; day?: string } =
     },
     {
       name: "mail_send",
-      description: "Send a mail from the person's own address. to: one address or a list; cc, subject, body, thread (a reply's thread id), attach (file paths).",
+      description: "Send a mail from the person's own address. to: one address or a list; cc, subject, body, thread (a reply's thread id), attach: files, each {name, contentBase64}; one in the person's own drive may go by its path from files_find.",
       inputSchema: {
         type: "object",
-        properties: { to: { anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }] }, cc: { anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }] }, subject: { type: "string" }, body: { type: "string" }, thread: { type: "string" }, attach: { anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }] } },
+        properties: { to: { anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }] }, cc: { anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }] }, subject: { type: "string" }, body: { type: "string" }, thread: { type: "string" }, attach: { type: "array", items: world.files?.length ? { anyOf: [{ type: "string" }, FILE] } : FILE } },
         required: ["to", "body"],
       },
       annotations: writeToPeople,
@@ -236,7 +239,7 @@ export function fakeLife(w: LifeWorld, o: { now?: () => number; day?: string } =
         const to = arr(a.to);
         if (!to.length) return { ok: false, error: "mail_send needs a recipient (to)" };
         const cc = arr(a.cc);
-        const attach = arr(a.attach);
+        const attach = Array.isArray(a.attach) ? a.attach.map((x) => (typeof x === "string" ? x : String((x as { name?: unknown })?.name ?? ""))).filter(Boolean) : arr(a.attach);
         const thread = typeof a.thread === "string" && a.thread.trim() ? a.thread.trim() : `t-made-${++ids}`;
         const at = new Date(now()).toISOString();
         const m: LifeMail = { id: `m-made-${ids}`, thread, from: world.person.email, to, ...(cc.length ? { cc } : {}), at, subject: String(a.subject ?? ""), body: String(a.body ?? ""), ...(attach.length ? { attach } : {}) };

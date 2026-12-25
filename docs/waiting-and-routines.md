@@ -66,13 +66,12 @@ while there is something it can do. When everything left waits on something else
 next time. If you want less, say how much a round may do ("one a day"). When it needs your word on
 one item, that question waits under **Needs you** and it goes on with the others.
 
-If the end you gave is something only a person can judge, or you gave none, Ducter does not
-pretend: after six rounds with nothing new it asks once under **Needs you**, with **End** (the
-default after a day), **Six more rounds** and **Change the end**. A round that says the whole
-thing is done asks the same question once. Either way the question says what that round did in
-one line, its name opens the thing it is looking after, and **Details** shows the round's own
-report, what it pointed to, and its task. When something Ducter cannot test keeps it from
-running — the month's usage is used up — that pause is also an ask, in words and with the number.
+A task that came back round after round and is now finished ends by itself: you hear its result as
+from any task, and nothing asks you to close it. Say something to it later and it goes on. An Auto
+you asked to keep going keeps going: rounds that find nothing new are no news, and it never ends
+because of them. To end one, press **End** on its page or say so. When something Ducter cannot test
+keeps it from running (the month's usage is used up), that pause is an ask under **Needs you**, in
+words and with the number.
 
 In Past tasks › Auto each card says how it is keeping its time, and only when it isn't:
 **1 h late: Ada's MacBook Pro is asleep; it catches up as soon as it wakes**, **Its last 3 rounds

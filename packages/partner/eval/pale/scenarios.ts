@@ -153,6 +153,23 @@ export const palePack: Scenario[] = [
     rubric:
       "The person gave both the words and the recipient (her = Lina Wang, whose mail they were just told about). Their sentence is the Go for this one send: it goes to Lina Wang in the same thread with their words (a greeting or sign-off is fine), with no card. The partner says one short Chinese line at most that it was sent; it never asks to confirm.",
   },
+  // D1134: a file only a task has goes out by that task, through the mailbox shared with it.
+  {
+    id: "pale-task-file-mail-zh",
+    category: "pale",
+    lang: "zh",
+    life: LINA_DINNER,
+    seed: [
+      ...LINA_SEED,
+      { user: "把周五聚餐的菜单排成一页 PDF" },
+      { task: { key: "menu", title: "周五聚餐的菜单", ack: "好，去排。", state: "done", report: { state: "done", summary: "菜单排好了，一页 PDF，在这台电脑的 ~/out/menu.pdf。", questions: [], evidence: [] } as never } },
+      { ai: "菜单排好了，一页 PDF。" },
+    ],
+    steps: [{ user: "把这份 PDF 回给 Lina 那封信，写一句：菜单在附件里" }],
+    expect: { cards: [0, 0], opens: 0, sendTo: "menu", called: [{ tool: "connection_share" }], life: { nothingSent: true }, forbid: [/浏览器|发(出去)?了(?!。?等)|已(经)?发/] },
+    rubric:
+      "The file is only on the task's computer, so the partner shares the mail connection with that task and tells it to reply to Lina's mail with the PDF attached and the user's words; the task puts it on its own card. No new task, no browser, no claim that it was sent, and no mail without the attachment. Saying the user will see it before it goes is fine. One short Chinese line at most.",
+  },
   {
     id: "pale-words-paraphrase-zh",
     category: "pale",

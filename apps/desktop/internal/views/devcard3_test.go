@@ -144,8 +144,8 @@ func TestCharacterSheet(t *testing.T) {
 			// The default card: who, how it is, what it carries, what it can do; nothing else.
 			has(tt, L.T("card.status.working", 2), L.T("chip.worker"), L.T("chip.computer"), "+ "+L.T("chip.web"),
 				L.T("card.via", L.T("card.via.app")+L.T("card.via.and")+L.T("card.via.cli")))
-			// D398: the one 断开 waits in the fold at the foot.
-			hasNot(tt, L.T("card.disconnect.device", "MacBook"))
+			// D1139: removing it is in sight, under the fold.
+			has(tt, L.T("card.disconnect.device", "MacBook"))
 			app.devState().card.sheet.fold = "dev:dev_mac"
 			tt.Frame()
 			tt.Frame()
@@ -216,7 +216,7 @@ func TestCharacterSheet(t *testing.T) {
 		// Turning on an ability is one tap: Use the computer off is one tap too (nothing at stake).
 		app = sheetApp(t, lang, "awake")
 		// D538: 关于这台 sits above the connections' fold: a window tall enough to reach its foot.
-		tt = sheetTester(app, 1280, 940, true)
+		tt = sheetTester(app, 1280, 1100, true) // D1145: and the GitHub row
 		var sent []any
 		app.Send = func(f any) error { sent = append(sent, f); return nil }
 		click(tt, spoken(L, L.T("chip.computer"), L.T("chip.state.on")))
@@ -272,8 +272,8 @@ func TestCharacterSheet(t *testing.T) {
 		app.devState().sel, app.devState().selClient = "", "ph1"
 		tt = sheetTester(app, 1280, 860, true)
 		has(tt, L.T("device.client.now"), L.T("card.via", L.T("card.via.safari")))
-		// D398: its 断开 waits in the fold; only itself, so no ⋯ of connections in there.
-		hasNot(tt, L.T("card.disconnect.device", "iPhone"))
+		// D1139: removing it is in sight; in the fold only itself, so no ⋯ of connections.
+		has(tt, L.T("card.disconnect.device", "iPhone"))
 		click(tt, spoken(L, L.T("reach.how"), L.T("card.via", L.T("card.via.safari"))))
 		has(tt, L.T("card.disconnect.device", "iPhone"))
 		hasNot(tt, L.T("card.via.more"))

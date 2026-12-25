@@ -232,6 +232,9 @@ Overview shows what is going on; Focus holds only what you pinned, in your order
 moves by itself. **Pin** is in every task's **⋯** menu, and Focus offers your recent tasks to pin while
 it is empty. Pinned tasks stay there after they finish.
 
+On a phone, one row holds everything you pinned: tap a tab or swipe to go to the next. **All** at the end
+of the row lists every pinned task with where it stands.
+
 - **A pinned group opens side by side.** Up to three columns on a wide window, two on a laptop, one
   on a phone. Each column has tabs along its top, one per task.
 - **Just type.** Every tab has its own message box, whatever state the task is in. A task that
@@ -509,9 +512,8 @@ Its head says when it ends, how many rounds it has run and how long it has been 
 one that needs you (a question, a pull request ready to merge) is under **Needs you** instead, with
 its name, and the card only says how many wait.
 
-When nothing has changed for six rounds, it asks once under **Needs you**: **End** (the default
-after a day), **Six more rounds**, or **Change the end**. A pause Ducter itself makes — the month's
-usage is used up — is the same kind of ask, in words and with the number ("This month's usage is
+Rounds with nothing new keep going quietly, and a task that is finished ends by itself. A pause
+Ducter itself makes (the month's usage is used up) is an ask under **Needs you**, in words and with the number ("This month's usage is
 used up (20M). Raise it?"), never a code.
 
 Tap a card to open its page: what you said, what waits for you (answered right there), what it holds

@@ -184,10 +184,10 @@ goes and with whose sign-in (**会放在 ~/Ducter/projects，用 {computer} 自�
 path from that computer; the line links to that computer's folder row, D611), **返回 / Back** and
 **克隆 / Clone**. That computer runs `git clone` into its
 `projects/` (the same origin already there is simply that project; another repo of that name is
-`<repo>-2`), never prompting, at most 10 minutes; meanwhile **在克隆…大的仓库要几分钟。/ Cloning… A
+`<repo>-2`), never prompting, for as long as something arrives (D1127); meanwhile **在克隆…大的仓库要几分钟。/ Cloning… A
 big repository takes a few minutes.** Done, it is added there and is the card's place (picking the
 agent that waited). Failures are one line: not a Git address; not found or no access; no access
-(sign in to git on that computer; for GitHub, Sign in to GitHub there, D272); can't reach the address; over 10 minutes; that computer away; or
+(sign in to git on that computer; for GitHub, Sign in to GitHub there, D272); can't reach the address; nothing arriving for 5 minutes (D1127); that computer away; or
 git's own line. The address is checked strictly before git sees it (https, ssh, scp-like with a
 user, `host/owner/repo`, GitHub `owner/repo`; never an option, `ext::`, `file://`, a local path or
 credentials), passed after `--`, https and ssh only (`clone.ts`).

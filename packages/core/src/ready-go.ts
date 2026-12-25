@@ -2,8 +2,9 @@
 // marked ready without a card each time. Marking ready asks reviewers and may start a merge queue, so
 // D1065 never kept it: this keeps it only as narrowly as it was said, and code holds every edge:
 //   - one Auto (its Keep) and named repositories; never an owner's all, never a tap, never by default;
-//   - the PR is that Auto's round's own, or the very PR a round handed to the task that asks (the
-//     hand-off record says so, never the task's words); a task started from anything but an agent asks;
+//   - the PR is that Auto's round's own, or one a round handed to the task that asks: the record's own
+//     PR, or another its words name with its repository (D1125). The hand-off record says so, never the
+//     asking task's words; a task started from anything but an agent asks;
 //   - another task than the writer reviewed it, and named the PR's present commit in its own words;
 //   - still open, still a draft, no hold on it, the commit unchanged when Ducter marks it.
 // Whether that review passed is meaning, so a model reads it. Anything else is the person's card, as before.
@@ -38,6 +39,16 @@ export function readyJudge(ask: (prompt: string) => Promise<{ text: string }>): 
 
 /** Someone put it on hold: theirs to lift, so the person is asked. */
 const HOLD = /(^|\/)hold$/i;
+
+/** D1125: one hand-off often gives several PRs; its record's item is only the first. Named with the
+ *  repository (`mem#12`, `o/mem#12`, its link): a bare number could be another repository's. */
+export function handsOver(h: HandoffBody, repo: string, n: string): boolean {
+  if (h.item.kind === "pr" && h.item.ref.toLowerCase() === `${repo}#${n}`.toLowerCase()) return true;
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const [owner, name] = repo.split("/").map(esc) as [string, string];
+  const named = new RegExp(`(?<![\\w./-])(?:${owner}/)?${name}#${n}(?!\\d)|github\\.com/${owner}/${name}/pull/${n}(?!\\d)`, "i");
+  return [h.said, ...(h.adds ?? []).map((a) => a.text)].some((x) => named.test(x));
+}
 
 export interface ReadyGo {
   /** What a task that asked to mark PRs ready is told, where their words cover it, and the questions
@@ -77,10 +88,15 @@ export function createReadyGo(o: {
   /** The PR and its Auto: handed to this task by one of the Auto's rounds, or this round's own. */
   const covered = (taskId: string, n: string) => {
     const own = o.autoOf(taskId);
-    const given = o.handoffs().filter((h) => h.item.kind === "pr" && h.item.ref.endsWith(`#${n}`) && !!h.taskId && !!h.from.task);
-    const mine = given.find((h) => h.taskId === taskId && !!o.autoOf(h.from.task!));
-    const pr = mine?.item.ref ?? (own ? o.owned(taskId).find((x) => x.endsWith(`#${n}`)) : undefined);
-    const auto = mine ? o.autoOf(mine.from.task!) : own;
+    // Only the repositories their words name count, so those are the ones looked for.
+    const given = o.handoffs().flatMap((h) => {
+      const auto = h.taskId && h.from.task ? o.autoOf(h.from.task) : undefined;
+      const repo = auto && o.goesOf(auto).flatMap((g) => g.orgs ?? []).find((x) => handsOver(h, x, n));
+      return repo ? [{ taskId: h.taskId!, auto: auto!, pr: h.item.ref.toLowerCase() === `${repo}#${n}` ? h.item.ref : `${repo}#${n}` }] : [];
+    });
+    const mine = given.find((h) => h.taskId === taskId);
+    const pr = mine?.pr ?? (own ? o.owned(taskId).find((x) => x.endsWith(`#${n}`)) : undefined);
+    const auto = mine?.auto ?? own;
     return pr && auto && o.goFor(auto, pr.split("#")[0]!) ? { n, pr, auto, mine, given } : undefined;
   };
 
@@ -101,7 +117,7 @@ export function createReadyGo(o: {
     const go = o.goFor(auto, pr.split("#")[0]!);
     if (!go) return undefined;
     // The reviewer: this task when the PR was handed to it, else the one an Auto's round handed it to.
-    const reviewer = mine ? taskId : given.filter((h) => h.item.ref.toLowerCase() === pr.toLowerCase() && h.taskId !== taskId && o.autoOf(h.from.task!) === auto).at(-1)?.taskId;
+    const reviewer = mine ? taskId : given.filter((h) => h.pr.toLowerCase() === pr.toLowerCase() && h.taskId !== taskId && h.auto === auto).at(-1)?.taskId;
     try {
       const now = seen.get(n);
       if (!now?.open || !now.draft || !/^[0-9a-f]{40}$/.test(now.head) || now.labels.some((l) => HOLD.test(l))) return undefined;

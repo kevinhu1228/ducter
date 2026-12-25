@@ -13,7 +13,7 @@ export function wholeName(s: string): string {
   return s.replace(/ /g, NBSP).replace(/[-/.]/g, (x) => JOIN + x + JOIN);
 }
 
-/** The Switch sheet's reason for a refused move: why, then where it stays, as it was. Each computer's name stays whole. */
+/** The reason for a refused move, in the card at the composer (D1144): why, then where it stays, as it was. Each computer's name stays whole. */
 export function moveRefusedWords(L: Words, r: MoveRefused): string {
   const to = wholeName(r.to);
   const why = L.t(`move.no.${r.why}`, to);
