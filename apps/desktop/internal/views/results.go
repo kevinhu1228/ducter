@@ -65,6 +65,18 @@ func (a *App) taskFooter(c *ui.Context, task *store.Task, detail string) {
 	})
 }
 
+// proofMark (D1150): a ✓ is Ducter's own look, never the task's word; a × is a reproduction that
+// failed on purpose, or a thing not found; anything else is unmarked.
+func proofMark(ev protocol.EvidenceRef) string {
+	switch {
+	case isRepro(ev), ev.Check == "missing":
+		return "cross"
+	case ev.Check == "verified":
+		return "tick"
+	}
+	return ""
+}
+
 // proofLine is how the task knows, as one quiet line that wraps: a drawn
 // ✓ (× for a task that didn't work) and plain words per check, the
 // changes as "2 files changed ›" (opens the task at its changes), and,
@@ -102,18 +114,15 @@ func (a *App) proofLine(c *ui.Context, task *store.Task, evs []protocol.Evidence
 			}
 			var draw func(ui.Color) func(*ui.Painter, ui.Rect)
 			glyph := t.InkMuted
-			switch {
-			case failed:
+			switch proofMark(ev) {
+			case "cross":
 				draw = drawCross
-			case isRepro(ev):
-				// A reproduction failed on purpose: a quiet ×, never a ✓.
-				draw = drawCross
-			case ev.Check == "verified":
-				// D1150: only what Ducter looked at itself; any other line is the task's word, unmarked.
+			case "tick":
 				draw = drawCheck
 				glyph = t.Done.Ink // a passed check's ✓ in the done ink (D76)
-			case ev.Check == "missing":
-				draw = drawCross
+			}
+			if failed {
+				draw, glyph = drawCross, t.InkMuted
 			}
 			label := a.proofLabel(task, ev)
 			if ev.Check == "missing" {

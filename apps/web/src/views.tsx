@@ -153,7 +153,7 @@ import {
   finalAt,
   finished,
   isPlumbing,
-  isRepro,
+  proofMark,
   harnessOf,
   LANE,
   latestByLabel,
@@ -1028,7 +1028,7 @@ export function ProofLine({ task, evs, withTitle, max = 4 }: { task: Task; evs: 
         ) : (
           <span key={i} class="mk" title={ev.ref}>
             {/* A reproduction failed on purpose: a quiet ×, never a ✓ (the run after it carries the ✓). */}
-            {failed ? <Cross /> : isRepro(ev) ? <span class="repro"><Cross /></span> : ev.check === "verified" ? <span class="ok"><Check /></span> : ev.check === "missing" ? <span class="repro"><Cross /></span> : null}
+            {failed ? <Cross /> : { cross: <span class="repro"><Cross /></span>, tick: <span class="ok"><Check /></span>, none: null }[proofMark(ev)]}
             {/* D154: the task's label when it is in the reader's language or a name, else neutral. */}
             {ev.check === "missing" ? t("proof.missing.of", proofLabel(ev, A.readerLang(task))) : proofLabel(ev, A.readerLang(task))}
           </span>

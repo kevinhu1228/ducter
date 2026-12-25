@@ -98,6 +98,11 @@ checkout is left alone. If your repository's contributing guide says how branche
 branch, in the Ducter folder: on a Mac such as `~/Ducter/worktrees/hawdb/fix-flaky-test`, on Linux
 such as `~/ducter/worktrees/hawdb/fix-flaky-test`; an opened task shows its path over its changes.
 
+The copy has what git tracks. For files git ignores and the work needs, such as a `.env` or the
+installed packages, add a file named `.worktreeinclude` to the repository with one name or pattern a
+line, written as in `.gitignore`: each new copy gets them from your own checkout (macOS and Linux).
+Without it, the task is told what is in your checkout and copies what it needs.
+
 Each computer has one **Ducter folder**, that holds what Ducter makes there for you: `projects`
 (folders it made and repositories it cloned for you) and `worktrees` (tasks' copies; on a Mac Spotlight
 leaves them out of its index, so a busy day of tasks doesn't slow your Mac's search). On a Mac its

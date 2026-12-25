@@ -1421,6 +1421,11 @@ export function headlineEvidence(evs: EvidenceRef[]): EvidenceRef | undefined {
   return sorted.filter((e) => e.kind === first.kind).at(-1);
 }
 
+/** D1150: a ✓ is Ducter's own look, never the task's word; a × is a reproduction that failed on purpose, or a thing not found. */
+export function proofMark(e: EvidenceRef): "tick" | "cross" | "none" {
+  return isRepro(e) || e.check === "missing" ? "cross" : e.check === "verified" ? "tick" : "none";
+}
+
 /** A run that shows the problem before the fix (a reproduction): it failed on purpose, so it never
  *  gets a ✓. A report carries no pass or fail per check, so its label says it: "bun test before
  *  fix", "repro", "修之前", or failing words with no pass in them ("3 failing"). */
