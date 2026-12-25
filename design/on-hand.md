@@ -121,8 +121,10 @@ such line, folded until pressed; a thought, a failure, the live step and a lone 
 / Every step** shows the log, kept per device. An Auto's round opens the Auto's page.
 
 **Widths.** Mac 1400: sidebar | board or task (| workbench from 1560, as D244). Mac 1000: the sidebar
-beside the board; beside an opened task it is folded, shown by ⌃⌘S or the bar's **任务栏** button. The
+beside the board and, since D1154, beside an opened task too; ⌃⌘S or the bar's **任务栏** button folds it. The
 phone: 待你处理's cards, then the same tree, each item said once.
+
+**Since D1154 (the Mac first)** the order is 全部任务 and Auto, then 置顶, 进行中, 最近, groups, projects; Auto is no part of its own.
 
 **Keys.** ↑↓ or j k, ⏎, → ← fold, ⌥↑ ⌥↓ move, ⇧P pin, ⇧G group, ⇧T to-do, ⌘J the next that needs you,
 ⌃⌘S the sidebar, ⌘⇧] ⌘⇧[ in the sidebar's order, ⌘K. Listed in the keys sheet under **在任务栏里 / In
@@ -135,7 +137,7 @@ is a line in the task's 经过, its row's mark unchanged; nothing of its own in 
 ### In progress first, and whose a task is (D1028, D1122)
 
 **进行中 n / In progress n** (D1122) is the sidebar's first part, under what needs the person and above
-Pinned: every task at work, queued, waiting, being put right, done with its pull request still open, or
+Pinned (on the Mac since D1154: under Pinned, and its **n** counts its own rows): every task at work, queued, waiting, being put right, done with its pull request still open, or
 still going, across projects and Autos. **你交代的 / You asked** first, then each Auto by name (no names
 when one carries it all); in each, the newest started first, and a step landing never moves a row.
 
@@ -159,7 +161,7 @@ first question is a card and the rest are rows, then the tree, so the first runn
 screen at 390 by 844. Both clients read one fixture in their tests (`packages/protocol/fixtures/in-progress.json`).
 
 **The tasks between (D1122).** ⌘-click on a sidebar row, or **旁边打开 / Open beside** in its menu, stands it
-beside the opened task; ⌘\ takes the next in the sidebar's order that isn't open yet. On one pane, back from
+beside the opened task; ⌘\ takes the next in the sidebar's order that isn't open yet (on the Mac since D1154: opens the list to choose from). On one pane, back from
 a task goes where it was opened: Tasks in the same view at the same scroll, or the conversation.
 
 **A task the person speaks into is theirs.** Their own words in it, typed into its composer or relayed by
@@ -383,6 +385,26 @@ get back". *What Focus was for (the author, 2026-12-25):* 「像 conductor 那�
 pinned things in the sidebar; folding the part under them does the same and is remembered. *Replaces* D1092 (1), (7), (8), D1106, D1121 (1)–(4) once built.
 *Prototype:* `design/prototypes/one-place.html`.
 
+**As built on the Mac** (`views/desk.go`, `deskmodel.go`, `deskpick.go`, `sidebar.go`, `onhandtable.go`; tests `desk_d1154_test.go`). The web and the phone still have
+D1092's Focus and D1121's control until their turn; both read and write the same `sidebar.json`.
+
+- *An opened task is the route.* With two tasks or more in its group, pinned or not, it draws the group's layout with that tab in front; else it stands alone.
+  Back and Esc leave the layout, never walk its tabs.
+- *The sidebar:* 全部任务 and Auto as two rows of one shape; 置顶, 进行中, 最近, the groups, the projects. A pinned group's row has the two-column mark and its
+  ⌃n, its tasks indented under it; its mark becomes the fold's chevron under the pointer, and folded it wears its most urgent task's mark. Auto is one row, not a part of
+  the list, and the foot says only 做过的事 and 替你做过的. It stands beside a task from 960, as beside All tasks, and holds still while the page moves.
+- *全部任务:* 按状态 / 按项目 and 紧凑 show from eight tasks, or once a choice is kept, so a person with a few sees neither. Compact keeps the three sections
+  at the usual order; another sort, or words in Find, is one run. By project never says the project again on a row, and folds three finished or more. A pinned
+  group's **在全部任务里看** narrows the page to it; the crumb 全部任务 is the way back.
+- *Side by side:* ⌘-click, **并排打开 / Open side by side** in a task's menu, a drag to the right edge or among the tabs, or ⌘\ and the bar's two-column
+  button, which open a list with a find field, ↑↓ ⏎ and **新任务**. With three columns up, or under 800 of room, it joins as a tab; the mark on the edge says which.
+  From another place ⌘\ first opens what was open last.
+- *Said once, with Undo:* the group made, a task that joined, a task that left. Undo puts back the group it came from, its columns and the pins. Two tasks in one
+  project take its name; else the first one's words.
+- *A carried row* stays faint in its place while its name follows under the pointer; Esc puts it back and closes nothing.
+- *Keys:* ⌃1…⌃9 the first nine pinned things, ⌃Tab the tabs in a column, ⌘2 全部任务, ⌘1 the conversation. ⌘W on a task goes one step back; on 全部任务 it closes the window.
+- *After the update:* nothing moves and nothing is said. A kept 列表 is Compact; a kept 专注 opens once on the layout last in front, and ⌘2 is All tasks from then on.
+
 ### One row, one budget (D1152)
 
 *Who:* the developer with ten to thirty tasks, glancing for "what moved, what needs me"; the consumer with
@@ -545,6 +567,9 @@ on hand (the empty state doesn't show over it). Sheets and their Go: `task-sourc
 
 ## 专注 / Focus (D1092)
 
+*The separate view is superseded by "One place, laid out by the person" (D1154), built on the Mac; the web and the phone still have it. The columns, tabs, drags and what is
+kept, below, are the layout a group opens as.*
+
 Decided by the author on 2026-12-22. Built on the home: a group's columns (`SidebarView.layouts`, the
 `layout` change, `focusCols` and `foldCols` in `protocol/src/sidebar.ts`) and a pinned group's working
 copies kept. Built on the web and the phone (`apps/web/src/focus.tsx`, its pure part `focus-model.ts`)
@@ -700,7 +725,7 @@ Three zoom levels, one header shape at each (D262, D270), one way back. The Mac 
 | Level | Where it lives | In | Out | The header says |
 |---|---|---|---|---|
 | **The conversation** | The window's default; with two or more partners the list of them at its left (a phone: the level above it) | ⌘1, 对话 in any breadcrumb, Esc from On hand | the places' marks, a count's door, a task's line | the partner's face and name, then its counts (「n 个待你处理」 its own door, the rest a link to On hand) |
-| **任务 / Tasks** | The overview: the partner's line, 待你处理, 在做, 等结果, 看守中, 今天做完; the project column from 1100 (a row of names narrower) | ⌘2, the places' On hand mark, the counts line, a count's door, 任务 in a breadcrumb | 对话, Esc, a row or a sheet | 对话 / 任务 (Mac and web whole screen); beside the conversation its own name; on a phone ‹ 对话 |
+| **任务 / Tasks** (on the Mac **全部任务 / All tasks**, D1154) | The overview: the partner's line, 待你处理, 在做, 等结果, 看守中, 今天做完; the project column from 1100 (a row of names narrower) | ⌘2, the places' On hand mark, the counts line, a count's door, 任务 in a breadcrumb | 对话, Esc, a row or a sheet | 对话 / 任务 (Mac and web whole screen); beside the conversation its own name; on a phone ‹ 对话 |
 | **A Keep's page** | In On hand's place; the other Keeps as one list at its left from 1100 (Mac) or at the whole screen (web), under the shared section head, the open one the knob | its sheet on On hand, the rail, a deep link (its card in the conversation, Settings' helper row, ⌘K, a push, `#keep=`) | the breadcrumb's 任务, Esc, ‹ 任务 | 对话 / 任务 / {the Keep} at every width (web beside the conversation and phone: ‹ 任务); never a back link inside the page or its column |
 | **An opened task** | Its own page; beside it On hand's rail where there is room (D244) | a row, a card's 打开任务, ⌘O / ⌘K, a door's item opened, a push | 任务 or 对话 in the breadcrumb, Esc (back where it was opened from, D244) | 对话 / 任务 / {the task} (web beside the conversation: ‹ 任务; a phone ‹ 对话) |
 
@@ -840,6 +865,8 @@ tasks never sees it; the fresh user has 1 or 2.
 **Felt before / after.** Before: 吃力 — scanning 22 cards with no way to say "all of these, end",
 and the same PR or project read three ways. After: 好用 — one dense row per task, one key to end
 ten finished things, and the confirmation says exactly what will and won't happen.
+
+*Since D1154 on the Mac this table is 全部任务's 紧凑 / Compact, chosen beside 按状态 / 按项目; the web still offers it as a view, as below.*
 
 **How it starts.** Nothing to set up. From eight tasks on, the board's head offers **概览 / Overview**
 and **列表 / List** (the segmented choice in the bar, D1121); ⌘2 on the board goes on to List, ⌘1 in the
