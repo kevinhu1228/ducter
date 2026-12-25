@@ -1566,7 +1566,8 @@ spaced for a ~360 px stage; on a smaller phone the words on the tags shrink with
 to 11 px (10 px on an account's tag), so neighbouring tags never meet.
 
 Layout: home in the middle; six spots round it (back right, back left, front right, front
-left, far left, far right), an island keeps its spot while it is there; the abilities' row sits
+left, far left, far right), an island keeps its spot while it is there, and with more than six the
+computers that run tasks come first (D1142); the abilities' row sits
 under home's name and below the front islands' words. The scene frames itself to fit what is on
 stage (one device large, up to 1.35×; six fill it) and eases when that changes. Art: the islands
 are clay renders (`design/art/assets/alpha/island_big.png`, `island_small.png`, 1600 wide,

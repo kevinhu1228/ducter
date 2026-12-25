@@ -57,7 +57,7 @@ describe("Folders a computer reported (D203)", () => {
   });
 
   test("no copy on the Mac: its list holds its reported repos, and Find a folder… is offered for it", async () => {
-    const { A } = await sheet([helRepo, macMem, none]);
+    const { A } = await sheet([{ ...helRepo, remote: undefined }, macMem, none]);
     const claude = A.ntCands().list.find((c) => c.harness === "claude-code")!;
     A.pickAgent(claude);
     expect(A.nt.placeOnly).toBe("dev_mac");

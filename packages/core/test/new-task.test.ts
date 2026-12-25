@@ -420,3 +420,31 @@ test("D197: a worker slow to answer never holds the card past the short wait", a
   // Only one computer among the places: no computer named.
   expect(o.places[0]!.computer).toBeUndefined();
 });
+
+test("D1142: a repo sent to a computer without a copy: the one it already has is used, else it is cloned there, else it says why", async () => {
+  const { core } = boot({ update: { homeName: "home-server" }, homeClones: async () => ({ clones: [], canRead: true }) as any });
+  const { opened } = fakeRunner(core);
+  const c = await client(core);
+  let n = 0;
+  const open = async () => {
+    const id = `k${++n}`;
+    c.send({ t: "task_new", words: "修一下登录页", place: { kind: "repo", device: "local", repoPath: "~/ducter/projects/api", clone: "https://github.com/acme/api", baseBranch: "next" }, clientId: id });
+    return c.until<any>((f) => f.t === "task_new_result" && (f as any).clientId === id);
+  };
+  expect((await open()).ok).toBe(true);
+  expect(opened.at(-1)!.place).toMatchObject({ kind: "repo", clone: "acme/api", baseBranch: "next" });
+  expect(opened.at(-1)!.project).toBe("api");
+  const no = boot({ update: { homeName: "home-server" }, homeClones: async () => ({ clones: [], canRead: false }) as any });
+  const asked = fakeRunner(no.core);
+  const c2 = await client(no.core);
+  c2.send({ t: "task_new", words: "修一下登录页", place: { kind: "repo", device: "local", repoPath: "~/x", clone: "https://github.com/acme/api" }, clientId: "no" });
+  expect(await c2.until<any>((f) => f.t === "task_new_result")).toMatchObject({ ok: false, reason: "failed", message: "home-server 上的 Git 读不到 api 的代码。先在那台电脑上登录 GitHub，再试一次。" });
+  expect(asked.opened).toHaveLength(0);
+  const kept = boot({ update: { homeName: "home-server" }, homeClones: async () => ({ clones: [{ path: "/root/code/api", name: "api", remote: "github.com/acme/api" }], canRead: true }) as any });
+  const got = fakeRunner(kept.core);
+  const c3 = await client(kept.core);
+  c3.send({ t: "task_new", words: "修一下登录页", place: { kind: "repo", device: "local", repoPath: "~/x", clone: "https://github.com/acme/api" }, clientId: "has" });
+  expect((await c3.until<any>((f) => f.t === "task_new_result")).ok).toBe(true);
+  expect(got.opened[0]!.place).toMatchObject({ repoPath: "/root/code/api" });
+  expect((got.opened[0]!.place as any).clone).toBeUndefined();
+});

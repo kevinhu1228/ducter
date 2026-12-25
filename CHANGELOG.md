@@ -3,8 +3,8 @@
 ## 0.1.282 - 2026-12-25
 
 <!-- whats-new
-zh: 做完的任务自己结束，不再问你「结束它吗」，也不再一遍遍叫醒它
-en: A finished task ends by itself: no more “End it?”, no more wake-ups
+zh: 新加的电脑也能直接接任务；做完的任务自己结束，不再来问你
+en: Any computer you add can take tasks; a finished task ends by itself
 -->
 
 **Tasks and Autos**
@@ -12,6 +12,12 @@ en: A finished task ends by itself: no more “End it?”, no more wake-ups
   went on waking it and asked you "End it?" without saying what was done.
 - An Auto you asked to keep going is never ended because nobody answered a card, or because its rounds
   found nothing new.
+
+**Your computers**
+- A computer you just added can take any task: **New task** lets you choose it for a repository too, and
+  gets the code there first when it has none.
+- Every computer that does tasks stands on the map in Your devices. A phone or browser away for long gives
+  its spot up.
 
 **Disk space**
 - Ducter now works out which of the repository copies its tasks made can go, and which hold work to save

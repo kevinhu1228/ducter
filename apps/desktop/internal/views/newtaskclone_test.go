@@ -18,8 +18,8 @@ var tuneFolders = []protocol.DucterFolderView{{Device: "local", Path: "/root/duc
 
 func TestNewTaskCloneOnTheMac(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
-		app, sent, tt := tuneAppUI(t, lang, []protocol.PlaceChoice{tuneHelRepo, tuneNone}, tuneCandsAtHel())
-		app.Receive(protocol.ServerFrame{T: "task_new_options", Places: []protocol.PlaceChoice{tuneHelRepo, tuneNone}, Candidates: tuneCandsAtHel(), Models: tuneModels(), DucterFolders: tuneFolders})
+		app, sent, tt := tuneAppUI(t, lang, []protocol.PlaceChoice{tuneHelBare, tuneNone}, tuneCandsAtHel())
+		app.Receive(protocol.ServerFrame{T: "task_new_options", Places: []protocol.PlaceChoice{tuneHelBare, tuneNone}, Candidates: tuneCandsAtHel(), Models: tuneModels(), DucterFolders: tuneFolders})
 		L := app.L
 		app.nt.words = map[i18n.Lang]string{i18n.ZH: "把 con 的设置页改成两栏", i18n.EN: "Make con's settings page two columns"}[lang]
 		rows, _ := app.ntCands(app.S.NewTaskOptions.Candidates)

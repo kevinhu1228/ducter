@@ -55,6 +55,8 @@ type Place struct {
 	BaseBranch string `json:"baseBranch,omitempty"`
 	Path       string `json:"path,omitempty"`
 	Profile    string `json:"profile,omitempty"`
+	// Clone: the code is cloned from this address onto Device before the task starts (D395, D1142).
+	Clone string `json:"clone,omitempty"`
 	// HasRemote: the repo has an origin to push to (nil: unknown, a task from before it).
 	HasRemote *bool `json:"hasRemote,omitempty"`
 }

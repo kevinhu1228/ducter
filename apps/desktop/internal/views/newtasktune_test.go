@@ -18,7 +18,9 @@ import (
 // when they differ from the defaults, and they are remembered per agent.
 
 var (
-	tuneHelRepo  = protocol.PlaceChoice{Place: protocol.Place{Kind: "repo", Device: "local", RepoPath: "/root/ducter"}, Name: "ducter", DefaultBranch: "main", Branches: []string{"main", "next"}, Remote: "github.com/wey-gu/ducter", Computer: "hel"}
+	tuneHelRepo = protocol.PlaceChoice{Place: protocol.Place{Kind: "repo", Device: "local", RepoPath: "/root/ducter"}, Name: "ducter", DefaultBranch: "main", Branches: []string{"main", "next"}, Remote: "github.com/wey-gu/ducter", Computer: "hel"}
+	// The same repo with no address to clone it from (D1142): another computer needs a folder of its own.
+	tuneHelBare  = protocol.PlaceChoice{Place: protocol.Place{Kind: "repo", Device: "local", RepoPath: "/root/ducter"}, Name: "ducter", DefaultBranch: "main", Branches: []string{"main", "next"}, Computer: "hel"}
 	tuneMacRepo  = protocol.PlaceChoice{Place: protocol.Place{Kind: "repo", Device: "dev_mac", RepoPath: "/Users/weyl/dev/ducter"}, Name: "ducter", DefaultBranch: "main", Branches: []string{"main", "next"}, Remote: "github.com/wey-gu/ducter", Added: true, Computer: "Macbook Pro M3"}
 	tuneMacNotes = protocol.PlaceChoice{Place: protocol.Place{Kind: "folder", Device: "dev_mac", Path: "/Users/weyl/notes"}, Name: "notes", Added: true, Computer: "Macbook Pro M3"}
 	tuneNone     = protocol.PlaceChoice{Place: protocol.Place{Kind: "none"}}
@@ -219,9 +221,9 @@ func TestNewTaskAgentOnAnotherComputer(t *testing.T) {
 }
 
 func TestNewTaskAgentNeedsAFolderThere(t *testing.T) {
-	app, sent := tuneApp(t, i18n.EN, []protocol.PlaceChoice{tuneHelRepo, tuneMacNotes, tuneNone}, tuneCandsAtHel())
+	app, sent := tuneApp(t, i18n.EN, []protocol.PlaceChoice{tuneHelBare, tuneMacNotes, tuneNone}, tuneCandsAtHel())
 	rows, _ := app.ntCands(app.S.NewTaskOptions.Candidates)
-	if line := app.awayLine(rows[1], tuneHelRepo); line != "The folder must be on Macbook Pro M3" {
+	if line := app.awayLine(rows[1], tuneHelBare); line != "The folder must be on Macbook Pro M3" {
 		t.Errorf("no copy there: %q", line)
 	}
 	app.pickAgent(rows[1], topCandidate(rows), true)
@@ -234,6 +236,51 @@ func TestNewTaskAgentNeedsAFolderThere(t *testing.T) {
 	}
 	if o, ok := lastFrame[protocol.TaskNewOptions](sent); !ok || o.Place == nil || o.Place.Path != "/Users/weyl/notes" {
 		t.Errorf("asked at the Mac's folder: %+v", o)
+	}
+}
+
+// D1142: a repo goes to any computer. One without a copy (a Mac just added) gets the code first;
+// the agent that is on both can be picked there too.
+//
+//	DUCTER_SHOTS=1 go test ./internal/views -run NewTaskComputerWithoutACopy
+func TestNewTaskComputerWithoutACopy(t *testing.T) {
+	app, sent, tt := tuneAppUI(t, i18n.ZH, []protocol.PlaceChoice{tuneHelRepo, tuneNone}, tuneCandsAtHel())
+	if !hasText(tt, "hel") {
+		t.Fatalf("a repo's card says its computer: %q", tt.Texts())
+	}
+	app.nt.computerOpen = true
+	tt.Frame()
+	if !hasText(tt, "先把代码拉过去") {
+		t.Fatalf("the Mac says its code goes there first: %q", tt.Texts())
+	}
+	(&harness{t: t, tt: tt, app: app}).shotAs("newtask-computer-zh")
+	app.nt.branch = "next"
+	app.pickComputer("dev_mac")
+	if o, ok := lastFrame[protocol.TaskNewOptions](sent); !ok || o.Place == nil || o.Place.Device != "dev_mac" || o.Place.Clone != "https://github.com/wey-gu/ducter" {
+		t.Fatalf("asked who could there: %+v", o)
+	}
+	app.Receive(protocol.ServerFrame{T: "task_new_options", Places: []protocol.PlaceChoice{tuneHelRepo, tuneNone}, Candidates: tuneCandsAtMac(), Models: tuneModels()})
+	tt.Frame()
+	(&harness{t: t, tt: tt, app: app}).shotAs("newtask-computer-picked-zh")
+	rows, _ := app.ntCands(app.S.NewTaskOptions.Candidates)
+	app.pickAgent(rows[1], topCandidate(rows), false) // Codex, which hel has too
+	app.nt.words = "修一下登录页"
+	if !app.StartNewTask() {
+		t.Fatal("didn't start")
+	}
+	f, _ := lastFrame[protocol.TaskNew](sent)
+	if f.Place == nil || f.Place.Device != "dev_mac" || f.Place.Clone == "" || f.Place.BaseBranch != "next" || f.Harness != "codex" {
+		t.Fatalf("task_new: %+v %+v", f, f.Place)
+	}
+	// Back to hel: its own copy, no clone.
+	app2, sent2, _ := tuneAppUI(t, i18n.EN, []protocol.PlaceChoice{tuneHelRepo, tuneNone}, tuneCandsAtHel())
+	app2.pickComputer("dev_mac")
+	app2.pickComputer("local")
+	if o, _ := lastFrame[protocol.TaskNewOptions](sent2); o.Place == nil || o.Place.Device != "local" || o.Place.Clone != "" || o.Place.RepoPath != "/root/ducter" {
+		t.Errorf("back on hel: %+v", o.Place)
+	}
+	if no := app2.computerNo(&app2.S.Devices[1], tuneHelBare); no != "The code is only on hel, with no address to clone from" {
+		t.Errorf("no address: %q", no)
 	}
 }
 

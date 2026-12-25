@@ -110,6 +110,11 @@ func (a *App) computerList(c *ui.Context, anchor ui.Element, cands []protocol.Ca
 	nt := &a.nt
 	cur := a.ntComputer(cands)
 	sug := a.ntSuggested(cands)
+	chosen := a.chosenPlace(a.newTaskPlaces())
+	repo := chosen.Place.Kind == "repo"
+	if repo {
+		sug = ""
+	}
 	a.listPanel(c, anchor, &nt.computerOpen, a.L.T("newtask.computer"), 340, func() {
 		for _, d := range a.computers() {
 			d := d
@@ -117,22 +122,28 @@ func (a *App) computerList(c *ui.Context, anchor ui.Element, cands []protocol.Ca
 				continue
 			}
 			away := d.State == protocol.DeviceUnreachable
+			line := a.computerSetsApart(&d)
+			if no := a.computerNo(&d, chosen); no != "" {
+				line, away = no, true
+			} else if repo && !away && a.placeComputer(chosen.Place) != d.ID && a.ntCopyOn(d.ID, chosen) == nil {
+				line = a.L.T("newtask.computer.clone")
+			}
 			if a.menuRow(c, "nt-comp:"+d.ID, d.Name, d.ID == cur, away, func() {
 				if bmp := theme.Clay(deviceArt(&d)); bmp != nil {
 					ui.Image(c, bmp).Size(40, 32).Shrink(0)
 				}
 				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 					uiText(c, d.Name).FontSize(t.SM).FontWeight(700).TextColor(t.Ink).SingleLine()
-					if s := a.computerSetsApart(&d); s != "" {
-						uiText(c, s).FontSize(t.XS).TextColor(t.InkMuted).SingleLine()
+					if line != "" {
+						uiText(c, line).FontSize(t.XS).TextColor(t.InkMuted).SingleLine()
 					}
 				})
 				if d.ID == sug {
 					a.suggestedTag(c)
 				}
 			}) {
-				nt.computer, nt.computerOpen, nt.pick = d.ID, false, ""
-				if d.ID == sug {
+				a.pickComputer(d.ID)
+				if !repo && d.ID == sug {
 					nt.computer = ""
 				}
 			}
