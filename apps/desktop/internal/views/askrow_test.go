@@ -3,6 +3,7 @@ package views
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -222,5 +223,38 @@ func TestAutoAtRestWearsItsLantern(t *testing.T) {
 		if autoSigns[m] != want {
 			t.Errorf("%s wears %q", m, autoSigns[m])
 		}
+	}
+}
+
+// The one press on all of them answers only what a row would answer: an ask to be read first, or one
+// whose default is to hold, is neither counted nor answered.
+func TestGoOnAllAnswersOnlyWhatARowWould(t *testing.T) {
+	app, sent := iaApp(t, i18n.EN)
+	ask := func(id string, change func(*protocol.Decision)) protocol.LogEvent {
+		d := protocol.Decision{DecisionID: id, Question: "Move the note to Friday?", GoLabel: "Move it", DefaultOption: "go", Reversible: true}
+		change(&d)
+		return ev("channel", protocol.KindDecision, d)
+	}
+	app.Receive(protocol.ServerFrame{T: "events", Events: []protocol.LogEvent{
+		ask("a1", func(*protocol.Decision) {}),
+		ask("a2", func(*protocol.Decision) {}),
+		ask("hold", func(d *protocol.Decision) { d.DefaultOption = "hold" }),
+		ask("sends", func(d *protocol.Decision) { d.FindID = "f1" }),
+		ask("forever", func(d *protocol.Decision) { d.Reversible = false }),
+	}})
+	if got := len(app.defaultable()); got != 2 {
+		t.Fatalf("counts %d, want 2", got)
+	}
+	*sent = nil
+	app.GoOnAllDefaults()
+	got := []string{}
+	for _, f := range *sent {
+		if d, ok := f.(protocol.Decide); ok {
+			got = append(got, d.DecisionID+":"+d.Option)
+		}
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"a1:go", "a2:go"}) {
+		t.Errorf("answered %q", got)
 	}
 }

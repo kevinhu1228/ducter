@@ -1313,7 +1313,8 @@ func (a *App) CantAction(id, action, device string) {
 	}
 }
 
-// GoOnAllDefaults takes the default of every open decision.
+// GoOnAllDefaults takes the default of every open decision a row would answer (answersInRow):
+// one that has to be read first is never answered by a press on all of them.
 func (a *App) GoOnAllDefaults() {
 	for _, d := range a.defaultable() {
 		opt := d.DefaultOption
@@ -1329,7 +1330,7 @@ func (a *App) GoOnAllDefaults() {
 func (a *App) defaultable() []*store.DecisionState {
 	var out []*store.DecisionState
 	for _, d := range a.S.OpenDecisions() {
-		if d.Reversible {
+		if a.answersInRow(d) {
 			out = append(out, d)
 		}
 	}

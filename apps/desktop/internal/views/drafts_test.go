@@ -146,6 +146,15 @@ func TestDraftOnHandNeverSays(t *testing.T) {
 	if _, ok := lastSentFrame(*sent).(protocol.Decide); ok {
 		t.Errorf("打开看看 answered the ask: %#v", *sent)
 	}
+	// It lands on the draft itself, in its find's card. (The jump is taken in the frame that draws it.)
+	if app.draftJump != "" || !hasText(tt, "回给 CamLi") {
+		t.Errorf("打开看看 did not reach the draft: %q", tt.Texts())
+	}
+	app.Route = RouteOnHand
+	app.openAsk(app.S.Decisions["dd1"])
+	if app.draftJump != "fd1" {
+		t.Errorf("the jump goes to %q, want fd1", app.draftJump)
+	}
 }
 
 // Shots for review (D75: outside git), zh and en, light and dark, wide and narrow:
