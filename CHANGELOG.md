@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.285 - 2026-12-25
+
+<!-- whats-new
+zh: 换模型不用重开会话；Mac 干活时不会睡着
+en: Change a task's model mid-session; your Mac stays awake for work
+-->
+
+**While a task works**
+- Another model or effort now changes in the running session, in a moment, with Claude Code and Codex. It used
+  to close the session and open it again.
+- Your Mac no longer falls asleep from being idle while a task works on it. Closing the lid still puts it to sleep.
+- A new working copy can bring the files git ignores and the work needs: name them in a `.worktreeinclude` file
+  in the repository. Without one, the task is told what your own checkout has.
+
+**What a check mark means**
+- A check mark beside a result now means Ducter looked for itself: the commit is on the branch, the file is there.
+  A result the task only told us has no mark, and a file it named that isn't there says so. This now works for
+  tasks on your other computers too.
+
 ## 0.1.284 - 2026-12-25
 
 <!-- whats-new

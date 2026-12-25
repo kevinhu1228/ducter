@@ -9,6 +9,7 @@
 import { mkdirSync, existsSync, readdirSync, realpathSync, rmdirSync, statSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
+import type { Warmed } from "./warm-copy.ts";
 import type { FreshBase, MoveWhy, Place } from "@ducter/protocol";
 import { gitEnv } from "@ducter/protocol/src/tool-env.ts";
 import { ducterDataRefusal, ducterFolder, isDucterData, linkWorktrees, markDucterFolder, worktreesName } from "@ducter/protocol/src/ducter-folder.ts";
@@ -101,6 +102,8 @@ export interface ResolvedPlace {
 /** What provisioning did beyond making the place there (an older worker answers nothing). */
 export interface Provisioned {
   fresh?: FreshBase;
+  /** D1148: a new working copy: what it got beyond git, and what it didn't. */
+  warm?: Warmed;
 }
 
 /**
@@ -543,7 +546,13 @@ async function provisionNow(r: ResolvedPlace, going: () => void): Promise<Provis
       const res = await git(p.repoPath, args);
       // The branch is on disk now (or the add failed for good): git says from here whether it is taken.
       plannedBranches.delete(`${p.repoPath}|${p.branch}`);
-      if (res.ok) return;
+      if (res.ok) {
+        going();
+        // D1148: what git ignores and the work needs. Only a copy that was just made for a new branch or a move.
+        const { warmCopy } = await import("./warm-copy.ts");
+        const warm = await warmCopy(p.repoPath, r.cwd);
+        return warm ? { warm } : undefined;
+      }
       last = res.err;
       const lock = lockIn(res.err);
       if (!lock) throw new Error(`git worktree add failed: ${res.err}`);

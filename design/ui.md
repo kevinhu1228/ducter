@@ -309,7 +309,7 @@ lives in Details. On hand needs no state chip: the lane is the state.
   island only what is unusual; the accessible name carries the full state. The chosen island
   is shown by brighter foam and an ink hairline on its tag, never a ring round the island.
 - The partner's clay face may blink or breathe: it is the thing itself, not a status dot.
-- A passed check's ✓ is drawn in the done ink (D76); other marks stay muted.
+- A ✓ is only for what Ducter checked itself (D1150), in the done ink; × for a thing named and not found; the task's own word has no mark.
 
 **Times read like a person says them (D115).** One rule on the desktop and the phone, tested
 against the same cases (`packages/protocol/fixtures/when.json`): 今天 18:00 · 明天 9:00 · 周五

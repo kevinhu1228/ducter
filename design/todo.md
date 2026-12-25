@@ -5118,15 +5118,16 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **Measure it on a real Claude Code.** How long a resume of a long session (tens of MB) takes
   to answer `initialize` and `get_settings` on the worker Mac, idle and under load, and whether a
   new session in the same folder is slow too (the Log says it was; transcript size and load are
-  both inferred causes). *Trigger:* the next `fresh: "slow_open"` line or `slow` card in a Log, or
+  both inferred causes). *Measured 2026-12-25 (one run each, Claude Code 2.1.358, a busy Mac):* a made-up
+  70 MB session resumed in 2.3 s, 5 MB in 2.6 s, a new one in 2.2 s, so size alone is not it; load is left,
+  not reproduced. No open passed 30 s in one home's Log after 12-03. *Trigger:* the next `fresh: "slow_open"` line or `slow` card in a Log, or
   a spare hour on a worker with a long session; then set the wait from it.
 - [ ] **A first open that times out.** It reads as `slow` and climbs D473's start ladder at the
   runtime's 30 s again. *Trigger:* a `slow` start (not a resume) in `ducter repairs`; then its retry
   waits `RESUME_OPEN_MS` too.
-- [ ] **OAR takes the wait upstream.** `openReadbackMs` lives in Ducter's patch to OAR 0.148.0
-  (D996 ported it by hand: 0.148.0 moved the hunks' context). *Next:* a focused PR to OAR from the
-  wey-gu fork, failing test first (OAR keeps its open limits internal on purpose, so the PR says
-  why a host needs it: a long session's resume answers after 30 s). Drop the patch when it ships.
+- [ ] **OAR takes the wait upstream.** `openReadbackMs` lives in Ducter's patch to OAR 0.159.1. Sent as
+  botiverse/oar#1787 (`openReadbackTimeoutMs`, 2026-12-25). When a release has it: use that name in
+  `runner/src/oar.ts` and drop the patch.
   D483's `sameDirectory` hunk is already gone (D996: OAR fixed it at agy's listing).
 
 ## A review request while the covering Keep is paused, after the D806 review-offer decision (`task-sources.md`)
@@ -5464,3 +5465,14 @@ all, Add a folder and Share, and now carry the shared 关闭. Owed: the walk its
 - **The board's sentence with only still-going tasks (D1099).** It can say 手上没有事 / Nothing on hand while 还没完的 / Still going lists one. Trigger: anyone notices, or the next pass over the headline.
 - **What an Auto's rounds were told again, on its page (D1130).** When the person already said what settles a stuck gate, its rounds hear those words; the page doesn't show it. Trigger: a person asks why a round did something, or a told line was the wrong one.
 - **The same rule added twice (D1130).** After a Go on a rule card the partner sometimes adds the same rule again in its own words. Trigger: the next pass over the partner's `keep_change`.
+
+## Keeping a computer awake, after D1149 (`packages/runner/src/awake.ts`)
+
+- [ ] **Linux and Windows.** Only macOS is held awake. *Trigger:* a worker laptop on Linux or Windows sleeps under a task
+  (`systemd-inhibit --what=idle`, `SetThreadExecutionState`).
+- [ ] **A switch in Settings.** Today it is `DUCTER_KEEP_AWAKE=off`. *Trigger:* one person asks how to turn it off.
+
+## A check mark Ducter can earn for tests, after D1150
+
+- [ ] In one week, 2 of 32 test and CI refs matched a command Ducter had seen, so a test's result stays the task's word.
+  *Next:* the harness event of the command that ran (its exit code) named by the ref, rather than matched by its words.
