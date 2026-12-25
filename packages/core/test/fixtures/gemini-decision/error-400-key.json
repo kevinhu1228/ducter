@@ -1,0 +1,13 @@
+{
+  "_source": "google-gemini/gemini-api-cli@f1c3b2be, tests/contract/decide_test.go, case http_400_api_key_invalid, verbatim.",
+  "error": {
+    "code": 400,
+    "status": "INVALID_ARGUMENT",
+    "message": "API key not valid.",
+    "details": [
+      {
+        "reason": "API_KEY_INVALID"
+      }
+    ]
+  }
+}

@@ -120,14 +120,14 @@ test("Settings: the quick-calls row is offered where quick calls are made (or fo
   // Not offered: no row, and the port stays on the person's own model.
   expect(core.settings.get().decide).toBeUndefined();
   process.env.DUCTER_DECIDE_JEV = "1";
-  expect(core.settings.get().decide).toEqual({ jev: false, key: false, offered: true });
+  expect(core.settings.get().decide).toEqual({ jev: false, key: false, backend: "model", offered: true });
   // The switch needs a key first.
   core.settings.set({ decide: { jev: true } });
-  expect(core.settings.get().decide).toEqual({ jev: false, key: false, offered: true });
+  expect(core.settings.get().decide).toEqual({ jev: false, key: false, backend: "model", offered: true });
   const KEY = "ts-test-not-a-real-key-0000";
   core.settings.set({ decide: { key: KEY } });
   core.settings.set({ decide: { jev: true } });
-  expect(core.settings.get().decide).toEqual({ jev: true, key: true, offered: true });
+  expect(core.settings.get().decide).toEqual({ jev: true, key: true, backend: "jev", offered: true });
   expect(core.settings.decideJev()).toBe(true);
   expect(core.settings.jevKey()).toBe(KEY);
   expect(JSON.stringify(core.settings.get())).not.toContain(KEY);
@@ -135,12 +135,12 @@ test("Settings: the quick-calls row is offered where quick calls are made (or fo
   expect(JSON.stringify(core.log.read({ limit: 1000 }))).not.toContain(KEY);
   // D1022: once on, the row stays (so it can be turned off) and Jev keeps reading, gate or not.
   delete process.env.DUCTER_DECIDE_JEV;
-  expect(core.settings.get().decide).toEqual({ jev: true, key: true, offered: true });
+  expect(core.settings.get().decide).toEqual({ jev: true, key: true, backend: "jev", offered: true });
   expect(core.settings.decideJev()).toBe(true);
   process.env.DUCTER_DECIDE_JEV = "1";
   // An empty paste clears the key and turns Jev off.
   core.settings.set({ decide: { key: "" } });
-  expect(core.settings.get().decide).toEqual({ jev: false, key: false, offered: true });
+  expect(core.settings.get().decide).toEqual({ jev: false, key: false, backend: "model", offered: true });
 });
 
 test("D1022: the quick-calls row shows wherever quick calls are made, with no gate", async () => {
@@ -158,5 +158,5 @@ test("D1022: the quick-calls row shows wherever quick calls are made, with no ga
   const s = openSettings({ dataDir: t.dir, log, push: openPushStore(t.dir), persona: { name: "Ducter", identity: "" }, env: {}, decideUsed: () => used });
   expect(s.get().decide).toBeUndefined();
   used = true; // a chat app linked, or a second partner
-  expect(s.get().decide).toEqual({ jev: false, key: false, offered: true });
+  expect(s.get().decide).toEqual({ jev: false, key: false, backend: "model", offered: true });
 });
