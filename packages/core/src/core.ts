@@ -5225,7 +5225,8 @@ export function startCore(opts: CoreOptions = {}): Core {
         if (!opts.keeps?.goOnAsk && process.env.NODE_ENV !== "test")
           keepsRef?.setGoOnAsk(keepGoOnAsk(createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "keep-go-on", timeoutMs: 60_000, system: "You answer with one JSON object and nothing else. You never use tools." })));
         // D1135: the acts a question asks for, the words that handed the work over, any that hold it (the cheapest tier missed a third: research/321).
-        if (process.env.NODE_ENV !== "test")
+        // A trial, and it costs a model turn a question: only on a home whose data folder holds the file `goal-trial`.
+        if (process.env.NODE_ENV !== "test" && existsSync(join(dataDir, "goal-trial")))
           goalAskRef ??= createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: false, dir: "goal-go", timeoutMs: 90_000, system: "You answer with one line of JSON and nothing else. You never use tools." });
         // D1120: whether another task's review of a PR passed, before Ducter marks it ready on the person's standing words.
         readyJudgeAsk ??= readyJudge(createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: false, dir: "ready-go", timeoutMs: 90_000, system: "You answer with one JSON object and nothing else. You never use tools." }));

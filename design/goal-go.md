@@ -86,6 +86,10 @@ nothing about D780 changes.
 
 ## Building it
 
+The silent check runs only on a home whose data folder holds the file `goal-trial`: it costs a model
+turn for each question, on the person's own plan. Taking the file away stops it at the next start.
+Every home keeps the goal record itself, which costs nothing.
+
 **No goal yet, so it asks:** a Go on an offer, a to-do or a hand-over sheet; a routine that is no Auto's;
 "always take from X"; a turn woken by several things that don't agree; a goal that names no repository,
 once it reaches a task by a report or leaves the repository the work began in.
