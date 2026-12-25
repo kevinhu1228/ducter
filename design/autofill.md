@@ -119,9 +119,39 @@ is kept by an edit; sent empty, it is cleared.
 Art: the 上网 clay (`ab_web`) for now, since Autofill lives in Ducter's browser; a dedicated clay
 object goes through the metaphor process first (`todo.md`).
 
+## 6b. Sign-ins that stay in 1Password (D1156, issue #895; design, not built)
+
+*Who:* someone whose sign-ins all live in 1Password and whose tasks run on a server. *Felt before:* every password kept twice and
+changed twice, or signing in by hand each time. *Felt after:* "it uses the one I already have, and I see each time it did."
+
+**What 1Password offers (DOCUMENTED, its own pages, 2026-12-25).** *1Password for Agents* is for named partners who signed an agreement; no
+way in for a program people run themselves is described. *A service account* reads the vaults chosen when it is made, never the built-in Personal,
+Private or Employee vault; a new choice of vaults needs a new account; it is revoked at 1Password and has its own usage report. *The `op` command with
+the desktop app* asks the person with Touch ID, Windows Hello or the system's own prompt, for that terminal or process, and again after 10 idle minutes; what it does without a
+terminal is not said. `op read` gives a one-time code with `?attribute=otp`.
+
+**One idea: a saved sign-in may be a pointer.** Its row holds the site, the user name and `op://vault/item`, never the password. At the fill,
+the home asks 1Password for that one value, types it into the page and forgets it. Everything in §3 and §4 stays as it is: only the item's own site, dots
+in the page, answers scrubbed, the first-use card, Where it was used.
+
+1. **First: a vault made for Ducter** (a service account). The person puts what tasks may use in one vault, makes the account for it, read only, and
+   pastes its token once in Settings › Passwords & cards › **从 1Password 用 / Use from 1Password**. The token is kept as a card number is (§2). The vault's
+   sign-ins show in the list by site and user name with **在 1Password 里 / In 1Password**. Works on a server with no other computer on, and from a phone.
+   A one-time code kept in the item is typed too, so a sign-in finishes without the person.
+2. **Then: the person's own 1Password on their Mac,** for the built-in vault: the read runs on that computer and 1Password itself asks. Built only after a
+   trial shows it can ask from Ducter's process with no terminal, and names Ducter in its prompt.
+3. **1Password for Agents,** if it opens to programs people run themselves: the better way, since Ducter would never hold the value.
+
+**Said plainly on the screen,** because it is weaker than 3: the password passes through Ducter on the home for the moment of the fill. **Never:** a
+password or token in a model's context, a log, a client or a command line (the token goes in the environment of that one `op` process); more than the one
+item asked for read; a vault other than the one chosen.
+
+**When it can't:** the token was revoked, the item moved, `op` isn't there, 1Password can't be reached. The task's sign-in card says which, in words, and offers the live view as
+today. **No `op`:** Settings shows the one line that installs it; Ducter never fetches it unasked.
+
 ## 7. Not in v1
 
-- Reading from 1Password or Bitwarden by reference (1Password's agent programme is partner-only;
+- Reading from Bitwarden by reference (1Password: §6b;
   Bitwarden's Agent Access SDK is alpha, (private research, 2026-11-11 §5).
 - Single-use or merchant-locked cards (Stripe Link's agent wallet, Privacy.com: US/Canada,
   (private research, 2026-11-11 §7) as a second rail behind the same Pay card.
