@@ -1672,6 +1672,7 @@ function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { 
     backgroundLive: () => (ended ? 0 : normalizer.backgroundLive()),
     announced: () => (ended ? undefined : announced),
     async send(text, mode = "turn", pics, _files, inputId) {
+      const before = buf.length + reading; // a turn's own events all come after this
       const input = framed(text);
       // D206: the runtime's own image input; a runtime that takes none gets the words only (the
       // runner already told an agent that can't see them, so this is the last guard).
@@ -1688,7 +1689,7 @@ function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { 
       } else {
         reject("queue", await s.queue(input, o));
       }
-      return { behind: buf.length + reading };
+      return { behind: mode === "turn" ? before : buf.length + reading };
     },
     async interrupt() {
       await s.abort();

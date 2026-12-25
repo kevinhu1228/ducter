@@ -3,7 +3,7 @@
 // request/response + session-frame transport (WorkerLink) that the runner uses to place tasks
 // on a worker (runner/src/remote.ts; design/system.md "Workers").
 import type { ServerWebSocket } from "bun";
-import { heardError, spanText, type WorkerInfo, type WorkerLink, type WorkerLinks, type WorkerSessionFrame } from "@ducter/protocol/src/internal.ts";
+import { heardError, spanText, UnansweredError, type WorkerInfo, type WorkerLink, type WorkerLinks, type WorkerSessionFrame } from "@ducter/protocol/src/internal.ts";
 import type { Device } from "./auth.ts";
 import type { DeviceVia, ReachWay } from "@ducter/protocol/src/reach.ts";
 import { READS } from "@ducter/protocol/src/link-store.ts";
@@ -376,7 +376,7 @@ export function createWorkers(opts: {
   function arm(st: State, id: number | string, p: Pending) {
     clock(p, p.ms, () => {
       st.pending.delete(id);
-      p.reject(new Error(`${nameOf(st)} didn't answer ${p.op} in ${Math.round(p.ms / 1000)} s`));
+      p.reject(new UnansweredError(`${nameOf(st)} didn't answer ${p.op} in ${Math.round(p.ms / 1000)} s`));
     });
   }
 

@@ -172,18 +172,33 @@ Auto's round) goes through `runner.send`, and all of it waits in one queue. The 
 | State | On the Log | Next |
 |---|---|---|
 | accepted | the words, `owed: true` | delivered in the order accepted, one delivery at a time |
-| in the session | `carried: [seqs]`; `unread` when put into a running turn | as a turn: arrived |
-| read | `read` (the agent's echo) or `settled` (every turn since is over) | arrived |
+| in the session | `carried: [seqs]`, `unread: <input id>` | unread until the agent shows it has them |
+| read | `settled` (a turn's own words: their echo, or that turn's first output, tool or end) or `read` (words into a turn: their echo; the "Seen" mark), else `settled` once every turn since is over | arrived |
 | given back | `handedBack`: its session ended, or a Stop came, before it read them | accepted again |
+| waiting for the person | `waits: true` on a line: they stopped the task | said with the next words sent to it |
 | never opened | `unsent`: no session could be opened for them | accepted still; the agent surely never saw them |
-| let go | `letGo`: the sender heard the error, or the task was cancelled | nobody says them |
+| let go | `letGo`: the sender heard the error, or the task is over (done, replaced, archived, cancelled) | nobody says them; one line when the person's own are among them |
 
 - **Session gone** (typed, never matched by its words): it is let go of, residency `parked`, and the
   same words wake it. Once per delivery; gone again is `cant.resume`, the words kept.
+- **An idle process killed as it takes a turn's words** (a laptop asleep, an OOM kill) took them and never
+  read them. They go to the next session with the "may have had them" line, once by itself; dying again
+  before it finishes a turn is `cant.resume`.
+- **After a failure Ducter opens nothing by itself** (`stuck`). A send, a retry (the person's or the ladder's),
+  a move, or its computer coming back does. The person's own answer (#363) is also tried once by each start
+  of the home. Under that, a ceiling: 8 sessions with no turn finished and nobody asking.
+- **A Stop stays a Stop.** What waited, what the agent gives back, and what a session is still opening for start no
+  turn; they go with the next words sent, whoever's.
+- **A session that takes words and never answers** holds nobody up: the wait ends with the session, with the
+  stopped turn, 2 s into a move, or after 3 min with its computer connected. The words may have been had.
+- **Words a working session refuses** are one line; the task goes on working. Kept ones are its next turn.
 - **Computer away:** they wait with it (D293's grace, then 等 {computer} / Waiting for {computer}).
-- **Stopping, starting, moving, asking about its folder:** they wait until that is over.
+- **Stopping, starting, asking about its folder:** they wait until that is over.
+- **Moving to another agent, account or computer** (`moving`, over the whole move): what is on its way ends
+  first, what comes meanwhile waits, and it is said there. Two moves at once run one after the other.
 - **Home restarts:** what is accepted and not in a session is said then. A worker or holder that
-  keeps count (D1100) is asked again under the same id and answers instead of doing it twice.
+  keeps count (D1100) is asked again under the same id and answers instead of doing it twice. One from
+  before D1155 answers without naming the words it had: the first is sure, the others carry the note.
 - **May have had them:** where nobody can know, they are said again with a line that says so.
   A `/compact` is never said again.
 - **A turn's end settles only words it could have heard.** A session says how many of its events were

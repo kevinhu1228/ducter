@@ -119,10 +119,10 @@ export function undelivered(evs: LogEvent[], seq: number): boolean {
   for (const x of evs) {
     if (x.seq <= seq) continue;
     const b = x.body as Bodies["task_event"];
-    const raw = (b.raw ?? {}) as { undelivered?: number; carried?: number[] };
+    const raw = (b.raw ?? {}) as { undelivered?: number; notArrived?: number[]; carried?: number[] };
     if (b.role === "user") legacy = false;
     if (Array.isArray(raw.carried) && raw.carried.includes(seq)) failed = false;
-    else if (raw.undelivered === seq) failed = true;
+    else if (raw.undelivered === seq || raw.notArrived?.includes(seq)) failed = true;
     else if (legacy && b.role === "system" && b.from === "runner" && raw.undelivered === undefined && /^delivery failed/.test(b.text ?? "")) failed = true;
   }
   return failed;

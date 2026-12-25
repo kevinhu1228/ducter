@@ -191,6 +191,8 @@ function remoteSession(link: WorkerLink, key: string, init: RemoteInit, from = 0
     },
     async send(text, mode, images, files, inputId, once) {
       const was = busy;
+      const unheard = () => (numbered ? got - dealt : queue.length + reading);
+      const before = unheard();
       busyHeard = false;
       busy = busy || mode === "turn" || mode === undefined;
       // D1088: a skill folder the words say was brought goes first; the words then name its path there.
@@ -204,7 +206,7 @@ function remoteSession(link: WorkerLink, key: string, init: RemoteInit, from = 0
         throw err;
       });
       if (typeof r?.busy === "boolean") busy = r.busy;
-      return { ...(Array.isArray(r?.took) ? { took: r.took } : {}), behind: (numbered ? got - dealt : queue.length + reading) + (typeof r?.behind === "number" ? r.behind : 0) };
+      return { ...(Array.isArray(r?.took) ? { took: r.took } : {}), behind: (mode === "turn" || mode === undefined ? before : unheard()) + (typeof r?.behind === "number" ? r.behind : 0) };
     },
     interrupt: () => call("interrupt", {}),
     // D521: a worker from D521 on says its session can stop one background job.

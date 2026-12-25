@@ -59,6 +59,16 @@ class Agent implements HarnessPort {
   steer = true;
   /** The next send takes the words and never answers. */
   hang = false;
+  /** Its model reads a turn's words only at its next step, as a real one does (else at once). */
+  slow = false;
+  /** It says which words it read, by their id or only as "words" (pi) (an ACP agent doesn't: its first output shows it). */
+  echo: boolean | "words" = true;
+  /** A Stop gives back what it hasn't read of a turn (else it reads it first). */
+  drops = false;
+  /** This many sessions from now end by themselves as they have opened. */
+  stillborn = 0;
+  /** This many sends from now meet a process that dies of them, unread. */
+  dies = 0;
   missing = false;
   /** How long each of its events takes to be heard. */
   lag = 0;
@@ -67,6 +77,7 @@ class Agent implements HarnessPort {
     this.specs.push(spec);
     const s = new Sess(this, spec.resumeSessionId ?? `native-${++this.n}`);
     this.live.push(s);
+    if (this.stillborn > 0) this.stillborn--, setTimeout(() => s.exit(), 1);
     return s;
   }
   async available() {
@@ -92,12 +103,13 @@ class Sess implements HarnessSession {
   }
   busy = () => this.turn;
   async send(text: string, mode: "turn" | "steer" | "queue" = "turn", _i?: unknown, _f?: unknown, inputId?: string) {
+    if (this.a.dies > 0 && this.state === "live") this.a.dies--, this.exit();
     if (this.state !== "live") throw new SessionGoneError("prompt rejected: runtime exited");
     if (mode === "turn" || !this.turn) {
       if (this.turn) throw new Error("prompt rejected: busy");
       this.turn = true;
-      this.a.read.push(text);
-      this.emit({ role: "assistant", text: "On it." });
+      this.opening = { text, ...(inputId ? { id: inputId } : {}) };
+      if (!this.a.slow) this.begin();
     } else this.waiting.push({ text, ...(inputId ? { id: inputId } : {}) });
     if (this.a.hang) {
       this.a.hang = false;
@@ -105,11 +117,22 @@ class Sess implements HarnessSession {
     }
     return { behind: this.buf.length + this.reading };
   }
+  private opening?: { text: string; id?: string };
+  private begin() {
+    const w = this.opening;
+    if (!w || this.state !== "live") return;
+    this.opening = undefined;
+    this.a.read.push(w.text);
+    if (this.a.echo) this.emit({ role: "system", raw: { kind: "user_echo", input: w.text, ...(w.id && this.a.echo !== "words" ? { inputId: w.id } : {}) } });
+    this.emit({ role: "assistant", text: "On it." });
+  }
   /** Its model's next step: it reads what came meanwhile. */
   step() {
+    if (this.state !== "live") return;
+    this.begin();
     for (const w of this.waiting.splice(0)) {
       this.a.read.push(w.text);
-      this.emit({ role: "system", raw: { kind: "user_echo", input: w.text, ...(w.id ? { inputId: w.id } : {}) } });
+      this.emit({ role: "system", raw: { kind: "user_echo", input: w.text, ...(w.id && this.a.echo !== "words" ? { inputId: w.id } : {}) } });
     }
   }
   end(outcome = "completed") {
@@ -119,8 +142,8 @@ class Sess implements HarnessSession {
     this.emit({ role: "system", text: `turn ${outcome}`, turnEnd: true, raw: { kind: "turn_ended", outcome } });
   }
   /** Its process ends and says so. */
-  exit() {
-    if (this.state === "live") this.emit({ role: "system", text: "harness exited (code 1)", raw: { kind: "exited" } });
+  exit(how = "harness exited (code 1)") {
+    if (this.state === "live") this.emit({ role: "system", text: how, raw: { kind: "exited" } });
     this.state = "ended";
     this.turn = false;
     this.wake?.();
@@ -130,6 +153,8 @@ class Sess implements HarnessSession {
     if (this.state === "live") this.state = "mute";
   }
   async interrupt() {
+    if (this.state !== "live") throw new SessionGoneError("no such session");
+    if (this.a.drops && this.turn) for (const w of this.waiting.splice(0)) this.emit({ role: "system", raw: { kind: "input_dropped", reason: "aborted", inputId: w.id } });
     this.end("aborted");
   }
   async close() {
@@ -184,6 +209,7 @@ describe("a session that is gone is noticed", () => {
     expect(a.specs.map((s) => s.resumeSessionId)).toEqual([undefined, "native-1"]);
     a.last.end();
     await r.send(ID, "W2", undefined, "user");
+    a.last.step(); // it may have gone into the turn that asks for its report
     expect(a.specs).toHaveLength(2);
     expect([heard(a, "W1").length, heard(a, "W2").length, failures().length]).toEqual([1, 1, 0]);
     await r.dispose();
@@ -232,6 +258,8 @@ describe("a session that is gone is noticed", () => {
     expect(["W1", "W2", "W3", "W4"].map((w) => all.split(w).length - 1)).toEqual([1, 1, 1, 1]);
     expect(all).not.toContain("P1"); // its sender has it back
     expect(all.indexOf("W1")).toBeLessThan(all.indexOf("W4"));
+    a.last.end();
+    await waitFor(() => core.tasks.get(ID)?.attention === "blocked", "its card no longer says it couldn't carry on");
     await r.dispose();
   });
 
@@ -295,6 +323,7 @@ describe("what was accepted outlives the session and the home", () => {
 
   test("a home that stops between the agent taking the words and writing it down asks again, and the agent is told", async () => {
     const a = new Agent();
+    a.echo = false;
     const r = await open(a);
     await rest(a);
     a.hang = true;
@@ -410,14 +439,14 @@ function computer(agent: Agent, at: string) {
     h.rise();
     return h;
   }
-  return { home, close: async () => (await host.closeAll(), await Bun.sleep(5), store.close()) };
+  return { home, close: async () => ((agent.lag = 0), await host.closeAll(), await Bun.sleep(30), store.close()) };
 }
 
-async function there(agent: Agent) {
+async function there(agent: Agent, more: object = {}) {
   const pc = computer(agent, dir);
   let h = pc.home();
   core.workers = { link: (d) => (d === "vps" || d === "w1" ? h.link : undefined), list: () => [] };
-  const o = { offlineGraceMs: 20, parkIdleMs: 0 };
+  const o = { offlineGraceMs: 20, parkIdleMs: 0, ...more };
   let r = createRunner(core, { ...o, newId: () => ID });
   await r.openTask({ persona: "p1", title: "t", brief: "b", place: { kind: "none", device: "vps" } });
   await r.whenStarted(ID);
@@ -441,7 +470,409 @@ async function there(agent: Agent) {
   };
 }
 
+const places = () => ({ cantStart: async (_: string, p: object) => ({ ...p, computer: "", what: "", line: "x" }), replan: async () => ({ ok: true, place: { kind: "none" } }) }) as never;
+const said = (k: string) => steps().flatMap((e) => ((e.body.raw as Record<string, unknown>)?.[k] as number[] | undefined) ?? []);
+const seqOf = (w: string) => steps().find((e) => e.body.role === "user" && e.body.text?.includes(w))!.seq;
+const KILLED = "harness exited: signal SIGKILL";
+
+describe("a turn's own words are unread until the agent shows it has them", () => {
+  for (const echo of [true, "words", false] as const)
+    test(`an idle process killed as it takes them: said to the next one, with the note (its echo: ${echo})`, async () => {
+      const a = new Agent();
+      a.echo = echo;
+      const r = await open(a);
+      await rest(a);
+      a.slow = true;
+      expect(await r.send(ID, "W1", undefined, "user")).toEqual({ delivered: "prompted" });
+      a.last.exit(KILLED);
+      await waitFor(() => a.live.length === 2 && a.last.turn, "opened again");
+      a.last.step();
+      expect(heard(a, "W1")).toHaveLength(1);
+      expect(heard(a, "W1")[0]).toContain(MAYBE_HAD);
+      expect(heard(a, "W1")[0]).not.toContain("in the middle of the work"); // it never began
+      a.last.exit(KILLED); // read this time: not said a third time
+      await Bun.sleep(20);
+      a.slow = false;
+      await r.send(ID, "W2", undefined, "user");
+      expect([heard(a, "W1").length, heard(a, "W2").length]).toEqual([1, 1]);
+      await r.dispose();
+    });
+
+  test("dead before it reads them every time: tried once more by itself, then its card says so, and they wait", async () => {
+    core.places = places();
+    const a = new Agent();
+    const r = await open(a);
+    await rest(a);
+    a.slow = true;
+    await r.send(ID, "W1", undefined, "user");
+    a.last.exit(KILLED);
+    await waitFor(() => a.live.length === 2 && a.last.turn, "opened again");
+    a.last.exit(KILLED);
+    await waitFor(() => core.tasks.get(ID)?.attention === "failed", "said");
+    await Bun.sleep(50);
+    expect(a.live).toHaveLength(2);
+    expect(failures()).toHaveLength(1);
+    a.slow = false;
+    await r.send(ID, "W2", undefined, "user");
+    expect(a.read.join("\n").match(/W[12]/g)).toEqual(["W1", "W2"]);
+    await r.dispose();
+  });
+
+  test("a home that restarts before it read them says them again", async () => {
+    const a = new Agent();
+    const r = await open(a);
+    await rest(a);
+    a.slow = true;
+    await r.send(ID, "W1", undefined, "user");
+    const r2 = await restart(r, a);
+    await waitFor(() => a.live.length === 2 && a.last.turn, "opened again");
+    await Bun.sleep(20);
+    a.last.end();
+    expect(heard(a, "W1")).toHaveLength(1);
+    await r2.dispose();
+  });
+});
+
+describe("Ducter never opens a session again by itself after one failed", () => {
+  const starts = (a: Agent, n: number) => expect(a.live.length).toBeLessThanOrEqual(n);
+  test("an agent that never started and dies at its first send", async () => {
+    core.places = places();
+    const a = new Agent();
+    const start = a.start.bind(a);
+    a.start = async (s) => Object.defineProperty(await start(s), "id", { get: () => "" });
+    a.dies = 1e9;
+    const r = await open(a);
+    await Bun.sleep(50);
+    const before = a.live.length;
+    await r.send(ID, "W1", undefined, "user").catch(() => {});
+    await Bun.sleep(300);
+    starts(a, before + 2);
+    expect(core.tasks.get(ID)?.attention).toBe("failed");
+    await r.dispose();
+  });
+  for (const how of ["with an exit code", "without a word"])
+    test(`an agent that opens and is gone at each send, ${how}; its next words are heard`, async () => {
+      core.places = places();
+      const a = new Agent();
+      const r = await open(a);
+      await rest(a);
+      a.last.exit();
+      await Bun.sleep(20);
+      const n = a.live.length;
+      const start = a.start.bind(a);
+      let bad = true;
+      a.start = async (s) => {
+        const x = (await start(s)) as Sess;
+        const send = x.send.bind(x);
+        x.send = async (...y: Parameters<Sess["send"]>) => {
+          if (!bad) return send(...y);
+          how === "without a word" ? await x.close() : x.exit();
+          throw new SessionGoneError("prompt rejected: runtime exited");
+        };
+        return x;
+      };
+      expect(await r.send(ID, "W1", undefined, "user")).toEqual({ delivered: "queued" });
+      await Bun.sleep(300);
+      starts(a, n + 2);
+      expect(core.tasks.get(ID)?.attention).toBe("failed");
+      expect(failures()).toHaveLength(1);
+      bad = false;
+      await r.send(ID, "W2", undefined, "user");
+      expect(a.read.join("\n").match(/W[12]/g)).toEqual(["W1", "W2"]);
+      await r.dispose();
+    });
+});
+
+describe("a task that is over, stopped, or moving", () => {
+  for (const att of ["done", "superseded", "failed"] as const)
+    test(`words kept from before it was ${att} wake nothing after a restart`, async () => {
+      core.places = places();
+      const a = new Agent();
+      const r = await open(a);
+      await rest(a);
+      a.last.vanish();
+      a.missing = true;
+      await r.send(ID, "OLD", undefined, "user");
+      core.tasks.setState(ID, att, "archived");
+      a.missing = false;
+      const n = a.live.length;
+      const r2 = await restart(r, a);
+      await Bun.sleep(50);
+      expect(a.live).toHaveLength(n);
+      expect(core.tasks.get(ID)).toMatchObject({ attention: att, residency: "archived" });
+      expect(said("letGo")).toEqual(att === "failed" ? [] : [seqOf("OLD")]);
+      expect(failures().filter((e) => e.body.text!.includes("the task ended"))).toHaveLength(att === "failed" ? 0 : 1);
+      await r2.send(ID, "NEW", undefined, "user");
+      expect([heard(a, "OLD").length, heard(a, "NEW").length]).toEqual([att === "failed" ? 1 : 0, 1]);
+      await r2.dispose();
+    });
+
+  test("a follow-up to a finished task, not in its session when the home restarts, is said", async () => {
+    const a = new Agent();
+    const r = await open(a);
+    await rest(a);
+    a.last.vanish();
+    core.tasks.setState(ID, "done", "parked");
+    a.missing = true;
+    a.start = ((start) => async (s: SessionSpec) => (a.missing ? new Promise<never>(() => {}) : start(s)))(a.start.bind(a));
+    void r.send(ID, "AGAIN", undefined, "user").catch(() => {});
+    await Bun.sleep(20);
+    void r.dispose();
+    a.missing = false;
+    const r2 = createRunner(core, { harness: a, newId: () => "never", parkIdleMs: 0 });
+    await waitFor(() => a.last.waiting.length === 1 || heard(a, "AGAIN").length === 1, "said");
+    a.last.end();
+    expect(heard(a, "AGAIN")).toHaveLength(1);
+    await r2.dispose();
+  });
+
+  test("what a home reads as it starts: never a finished task's whole history", async () => {
+    const a = new Agent();
+    const r = await open(a);
+    await r.send(ID, "W1", undefined, "user");
+    await rest(a);
+    for (let i = 0; i < 3000; i++) core.log.append({ persona: "p1", stream: `task:${ID}`, origin: "task", kind: "task_event", body: { taskId: ID, role: "tool", text: "x" } } as never);
+    core.tasks.setState(ID, "done", "archived");
+    await r.dispose();
+    const read = core.log.read.bind(core.log);
+    let most = 0;
+    core.log.read = (o) => ((x) => ((most = Math.max(most, x.length)), x))(read(o));
+    const r2 = createRunner(core, { harness: a, newId: () => "never", parkIdleMs: 0 });
+    await Bun.sleep(20);
+    expect(most).toBeLessThan(200);
+    await r2.dispose();
+  });
+
+  test("a steer its session refuses: one line, the task works on, and it is the next turn", async () => {
+    core.places = places();
+    const a = new Agent();
+    const r = await open(a);
+    const send = a.last.send.bind(a.last);
+    a.last.send = async (...x: Parameters<Sess["send"]>) => {
+      if (x[1] === "steer") throw new Error("steer rejected: images are not accepted mid-turn");
+      return send(...x);
+    };
+    await expect(r.send(ID, "P1", undefined, "partner")).rejects.toThrow("images are not accepted");
+    expect(await r.send(ID, "W1", undefined, "user")).toEqual({ delivered: "queued" });
+    expect(await r.send(ID, "W2", undefined, "user")).toEqual({ delivered: "queued" });
+    expect(core.tasks.get(ID)).toMatchObject({ attention: "working", residency: "hot" });
+    expect(failures()).toHaveLength(2); // one for each sender's words, none again
+    a.last.end();
+    await waitFor(() => heard(a, "W1").length === 1 && heard(a, "W2").length === 1, "next turn");
+    expect([a.live.length, heard(a, "P1").length]).toEqual([1, 0]);
+    await r.dispose();
+  });
+
+  test("a send that never settles holds nothing up: not after a Stop, not after a move", async () => {
+    core.places = places();
+    const a = new Agent();
+    const r = await open(a);
+    await rest(a);
+    a.hang = true;
+    void r.send(ID, "W1", undefined, "user").catch(() => {});
+    await Bun.sleep(20);
+    await r.interrupt(ID);
+    const got = await Promise.race([r.send(ID, "W2", undefined, "user"), Bun.sleep(1000)]);
+    expect(got).toEqual({ delivered: "prompted" });
+    expect(heard(a, "W2")).toHaveLength(1);
+    await rest(a);
+    a.hang = true;
+    void r.send(ID, "W3", undefined, "user").catch(() => {});
+    await Bun.sleep(20);
+    expect(await r.switchBody!(ID, "codex")).toMatchObject({ ok: true });
+    await waitFor(() => heard(a, "W3").length >= 1 && a.specs.at(-1)!.harness === "codex" && a.last.turn, "there");
+    await r.dispose();
+  }, 15_000);
+
+  test("a session that never answers is given up on, and the next one is told it may have had them", async () => {
+    const a = new Agent();
+    const r = await open(a, { sendAnswerMs: 60 });
+    await rest(a);
+    a.slow = a.hang = true;
+    expect(await r.send(ID, "W1", undefined, "user")).toEqual({ delivered: "prompted" });
+    a.last.step();
+    expect(a.live).toHaveLength(2);
+    expect(heard(a, "W1").at(-1)).toContain(MAYBE_HAD);
+    await r.dispose();
+  });
+
+  test("a Stop is a Stop: what its agent gives back waits for the next words, after a restart too", async () => {
+    for (const again of [false, true]) {
+      core = fake(dir);
+      const a = new Agent();
+      let r = await open(a);
+      const s = a.last;
+      s.interrupt = async () => {
+        for (const w of s.waiting.splice(0)) s.emit({ role: "system", raw: { kind: "input_dropped", reason: "aborted", inputId: w.id } });
+        s.end("aborted");
+      };
+      await r.send(ID, "NEWS", undefined, "ducter");
+      await r.interrupt(ID);
+      await Bun.sleep(30);
+      if (again) r = await restart(r, a);
+      await Bun.sleep(30);
+      expect([a.last.turn, heard(a, "NEWS").length]).toEqual([false, 0]);
+      await r.send(ID, "W1", undefined, "user");
+      a.last.step();
+      expect(a.read.join("\n").match(/NEWS|W1/g)).toEqual(["NEWS", "W1"]);
+      await r.dispose();
+    }
+  });
+
+  const slowly = (a: Agent) => ((start) => (a.start = async (x) => (await Bun.sleep(80), start(x))))(a.start.bind(a));
+
+  test("a Stop while its session opens: no turn starts; the words go with the next ones", async () => {
+    const a = new Agent();
+    const r = await open(a);
+    await rest(a);
+    a.last.exit();
+    await Bun.sleep(20);
+    slowly(a);
+    const w = r.send(ID, "W1", undefined, "user");
+    await Bun.sleep(20);
+    await r.interrupt(ID);
+    expect(await w).toEqual({ delivered: "queued" });
+    await Bun.sleep(30);
+    expect([a.last.turn, heard(a, "W1").length]).toEqual([false, 0]);
+    expect(core.tasks.get(ID)?.attention).not.toBe("working");
+    await r.send(ID, "W2", undefined, "user");
+    expect(a.read.join("\n").match(/W[12]/g)).toEqual(["W1", "W2"]);
+    await r.dispose();
+  });
+
+  test("cancelled while its session opens: that session is closed and hears nothing", async () => {
+    const a = new Agent();
+    const r = await open(a);
+    await rest(a);
+    a.last.exit();
+    await Bun.sleep(20);
+    slowly(a);
+    const w = r.send(ID, "W1", undefined, "user").catch(() => {});
+    await Bun.sleep(20);
+    await r.drop(ID);
+    await w;
+    await waitFor(() => a.live.every((s) => s.state === "ended"), "closed");
+    expect(heard(a, "W1")).toEqual([]);
+    expect(core.tasks.get(ID)?.attention).toBe("dropped");
+    await r.dispose();
+  });
+
+  test("words while it moves to another agent wait for the move: one agent opens, and hears them", async () => {
+    core.places = places();
+    const a = new Agent();
+    const r = await open(a);
+    const s = a.last;
+    const close = s.close.bind(s);
+    s.close = async () => (await Bun.sleep(100), close());
+    const m = r.switchBody!(ID, "codex");
+    await Bun.sleep(30);
+    const w = r.send(ID, "W1", undefined, "user");
+    expect(await m).toMatchObject({ ok: true });
+    await w;
+    await waitFor(() => heard(a, "W1").length + a.last.waiting.length === 1, "said there");
+    expect(a.specs.map((x) => x.harness)).toEqual(["claude-code", "codex"]);
+    expect(a.live.filter((x) => x.state === "live")).toHaveLength(1);
+    await r.dispose();
+  });
+
+  test("moved twice at once: one after the other, and one agent is left", async () => {
+    core.places = places();
+    const a = new Agent();
+    const r = await open(a);
+    const start = a.start.bind(a);
+    a.start = async (x) => (await Bun.sleep(30), start(x));
+    await Promise.all([r.switchBody!(ID, "codex"), r.switchBody!(ID, "codex")]);
+    expect(a.specs.map((x) => x.harness)).toEqual(["claude-code", "codex"]);
+    expect(a.live.filter((x) => x.state === "live")).toHaveLength(1);
+    await r.dispose();
+  });
+
+  test("a record that quotes waiting words isn't those words being read (an echo with no id)", async () => {
+    core.places = places();
+    const a = new Agent();
+    a.echo = "words";
+    const r = await open(a);
+    a.slow = true;
+    await r.send(ID, "W1", undefined, "ducter");
+    const m = r.switchBody!(ID, "codex"); // its first turn there carries the record, with W1 in it
+    expect(await m).toMatchObject({ ok: true });
+    await waitFor(() => a.last.waiting.length === 1, "W1 is there, after the record");
+    a.last.waiting.splice(0); // the process dies between the two
+    a.last.step();
+    await Bun.sleep(20);
+    expect(said("read")).toEqual([]);
+    a.last.exit(KILLED);
+    await waitFor(() => a.last.turn && a.live.length === 3, "opened again");
+    a.last.end();
+    expect(a.read.some((x) => x.includes("W1") && !x.includes("<record>"))).toBe(true);
+    await r.dispose();
+  });
+
+  test("a turn of several messages that didn't arrive: the person's answer is named too, wherever it is", async () => {
+    core.places = places();
+    const a = new Agent();
+    const r = await open(a);
+    await rest(a);
+    a.last.vanish();
+    a.missing = true;
+    await r.send(ID, "W1", undefined, "user", undefined, undefined, { answer: true });
+    await r.send(ID, "W2", undefined, "user");
+    const raw = steps().map((e) => e.body.raw as { undelivered?: number; notArrived?: number[] }).filter((x) => x?.undelivered).at(-1)!;
+    expect(raw).toMatchObject({ undelivered: seqOf("W2"), notArrived: [seqOf("W1"), seqOf("W2")] });
+    await r.dispose();
+  });
+});
+
+test("a process from before D1155 says an ended session only in OAR's words: known by them, nothing else is (D1155)", () => {
+  expect(heardError({ error: "prompt rejected: runtime exited" })).toBeInstanceOf(SessionGoneError);
+  expect(heardError({ error: "steer rejected: images are not accepted mid-turn" })).not.toBeInstanceOf(SessionGoneError);
+});
+
 describe("on another computer", () => {
+  test("a computer from before D1155 answers without saying which words it had: only the first is sure", async () => {
+    const a = new Agent();
+    a.echo = false;
+    const w = await there(a);
+    const link = core.workers!.link;
+    const old = new WeakSet<object>();
+    core.workers!.link = (d) => {
+      const l = link(d) as WorkerLink & { call: (...x: unknown[]) => Promise<unknown> };
+      if (l && !old.has(l)) {
+        old.add(l);
+        const call = l.call;
+        l.call = (async (...x: unknown[]) => {
+          const v = await call(...x);
+          if (v && typeof v === "object") delete (v as { took?: unknown }).took, delete (v as { behind?: unknown }).behind;
+          return v;
+        }) as never;
+      }
+      return l;
+    };
+    await rest(a);
+    let let_go!: () => void;
+    const s = a.last;
+    const send = s.send.bind(s);
+    s.send = async (...x: Parameters<Sess["send"]>) => {
+      const v = await send(...x);
+      s.send = send;
+      await new Promise<void>((ok) => (let_go = ok));
+      return v;
+    };
+    w.drop();
+    await w.runner().send(ID, "W1", undefined, "user");
+    await w.runner().send(ID, "W2", undefined, "user");
+    w.rise(); // both are one turn
+    await waitFor(() => heard(a, "W2").length === 1, "taken");
+    await w.restart();
+    await Bun.sleep(30);
+    let_go();
+    await waitFor(() => a.last.waiting.length > 0, "W2 said again");
+    a.last.end();
+    expect(heard(a, "W1")).toHaveLength(1);
+    expect(heard(a, "W2").at(-1)).toContain(MAYBE_HAD);
+    await w.close();
+  });
+
   test("a turn that had ended before it took the words never counts as having heard them", async () => {
     const a = new Agent();
     const w = await there(a);
@@ -459,6 +890,7 @@ describe("on another computer", () => {
 
   test("a home that restarts with a send on its way asks again under the same id: run once, no note needed", async () => {
     const a = new Agent();
+    a.echo = false;
     const w = await there(a);
     await rest(a);
     let let_go!: () => void;
@@ -506,6 +938,8 @@ function dice(seed: number) {
 
 /** Every accepted word read, in the order accepted; twice only where the agent was told it might be. */
 function check(a: Agent, accepted: string[], refused: string[], why: string, persons: Set<string>, exact = false) {
+  // The record a moved task hands its next agent quotes what was said; it isn't said again there.
+  a.read = a.read.map((x) => x.replace(/<record>[\s\S]*<\/record>/, "").replace(/What the user said to it since[\s\S]*?\n\n/, ""));
   const firsts = accepted.map((w) => a.read.findIndex((x) => x.includes(w)));
   expect({ why, lost: accepted.filter((_, i) => firsts[i]! < 0) }).toEqual({ why, lost: [] });
   for (const w of accepted) {
@@ -532,16 +966,23 @@ for (const kind of ["here", "there"] as const)
       const roll = dice(seed);
       const a = new Agent();
       a.steer = roll(4) !== 0;
-      const w = kind === "there" ? await there(a) : undefined;
-      let r = w ? w.runner() : await open(a);
+      a.slow = roll(2) === 0;
+      a.echo = ([true, "words", false] as const)[roll(3)]!;
+      a.drops = roll(2) === 0;
+      core.places = places();
+      const hangs = roll(3) === 0; // some agents don't answer a send
+      const o = hangs ? { sendAnswerMs: 60 } : {};
+      const w = kind === "there" ? await there(a, o) : undefined;
+      let r = w ? w.runner() : await open(a, o);
       const log: string[] = [];
       const accepted: string[] = [];
       const refused: string[] = [];
       const persons = new Set<string>();
       let deaths = 0;
+      let budget = 3; // sessions that may be opened: for its start, its words (once more when that one is gone), each thing that befell it
       const pending: Promise<unknown>[] = [];
       for (let i = 0; i < 24; i++) {
-        const op = roll(12);
+        const op = roll(18);
         const name = `<W${seed}.${i}>`;
         if (op < 6) {
           const from = (["user", "partner", "ducter"] as const)[roll(3)]!;
@@ -549,6 +990,7 @@ for (const kind of ["here", "there"] as const)
           // A queued order: the person's After this is held apart by design (D325), so only plain words here.
           const p = r.send(ID, name, undefined, from, name, undefined, from === "partner" && roll(2) ? { keep: true } : undefined);
           pending.push(p.catch(() => void refused.push(name)));
+          budget += 2;
           accepted.push(name);
           if (from === "user") persons.add(name);
           if (roll(2)) await p.catch(() => {});
@@ -557,16 +999,37 @@ for (const kind of ["here", "there"] as const)
         else if (op === 8) log.push("exit"), deaths++, a.last.exit();
         else if (op === 9) log.push(w ? "drop" : "vanish"), w ? w.drop() : (deaths++, a.last.vanish());
         else if (op === 10) log.push("rise"), w?.rise();
-        else {
+        else if (op === 11) log.push("killed"), deaths++, a.last.exit(KILLED);
+        else if (op === 12) log.push("dies at its next send"), deaths++, (a.dies = 1 + roll(3)), (budget += 2);
+        else if (op === 13) log.push("dies as it opens"), deaths++, (a.stillborn = 1 + roll(3)), (budget += 2);
+        else if (op === 14) hangs && (log.push("never answers"), deaths++, (a.hang = true));
+        else if (op === 15) {
+          log.push("Stop"), deaths++;
+          const p = r.interrupt(ID).catch(() => {});
+          if (roll(2)) await p;
+        } else if (op === 16) {
+          log.push("move"), deaths++;
+          budget += 2;
+          const p = r.switchBody!(ID, a.specs.at(-1)!.harness === "codex" ? "claude-code" : "codex").catch(() => {});
+          if (roll(2)) await p;
+        } else if (op === 17) {
+          if (roll(3)) continue;
+          log.push("done"), deaths++;
+          core.tasks.setState(ID, "done", core.tasks.get(ID)!.residency);
+        } else {
           log.push("restart");
           if (!w) deaths++;
           pending.length = 0; // whoever asked the old home hears nothing more
           if (w) await w.restart(), (r = w.runner());
-          else r = await restart(r, a);
+          else r = await restart(r, a, o);
+          budget += 2;
         }
+        if (op === 8 || op === 9 || op === 10 || op === 11) budget += 2;
         if (roll(2)) await Bun.sleep(roll(4));
       }
       w?.rise();
+      a.hang = false;
+      a.dies = a.stillborn = 0;
       accepted.push(`<W${seed}.last>`); // a session nobody hears from is noticed by the next words
       pending.push(r.send(ID, `<W${seed}.last>`, undefined, "ducter"));
       await Promise.race([Promise.all(pending), Bun.sleep(3000)]);
@@ -575,13 +1038,22 @@ for (const kind of ["here", "there"] as const)
         await Bun.sleep(5);
         a.last.end();
         // Its card says it couldn't carry on: the one way on is the person's Try again.
-        if (core.tasks.get(ID)?.attention === "failed" && !a.last.turn) await r.reopen!(ID).catch(() => {});
-        quiet = a.read.length === n && !a.last.waiting.length && a.last.state === "live" ? quiet + 1 : 0;
+        if (core.tasks.get(ID)?.attention === "failed" && !a.last.turn) (budget += 2), await r.reopen!(ID).catch(() => {});
+        const over = said("letGo").map((s) => (core.events.find((e) => e.seq === s)!.body as Bodies["task_event"]).text!);
+        const waits = accepted.some((x) => !refused.includes(x) && !over.includes(x) && !heard(a, x).length); // up to the time above
+        quiet = !waits && a.read.length === n && !a.last.waiting.length && a.last.state === "live" ? quiet + 1 : 0;
         n = a.read.length;
       }
       try {
-        check(a, accepted.filter((x) => !refused.includes(x)), refused, `${kind} seed ${seed}: ${log.join(", ")}`, persons, !!w && !deaths);
+        // A task that was over with them waiting let go of them, and said so.
+        const gone = new Set(said("letGo").map((n) => core.events.find((e) => e.seq === n)!.body as Bodies["task_event"]).map((b) => b.text!));
+        const open = a.specs.length;
+        await Bun.sleep(10);
+        expect({ seed, log, more: a.specs.length - open }).toEqual({ seed, log, more: 0 });
+        expect({ seed, log, over: Math.max(0, open - budget - 2) }).toEqual({ seed, log, over: 0 });
+        check(a, accepted.filter((x) => !refused.includes(x) && !gone.has(x)), refused.filter((x) => !gone.has(x)), `${kind} seed ${seed}: ${log.join(", ")}`, persons, !!w && !deaths);
       } catch (err) {
+        for (const x of a.read) console.log("READ", JSON.stringify(x));
         for (const e of core.events) console.log(e.seq, e.kind, JSON.stringify({ ...(e.body as object), taskId: undefined }).slice(0, 260));
         throw err;
       }

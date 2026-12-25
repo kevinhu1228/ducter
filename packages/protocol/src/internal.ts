@@ -1197,10 +1197,17 @@ export const isGone = (err: unknown): boolean => (err as { gone?: unknown } | un
 export const saidError = (err: unknown): { ok: false; error: string; gone?: true } => ({ ok: false, error: err instanceof Error ? err.message : String(err), ...(isGone(err) ? { gone: true as const } : {}) });
 /** What a session host answers for a key it doesn't hold. */
 export const NO_SESSION = "no such session on this worker (it may have restarted)";
+/** What OAR's rejections of an ended session read as, word for word, from a process older than D1155. */
+const OLD_GONE: ReadonlySet<string> = new Set(["prompt", "steer", "queue"].flatMap((op) => ["runtime exited", "session disposed", "Session is closing", "session released; its runtime process may still be running"].map((why) => `${op} rejected: ${why}`)));
+/** D1155: nobody answered a request in time: what it asked for may have been done. */
+export class UnansweredError extends Error {
+  readonly unanswered = true;
+}
+export const isUnanswered = (err: unknown): boolean => (err as { unanswered?: unknown } | undefined)?.unanswered === true;
 /** A computer whose Ducter is older than D1155 says it only with those words. */
 export const heardError = (f: { error?: unknown; gone?: unknown }): Error => {
   const words = String(f.error ?? "failed");
-  return f.gone === true || words === NO_SESSION ? new SessionGoneError(words) : new Error(words);
+  return f.gone === true || words === NO_SESSION || OLD_GONE.has(words) ? new SessionGoneError(words) : new Error(words);
 };
 
 /**

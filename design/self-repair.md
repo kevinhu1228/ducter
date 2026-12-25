@@ -89,7 +89,8 @@ through D293's grace and goes when it is back.
 **A session that is gone (D1155).** A parked or idle task's session can end with nobody watching
 (its process killed, its computer's holder restarted). The first words that meet it find out by the
 error's type; the runner opens it again by its id, or anew from the brief and saved progress, and
-says those same words, once. No line for the person: they arrived. Only when that fails too is it
+says those same words, once. After a failure nothing Ducter does by itself opens one again (no
+start per waiting message, no loop): the ladder's retry, the person's, or new words do. No line for the person: they arrived. Only when that fails too is it
 the case above. The queue and its states: `focus-window-states.md`, "Words sent to a task".
 
 **A session slow to open (D804).** An agent can answer its opening readbacks late (task

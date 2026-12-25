@@ -24,7 +24,12 @@ class Quiet implements HarnessSession {
   sent: string[] = [];
   private done = false;
   private wake?: () => void;
+  private out: HarnessEvent[] = [];
   constructor(readonly id: string) {}
+  say(text: string) {
+    this.out.push({ role: "assistant", text });
+    this.wake?.();
+  }
   busy() {
     return false;
   }
@@ -40,7 +45,10 @@ class Quiet implements HarnessSession {
     const self = this;
     return {
       async *[Symbol.asyncIterator]() {
-        while (!self.done) await new Promise<void>((r) => (self.wake = r));
+        while (!self.done) {
+          while (self.out.length) yield self.out.shift()!;
+          await new Promise<void>((r) => (self.wake = r));
+        }
       },
     };
   }
@@ -177,7 +185,9 @@ test("#363: a Go the agent can't take is never silent, never Working, never lost
   const after = steps(b.core, id);
   expect(undelivered(after, goIn.seq)).toBe(false);
 
-  // (6) And a later restart never sends it again.
+  // (6) It works on it; a later restart never sends it again (D1155: until it shows anything, it may not have had it).
+  s.say("Saving the notes.");
+  await until(() => steps(b.core, id).some((e) => e.body.role === "assistant"), "shown");
   await b.stop();
   b = boot(t.dir, port);
   await Bun.sleep(80);

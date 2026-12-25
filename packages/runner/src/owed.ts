@@ -3,11 +3,12 @@
 // thing that happens to them later is one raw line naming their seq:
 //   carried  the session took them (`unread`: into a turn already running, not seen by the agent yet;
 //            `since`: a turn end up to there in its journal is from before)
-//   read     the agent's own echo of them
-//   settled  every turn since is over, so it had them (an agent that echoes nothing)
+//   read     the agent's own echo of words sent into a turn (`heard` beside it: a rarer key to find it by)
+//   settled  the turn they opened showed something (its echo, output, its end), or every turn since is over
 //   handedBack  its session ended, or its turn was stopped, before it read them
 //   unsent   no session could be opened, so the agent never saw them (until the next one opens, `open`)
-//   letGo    they won't be sent: their sender heard the error, or the task was cancelled
+//   waits    the person stopped it: what is accepted now goes with the next words, never by itself
+//   letGo    they won't be sent: their sender heard the error, or the task is over
 // So the queue is never kept anywhere else: it is what the Log says after a restart.
 import type { Bodies, Delivery, LogEvent, MediaRef } from "@ducter/protocol";
 import { slashKeepsFirst } from "./slash-first.ts";
@@ -34,8 +35,19 @@ export interface Owed {
   settled?: boolean;
   /** Turn ends up to this event of its session's stream are from before it was taken: they settle nothing. */
   since?: number;
+  /** Its place in the line when that isn't its seq: what the person held is on the Log after words it goes before. */
+  at?: number;
   /** What the person held (D325) when these were accepted: said before them. */
   after?: string[];
+  /** It opens a turn (else it was sent into one): unread until that turn shows anything. */
+  opens?: boolean;
+  /** Asked of its session already; asked again after its computer's link or this home came back. */
+  asked?: boolean;
+  reasked?: boolean;
+  /** How often it came back: a new asking has a new id. */
+  tries?: number;
+  /** Its refusal by a session at work was said. */
+  told?: boolean;
   /** What its sender hears. */
   done?: Delivery;
   err?: unknown;
@@ -46,21 +58,24 @@ export const SAID_MAX = 16 * 1024;
 
 export const MAYBE_HAD = "(You may have had this message already, just before your session was cut off. If you did, don't act on it a second time.)";
 
+export const inLineOrder = (a: Owed, b: Owed): number => (a.at ?? a.seq) - (b.at ?? b.seq) || a.seq - b.seq;
+
 /** The words of several messages as one turn, in order. */
 export const wordsOf = (batch: readonly Owed[]): string => batch.map((o) => (o.maybe && o.text.trim() ? slashKeepsFirst(o.text, MAYBE_HAD) : o.text)).filter((s) => s.trim()).join("\n\n");
 
 /** The keys of the lines above: what a home that starts looks for (runner RECOVERY_KEYS). */
-export const OWED_KEYS = ["owed", "carried", "handedBack", "unsent", "open", "letGo"] as const;
+export const OWED_KEYS = ["owed", "carried", "handedBack", "unsent", "open", "letGo", "settled", "heard", "waits"] as const;
 
 /** One task's accepted words from its Log lines (those with an OWED_KEYS key), oldest first. */
-export function owedFrom(events: readonly LogEvent[]): { owed: Owed[]; unread: Owed[] } {
+export function owedFrom(events: readonly LogEvent[]): { owed: Owed[]; unread: Owed[]; waits: boolean } {
+  let waits = false;
   const owed = new Map<number, Owed>();
   const unread = new Map<number, Owed>();
   const all = new Map<number, Owed>();
   for (const e of events) {
     if (e.kind !== "task_event") continue;
     const b = e.body as Bodies["task_event"];
-    const raw = b.raw as { owed?: unknown; whole?: string; delivered?: string; answer?: boolean; carried?: unknown; unread?: unknown; since?: unknown; handedBack?: unknown; unsent?: unknown; open?: unknown; letGo?: unknown } | undefined;
+    const raw = b.raw as { owed?: unknown; whole?: string; delivered?: string; answer?: boolean; carried?: unknown; unread?: unknown; since?: unknown; handedBack?: unknown; unsent?: unknown; open?: unknown; letGo?: unknown; read?: unknown; settled?: unknown; waits?: unknown } | undefined;
     if (!raw || typeof raw !== "object") continue;
     if (b.role === "user" && raw.owed === true) {
       const o: Owed = {
@@ -69,10 +84,14 @@ export function owedFrom(events: readonly LogEvent[]): { owed: Owed[]; unread: O
         ...(raw.delivered === "queue" ? { queue: true } : {}), ...(raw.answer ? { answer: true } : {}),
       };
       all.set(e.seq, o), owed.set(e.seq, o);
+      waits = false;
       continue;
     }
     // `carried` is also D1146's note of a record that came along, never a list.
     const seqs = (v: unknown) => (Array.isArray(v) ? (v as number[]) : []);
+    // A list is in the line's order.
+    const list = [...seqs(raw.carried), ...seqs(raw.handedBack)].map((s) => all.get(s)).filter((o) => !!o);
+    for (let i = list.length - 2; i >= 0; i--) if (inLineOrder(list[i]!, list[i + 1]!) > 0) list[i]!.at = (list[i + 1]!.at ?? list[i + 1]!.seq) - 0.5;
     for (const s of seqs(raw.carried)) {
       const o = all.get(s);
       owed.delete(s), unread.delete(s);
@@ -81,18 +100,11 @@ export function owedFrom(events: readonly LogEvent[]): { owed: Owed[]; unread: O
     for (const s of seqs(raw.handedBack)) if (all.has(s)) unread.delete(s), owed.set(s, Object.assign(all.get(s)!, { had: true }));
     for (const s of seqs(raw.unsent)) if (all.has(s)) all.get(s)!.maybe = false;
     if (raw.open) for (const o of owed.values()) o.maybe = true;
+    // `settled` is also D633's note of a merged pull request, never a list.
+    for (const s of [...seqs(raw.read), ...seqs(raw.settled)]) owed.delete(s), unread.delete(s);
+    if (raw.waits === true) waits = true;
     for (const s of seqs(raw.letGo)) owed.delete(s), unread.delete(s);
   }
-  const inOrder = (m: Map<number, Owed>) => [...m.values()].sort((a, b) => a.seq - b.seq);
-  return { owed: inOrder(owed), unread: inOrder(unread) };
-}
-
-/** Of the words carried into a running turn, those the Log never says were read. */
-export function stillUnread(unread: readonly Owed[], after: readonly LogEvent[]): Owed[] {
-  const read = new Set<number>();
-  for (const e of after) {
-    const raw = (e.body as Bodies["task_event"]).raw as { read?: unknown; settled?: unknown } | undefined;
-    for (const v of [raw?.read, raw?.settled]) if (Array.isArray(v)) for (const s of v as number[]) read.add(s);
-  }
-  return unread.filter((o) => !read.has(o.seq));
+  const inOrder = (m: Map<number, Owed>) => [...m.values()].sort(inLineOrder);
+  return { owed: inOrder(owed), unread: inOrder(unread), waits };
 }
