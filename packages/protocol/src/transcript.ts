@@ -90,7 +90,7 @@ export type Block =
   /** A stretch of steps between two things said; `live` = the one under way. */
   | { k: "steps"; seq: number; lines: Line[]; live?: boolean }
   /** The person's own words to the task. */
-  | { k: "you"; seq: number; text: string; full?: number; media?: MediaRef[]; /** D1160: the lines quoted with it, read before the text is cut. */ lines?: SentLine[] }
+  | { k: "you"; seq: number; text: string; full?: number; media?: MediaRef[]; /** D1160: the lines quoted with it, read before the text is cut. */ quoted?: SentLine[] }
   /** D284: the person's Go on a card, relayed to the task: `label` the Go's ("" its plain Go), `text` what was sent (on hover). A quiet chip, never their bubble; it opens a turn. */
   | { k: "go"; seq: number; label: string; text: string }
   /** D677: `news`: what Ducter's PR watch told it, as facts (the owned_news logged after it); the
@@ -562,8 +562,8 @@ export function promptOf(ev: LogEvent, briefed: boolean): Block | undefined {
   if (go !== undefined) return { k: "go", seq: ev.seq, label: redact(go), text: redact(text) };
   if (told) return { k: "told", seq: ev.seq, say: told.say, ...(told.name ? { name: redact(told.name) } : {}), text: redact(text) };
   if (fromPartner) return { k: "partner", seq: ev.seq, ...words(text), ...media };
-  const lines = splitLineQuotes(text).map((l) => (l.note ? { ...l, note: redact(l.note) } : l));
-  return { k: "you", seq: ev.seq, ...words(text), ...media, ...(lines.length ? { lines } : {}) };
+  const quoted = splitLineQuotes(text).map((l) => (l.note ? { ...l, note: redact(l.note) } : l));
+  return { k: "you", seq: ev.seq, ...words(text), ...media, ...(quoted.length ? { quoted } : {}) };
 }
 
 /**

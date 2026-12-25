@@ -1085,7 +1085,7 @@ function YouBubble({ task, b }: { task: Task; b: Extract<Block, { k: "you" }> })
         {b.media?.length ? <MediaBlock media={b.media} side="task" ctx={{ kind: "task", taskId: task.id }} /> : null}
         {/* D534: the person's words with their @ chips; what Ducter put after them for the agent is never shown. */}
         <YouWords text={b.text} />
-        <SentLines task={task} lines={b.lines} />
+        <SentLines task={task} lines={b.quoted} />
       </div>
       {r && (
         <div class={`rcpt ${r}`} role="status">

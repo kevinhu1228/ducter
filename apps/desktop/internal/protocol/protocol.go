@@ -2071,6 +2071,8 @@ type TaskSend struct {
 	// Points (D706 #294): the pins pointed at in the task's pages (on the Mac,
 	// the workbench's Browser page), in one turn.
 	Points []AppPoint `json:"points,omitempty"`
+	// Quotes (D1160): the lines of its files quoted with a note each.
+	Quotes []LineQuote `json:"quotes,omitempty"`
 }
 
 type TaskAction struct {

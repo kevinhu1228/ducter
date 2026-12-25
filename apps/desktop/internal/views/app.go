@@ -430,6 +430,9 @@ type App struct {
 	// taskPoints (D706, #294 Phase 3): the pins pointed at in a task's pages
 	// (the Browser page's live view), waiting in its composer.
 	taskPoints map[string][]protocol.AppPoint
+	// lines (D1160): the lines of their files quoted into the tasks' composers.
+	lines           linesState
+	lineNoteFocused bool
 	// An Auto's page asked ahead while the pointer rested on its row, and when (prefetchKeep).
 	keepAhead map[string]time.Time
 	// D1036: the sidebar and group changes shown ahead of the home (ahead.go), and the home's
@@ -690,7 +693,7 @@ func (a *App) resendUnechoed() {
 				for _, m := range sd.Media {
 					ids = append(ids, m.ID)
 				}
-				a.send(protocol.TaskSend{T: "task_send", TaskID: t.ID, Text: sd.Text, ClientID: sd.ClientID, Media: ids, Refs: sd.Refs, Points: sd.Points})
+				a.send(protocol.TaskSend{T: "task_send", TaskID: t.ID, Text: sd.Text, ClientID: sd.ClientID, Media: ids, Refs: sd.Refs, Points: sd.Points, Quotes: sd.Quotes})
 			}
 		}
 	}
@@ -896,6 +899,10 @@ func (a *App) shortcuts(c *ui.Context) {
 		}
 		if a.Route == RouteConversation && a.qs.open != "" {
 			a.qs.open = "" // D737: a quote's note closes; the chip stays
+			break
+		}
+		if a.Route == RouteTask && a.lines.open != "" {
+			a.lines.open = "" // D1160: a quoted line's note closes; the chip stays
 			break
 		}
 		if a.Route == RoutePast {
@@ -1233,7 +1240,7 @@ func (a *App) SendToTask(id, text string) bool { return a.SendToTaskMode(id, tex
 func (a *App) SendToTaskMode(id, text, mode string) bool {
 	text = strings.TrimSpace(text)
 	// D706: a send with only pins is allowed (the notes carry the ask).
-	if text == "" && len(a.med().trays["task:"+id]) == 0 && len(a.taskPoints[id]) == 0 {
+	if text == "" && len(a.med().trays["task:"+id]) == 0 && len(a.taskPoints[id]) == 0 && len(a.lines.by[id]) == 0 {
 		return false
 	}
 	if LooksSecret(text) {
@@ -1251,12 +1258,13 @@ func (a *App) sendToTask(id, text, mode string) {
 	// D206: pictures still going up hold the message (shown) until they land.
 	atts := a.takeTray("task:" + id)
 	points := a.takeTaskPoints(id) // D706: the pins leave the composer with the words
+	quotes := a.takeLineQuotes(id) // D1160: and the lines
 	if !allReady(atts) {
 		m := a.med()
-		m.taskWait = append(m.taskWait, &taskWait{taskID: id, text: text, clientID: cid, mode: mode, atts: atts, points: points, at: a.Now()})
+		m.taskWait = append(m.taskWait, &taskWait{taskID: id, text: text, clientID: cid, mode: mode, atts: atts, points: points, quotes: quotes, at: a.Now()})
 		return
 	}
-	a.sendToTaskWith(id, text, cid, mode, atts, points...)
+	a.sendToTaskWith(id, text, cid, mode, atts, points, quotes)
 }
 
 // SendHeld sends the held message after all, and empties its composer.

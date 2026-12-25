@@ -39,7 +39,7 @@ test("one Quote: the shared chips and words, in the composer, the sent bubble an
   const v = src("views.tsx");
   expect(v).toContain("<LineQuoteChips task={task} />");
   expect(v).toContain("splitLineQuotes(h.text)");
-  expect(src("transcript.tsx")).toContain("<SentLines task={task} lines={b.lines} />");
+  expect(src("transcript.tsx")).toContain("<SentLines task={task} lines={b.quoted} />");
   expect(src("line-quotes.tsx")).toContain("<PointChips");
   expect(src("line-quotes.tsx")).toContain("ev.isComposing || ev.keyCode === 229");
   // A held message's own words are what is changed; what stands after them stays.

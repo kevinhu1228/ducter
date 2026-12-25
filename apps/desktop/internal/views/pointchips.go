@@ -20,6 +20,8 @@ import (
 type chipItem struct {
 	label, note, tip string
 	mono             bool
+	// mark (D1160): one word on how it stands (the lines changed since).
+	mark string
 }
 
 // chipWords are the keys a strip speaks: the list's name, the ×, Clear and
@@ -39,6 +41,8 @@ type chipStrip struct {
 	words chipWords
 	// sent: in the person's sent bubble (its ink, no ×, no Clear).
 	sent bool
+	// first is how many numbers another strip before it took.
+	first int
 	// open is the chip whose label is open (pressed in); -1 none.
 	open int
 	// remove drops chip i (nil: no ×); clear drops them all (nil: no Clear);
@@ -86,7 +90,7 @@ func (a *App) pointChips(c *ui.Context, s chipStrip) {
 			}
 			chip := ui.Row(c.Key(fmt.Sprintf("p%d", i))).Gap(6).Padding(2, right, 2, 2).Radius(999).AlignItems(ui.Center).Shrink(1).MinWidth(0).Role(ui.RoleListItem)
 			chip.Children(func() {
-				a.pointBead(c, fmt.Sprintf("n%d", i), i+1)
+				a.pointBead(c, fmt.Sprintf("n%d", i), s.first+i+1)
 				if s.opened == nil {
 					ui.Row(c.Key("w")).Gap(6).AlignItems(ui.Center).Shrink(1).MinWidth(0).Tooltip(it.tip).Children(func() {
 						a.chipLabel(c, it, ink, noteInk)
@@ -131,6 +135,13 @@ func (a *App) chipLabel(c *ui.Context, it chipItem, ink, noteInk ui.Color) {
 	l := uiText(c, words).FontSize(t.SM).FontWeight(650).TextColor(ink).SingleLine().Shrink(1).MinWidth(0).MaxWidth(240)
 	if it.mono {
 		l.Font(t.Mono).FontSize(t.XS)
+	}
+	if it.mark != "" {
+		col := t.Waiting.Ink
+		if ink == t.OnUserBubble {
+			col = ink
+		}
+		uiText(c, it.mark).FontSize(t.XS).FontWeight(700).TextColor(col).SingleLine().Shrink(0)
 	}
 	if it.note != "" {
 		uiText(c, keepWords(autospace(it.note))).FontSize(t.XS).FontWeight(600).TextColor(noteInk).SingleLine().Shrink(1).MinWidth(0).MaxWidth(220)

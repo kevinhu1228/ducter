@@ -46,10 +46,13 @@ type benchFile struct {
 }
 
 type benchTask struct {
-	changes  *protocol.WbAnswer
-	sel      string
-	diff     map[string]*editor.DiffState
-	diffErr  map[string]string
+	changes *protocol.WbAnswer
+	sel     string
+	diff    map[string]*editor.DiffState
+	diffErr map[string]string
+	// rows (D1160): each open diff's lines with both numbers; linePick: its numbers are being pressed.
+	rows     map[string][]protocol.PatchLine
+	linePick bool
 	revert   string
 	dirs     map[string]*protocol.WbAnswer
 	expanded map[string]bool
@@ -90,7 +93,7 @@ func (a *App) benchOf(id string) *benchTask {
 	}
 	b := a.bench.tasks[id]
 	if b == nil {
-		b = &benchTask{diff: map[string]*editor.DiffState{}, diffErr: map[string]string{}, dirs: map[string]*protocol.WbAnswer{}, expanded: map[string]bool{"": true}}
+		b = &benchTask{diff: map[string]*editor.DiffState{}, diffErr: map[string]string{}, rows: map[string][]protocol.PatchLine{}, dirs: map[string]*protocol.WbAnswer{}, expanded: map[string]bool{"": true}}
 		a.bench.tasks[id] = b
 	}
 	return b
@@ -265,6 +268,7 @@ func (a *App) benchDiff(id, path string) {
 		}
 		d := &editor.DiffState{Layout: editor.DiffUnified, FitContent: true, NoScrollbars: true}
 		d.SetPatch(fps[0])
+		b.rows[path] = protocol.PatchLines(ans.Patch)
 		b.diff[path] = d
 	})
 }
@@ -606,9 +610,7 @@ func (a *App) benchDiffView(c *ui.Context, task *store.Task, b *benchTask) {
 	case d == nil:
 		a.benchNote(c, a.L.T("wb.diff.same"))
 	default:
-		ui.Column(c.Key("diffbox")).Radius(t.RadiusMD).Background(t.Surface).Clip().BorderWidth(1, 1, 1, 1).BorderColor(t.Line).Children(func() {
-			editor.DiffView(c, d).FillWidth()
-		})
+		a.benchDiffLines(c, task, b, path, d)
 	}
 }
 

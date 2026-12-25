@@ -110,6 +110,8 @@ type Send struct {
 	Refs []protocol.Ref
 	// Points (D706): the pins pointed at in the task's pages, sent again with a resend.
 	Points []protocol.AppPoint
+	// Quotes (D1160): the lines quoted with it, sent again with a resend.
+	Quotes []protocol.LineQuote
 }
 
 // CheckpointAt is a checkpoint with its time.

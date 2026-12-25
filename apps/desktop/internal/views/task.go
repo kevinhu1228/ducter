@@ -793,6 +793,7 @@ func (a *App) taskComposer(c *ui.Context, task *store.Task) {
 							a.dropHint(c)
 						}
 						a.taskPointChips(c, task.ID) // D706, #294: the pins pointed at in its pages
+						a.taskLineChips(c, task)     // D1160: the lines quoted from its files
 						a.picTray(c, tray)
 					},
 					lead: a.attachLead(c, tray),
@@ -828,7 +829,7 @@ func (a *App) taskComposer(c *ui.Context, task *store.Task) {
 						}
 						return false
 					},
-					canSend: ptrBool(strings.TrimSpace(draft) != "" || len(a.med().trays[tray]) > 0 || len(a.taskPoints[task.ID]) > 0),
+					canSend: ptrBool(strings.TrimSpace(draft) != "" || len(a.med().trays[tray]) > 0 || len(a.taskPoints[task.ID]) > 0 || len(a.lines.by[task.ID]) > 0),
 					sendMenu: func(m *ui.Menu) {
 						if !working || !steers {
 							return
@@ -877,7 +878,7 @@ func (a *App) taskComposer(c *ui.Context, task *store.Task) {
 
 // sentBubble is what the user said straight into the task, with how it
 // was delivered: steered into this turn, as the next turn, or queued.
-func (a *App) sentBubble(c *ui.Context, text string, sd *store.Send, queued bool, media ...protocol.MediaRef) {
+func (a *App) sentBubble(c *ui.Context, text string, lines []protocol.SentLine, sd *store.Send, queued bool, media ...protocol.MediaRef) {
 	t := a.T
 	note, tip, failed, waiting := "", "", false, false
 	queued = queued && sd != nil && sd.Delivered == "queued" && sd.Failed == ""
@@ -909,17 +910,23 @@ func (a *App) sentBubble(c *ui.Context, text string, sd *store.Send, queued bool
 			}
 			a.messageMedia(c, key, media, nil, true, "task:"+a.TaskID)
 		}
-		if text == "" {
+		if text == "" && len(lines) == 0 {
 			goto note
 		}
-		if said, refs := splitRefs(text); len(refs) > 0 {
+		if said, refs := splitRefs(text); len(refs) > 0 || len(lines) > 0 || said != text {
 			// D534: the person's words with their @ chips; what Ducter put after them for the agent is never shown.
+			// D1160: the lines they quoted are chips under the words.
 			r := t.BubbleRadius
 			b := ui.Column(c.Key("refs")).Background(t.UserBubble).Padding(9, t.S3).Radius(r[0]*0.8, r[1]*0.8, r[2], r[3]*0.8).MaxWidthPercent(80)
 			if waiting {
 				b.Opacity(0.7)
 			}
-			b.Children(func() { a.wordsWithRefs(c, "w", said, refs, t.OnUserBubble, taskProse) })
+			b.Gap(t.S1).Children(func() {
+				if strings.TrimSpace(said) != "" && !a.wordsWithRefs(c, "w", said, refs, t.OnUserBubble, taskProse) {
+					uiText(c, autospace(said)).FontSize(taskProse).LineHeight(leadingFor(said, 1.5)).TextColor(t.OnUserBubble).Selectable()
+				}
+				a.sentLines(c, "sent-lines", lines)
+			})
 			goto note
 		}
 		{
