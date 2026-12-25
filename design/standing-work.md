@@ -285,6 +285,14 @@
 
 ## 0. The Auto page is who is on duty (D1153)
 
+> **Built 2026-12-25** on the home, Mac, web and phone. Which sheets are Autos, the order and each row are decided
+> once in `packages/protocol/src/auto-roster.ts` (the Mac's port `protocol/autoroster.go`, both on
+> `fixtures/auto-roster.json`); the page is `apps/web/src/auto-roster.tsx` and `views/autoroster.go`.
+> `KeepSheet.duty` is the home's word (`dutyOf` in `core/src/keeps.ts`): `standing`, or `following` for a loop with an end to
+> reach; absent (an older home) reads as an Auto. One change from point 3, made on the real screen: the one fact stands
+> directly under the name and what it last brought comes after it, because "the backup restores fine" read before "today's
+> round failed" said the opposite of the truth. What it is for shows only when there is neither.
+
 *Who:* the developer with a handful of standing jobs and a dozen pull requests being followed; the consumer with one
 daily digest; the fresh user with none. *Felt before (the author, 2026-12-25):* 「看起来总感觉乱，不知道都在干啥」.
 *Felt after:* "these seven work for me, this is what each brought me, nothing is wrong."
