@@ -119,7 +119,7 @@ is kept by an edit; sent empty, it is cleared.
 Art: the 上网 clay (`ab_web`) for now, since Autofill lives in Ducter's browser; a dedicated clay
 object goes through the metaphor process first (`todo.md`).
 
-## 6b. Sign-ins that stay in 1Password (D1156, issue #895; phase 1 built, never tried with the real 1Password)
+## 6b. Sign-ins that stay in 1Password (D1156, issue #895; phase 1 built as **实验功能 / Experimental**, never tried with the real 1Password)
 
 *Who:* someone whose sign-ins all live in 1Password and whose tasks run on a server. *Felt before:* every password kept twice and
 changed twice, or signing in by hand each time. *Felt after:* "it uses the one I already have, and I see each time it did."
@@ -142,7 +142,9 @@ in the page, answers scrubbed, the first-use card, Where it was used.
    trial shows it can ask from Ducter's process with no terminal, and names Ducter in its prompt.
 3. **1Password for Agents,** if it opens to programs people run themselves: the better way, since Ducter would never hold the value.
 
-**Said plainly on the screen,** because it is weaker than 3: the password passes through Ducter on the home for the moment of the fill. **Never:** a
+**Said plainly on the screen,** because it is weaker than 3: the password passes through Ducter on the home for the moment of the fill, and **a task with a
+shell on the home could get at whatever the token reads**, since it runs as the same user as Ducter (the store's key, that `op` process's environment). So the
+screen and the docs advise a small vault; what would close it is in `todo.md`. **Ducter itself never** puts a
 password or token in a model's context, a log, a client or a command line (the token goes in the environment of that one `op` process); more than the one
 item asked for read; a vault other than the one chosen.
 
@@ -151,12 +153,21 @@ today. **No `op`:** Settings shows the one line that installs it; Ducter never f
 
 **Status (2026-12-26).** 1 is built on the home, the web client and the Mac app. Checked through the real core with a fake `op`: what is never
 written anywhere, the wrong site, a revoked token mid-task, a restart in between. **Not tried with a real 1Password account:** the commands, flags and
-limits are from 1Password's pages (DOCUMENTED); the words it prints for a revoked token or a lost network, and what its item list holds for
-the user name, are INFERRED, so an unknown answer reads "Couldn't read from 1Password". 2 and 3 are not built.
+limits are from 1Password's pages, the JSON and the error texts from other people's recordings of the real `op` (`research/324-1password-cli.md`); an
+unknown answer reads "Couldn't read from 1Password". 2 and 3 are not built. Why `op` and not the SDK: the same report.
 
 **As built, beyond the design:**
-- *One-time code:* `op item get --otp`, which doesn't depend on the field's name; the task asks for it as the sign-in's `code` part.
-- *The list* is read again when it is older than 10 minutes and something needs it, or by **再看一遍 / Look again**: an Individual or Family account allows 1,000 requests a day.
+- *A read* is one `op item get <id> --vault <v> --format json`; the value is the field with `purpose` PASSWORD or USERNAME, or a one-time code's `totp`, never one found by its name. Nothing is typed if the item
+  isn't the one asked for, is archived, or no longer names the page's site.
+- *One-time code:* the task asks for it as the sign-in's `code` part. Over a row of one-character boxes each box gets its figure and all of them are hidden.
+- *An OK is for one item,* by its own id, never for a handle: a handle can come to name another item. A card from before ids asks again.
+- *An item's site* is never a public suffix (co.uk, github.io) or a mail address; `localhost` counts with its port, for a hand-saved sign-in too.
+- *Names from the vault* others may edit reach a model as one short quoted line without control or format characters.
+- *Which `op`:* the usual install places, then PATH; never a relative path, one others can write, or one in a folder tasks work in. The path is kept, and another is run only after **用这个 / Use this one**.
+- *Stopping it:* its own process group, SIGTERM then SIGKILL after 1 s, output cut at 8 MB, a connect at most 90 s in all. Of two connects the later holds; Remove ends one under way.
+- *One sign-in card* per task and site; it closes when a fill there works.
+- *Check it* (检查一下) reads the list again and says how far it got. The home builds the text that is safe in public from its own words and counts: never `op`'s own words, a name, a site, a path or the token.
+- *The list* is read again when it is older than 10 minutes and something needs it, or by **检查一下 / Check it**: an Individual or Family account allows 1,000 requests a day. A miss is remembered for a minute, at most two `op` run at once, and nothing is asked while a limit stands.
 - *A wait* is at most 20 s for a value and 30 s for a list. A token is kept only after 1Password answered it.
 - *An item with several websites* fills on each of them, each asked about once. One with none is counted, never listed.
 - *Scrubbing:* a value read is remembered only as a keyed fingerprint in memory, enough to hide it if a page echoes it. A restart forgets these.

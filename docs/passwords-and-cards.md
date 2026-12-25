@@ -38,29 +38,41 @@ locked on your computer.
 ## Using sign-ins from 1Password
 
 If your sign-ins already live in 1Password, they can stay there. Ducter keeps only which site and
-user name each one is for, and gets the password from 1Password at the moment it fills it in. This
-is a preview: it hasn't been tried with a real 1Password account yet, so tell us if something doesn't work.
+user name each one is for, and gets the password from 1Password at the moment it fills it in.
 
-Open **Settings › Passwords & cards › Use from 1Password** and choose **Connect 1Password**:
+**This is experimental.** It was built from 1Password's own pages and has never been tried with a real 1Password
+account. Try it with a sign-in that doesn't matter first, and [tell us](https://github.com/wey-gu/ducter/issues/895) how it went.
 
-1. In 1Password, make a new vault, for example **Ducter**, and put the sign-ins tasks may use in it.
+It takes about five minutes:
+
+1. **Install `op`,** 1Password's own command-line tool, on the computer Ducter runs on. In Ducter, open **Settings ›
+   Passwords & cards**, find **Use from 1Password (experimental)** and choose **Connect 1Password**. If `op` isn't there, the page
+   shows the one line that installs it, for you to run on that computer; Ducter doesn't install it. Then tap **It's installed, check again**.
+2. **Make a small vault.** In 1Password, make a new vault, for example **Ducter**, and put in it only the sign-ins tasks need.
    Each one needs its website filled in.
-2. Make a service account in 1Password. Give it only that vault, and only permission to read. A service
-   account can't be given your personal vault.
-3. Copy its token (1Password shows it only once), paste it, and tap **Connect**.
+3. **Make a service account.** On 1Password.com go to **Developer › Directory**, choose **Other** under **Infrastructure Secrets Management**, then
+   **Create a Service Account**. Give it a name, say no to creating vaults, choose only the **Ducter** vault, and set its permission
+   to read. This can't be changed later. You can't choose your personal vault. In a Teams or Business account, an owner or admin may have to do this.
+4. **Copy the token** 1Password shows. It's shown only once, so let 1Password save it too.
+5. **Paste it in Ducter** and tap **Connect**. Ducter asks 1Password for the list before it keeps the token, and shows how many sign-ins it can use.
 
-This uses `op`, 1Password's own command-line tool, on the computer Ducter runs on. If it isn't
-there, the page shows the one line that installs it, for you to run. Ducter doesn't install it.
+**Check it** asks again at any time and says in words what worked, or which step it stopped at. **See the result** shows the same
+as text you can paste in public: versions, counts and the kind of error, never the token, a password, a name or a website.
 
 The sign-ins then appear in your list marked **In 1Password**. They work like the others: each only on
 its own website, asked about the first time, and listed under **Where it was used**. If the sign-in has a
 one-time code in 1Password, that can be filled in too. To change or delete one, do it in 1Password.
 
-What to know: at the moment it is filled in, the password passes through Ducter on that computer. It
-isn't kept, and the AI never sees it. The token is kept locked like a card number.
+What to know:
 
-When a password can't be fetched, the task's sign-in card says why (the token was revoked, the sign-in was
-moved, 1Password can't be reached). You can sign in yourself as usual, or tap **Try 1Password again**
+- At the moment it is filled in, the password passes through Ducter on that computer. It isn't kept, and Ducter never shows it to the AI.
+- The token is kept locked like a card number. But a task that can run commands on the computer Ducter runs on, such as one writing code there,
+  could get at whatever the token can read. That is why the vault should be small.
+- Ducter runs only the `op` it found when you connected. If that one moves, it shows you where the new one is and waits for you to say **Use this one**.
+- Your OK for a website is for that one sign-in. Move it to another vault and back, and you're asked again.
+
+When a password can't be fetched, the task's sign-in card says why: the token was revoked, the sign-in was
+moved, 1Password can't be reached, its limit on requests was reached. You can sign in yourself as usual, or tap **Try 1Password again**
 once it's sorted out.
 
 **Remove** deletes the token here and takes those sign-ins off the list. Nothing changes in 1Password; revoke
