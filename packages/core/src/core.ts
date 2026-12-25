@@ -119,7 +119,8 @@ import { createTeamHands, type TeamHands } from "./team-hands.ts";
 import { createChannelBind, type ChannelBind } from "./channel-bind.ts";
 import { createChatGroups, type ChatGroups } from "./chat-groups.ts";
 import { createChannelDoor, doorReader, type ChannelDoor, type DoorJudge } from "./channel-door.ts";
-import { createDecide, DECIDE_TIMEOUT_MS, jevBackend, modelBackend, type DecideBackend } from "./decide.ts";
+import { createDecide, DECIDE_TIMEOUT_MS, geminiDecisionBackend, jevBackend, modelBackend, type DecideBackend } from "./decide.ts";
+import { createGeminiDecision, GEMINI_DECISION_TIMEOUT_MS } from "./gemini-decision.ts";
 import { createJev, JEV_TIMEOUT_MS } from "./jev.ts";
 import { createMentionRead } from "./mention-read.ts";
 import { createRouteRead } from "./route-read.ts";
@@ -887,12 +888,24 @@ export function startCore(opts: CoreOptions = {}): Core {
     () => judgeModel(brainInUse().harness, brainInUse().model),
   );
   const decideJev = jevBackend(createJev({ key: () => settings.jevKey(), ...(process.env.DUCTER_JEV_MODEL ? { model: process.env.DUCTER_JEV_MODEL } : {}) }));
+  const decideGemini = geminiDecisionBackend(
+    createGeminiDecision({
+      key: () => settings.geminiDecideKey(),
+      ...(process.env.DUCTER_GEMINI_DECISION_BASE ? { base: process.env.DUCTER_GEMINI_DECISION_BASE } : {}),
+      ...(process.env.DUCTER_GEMINI_DECISION_MODEL ? { model: process.env.DUCTER_GEMINI_DECISION_MODEL } : {}),
+    }),
+  );
   const decide = createDecide({
-    backend: () => (opts.decide ? opts.decide.backend() : process.env.NODE_ENV === "test" || !runner ? undefined : settings.decideJev() ? decideJev : decideModel),
+    backend: () => {
+      if (opts.decide) return opts.decide.backend();
+      if (process.env.NODE_ENV === "test" || !runner) return undefined;
+      const which = settings.decideBackend();
+      return which === "gemini" ? decideGemini : which === "jev" ? decideJev : decideModel;
+    },
     now: () => clock.now(),
     log: (b) => void log.append({ stream: "looks", origin: "system", kind: "decide_read", body: b }),
-    // Jev answers in well under a second; the cheapest model through a fresh harness in ~6 s (research/299 E1/E2).
-    timeoutMs: (b) => (b === "jev" ? JEV_TIMEOUT_MS : DECIDE_TIMEOUT_MS),
+    // Typed decision models answer in well under a second; the cheapest model through a fresh harness in ~6 s (research/299 E1/E2).
+    timeoutMs: (b) => (b === "jev" ? JEV_TIMEOUT_MS : b === "gemini" ? GEMINI_DECISION_TIMEOUT_MS : DECIDE_TIMEOUT_MS),
   });
   // D309: the partners on this home (the default is persona; more only in the preview).
   const customFigures = openCustomFigures({ dataDir });

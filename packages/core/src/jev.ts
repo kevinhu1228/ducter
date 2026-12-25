@@ -15,8 +15,7 @@
 // score 1 to 10 levels; the state at most 32k tokens (Chinese is about one token a character).
 // The key is the person's own, pasted in Settings and kept in its own file; this file never reads
 // any other credential and never logs the key or the words.
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { decideKeyStore, type DecideKeyStore } from "./decide-key.ts";
 
 export const JEV_BASE = "https://api.typesafe.ai";
 export const JEV_MODEL = "jev-latest";
@@ -133,39 +132,5 @@ export function createJev(o: { key: () => string | undefined; base?: string; mod
 
 // ---------- the person's own key, kept on the home ----------
 
-/**
- * The key the person pasted in Settings, in its own file (0600) in the home's data folder: never in
- * settings.json, the Log or a frame. Nothing else is read for it: no environment variable, no other
- * tool's credentials.
- */
-export function jevKeyStore(dir: string): { get(): string | undefined; set(key: string | undefined): void; has(): boolean } {
-  const file = join(dir, "decide", "jev.key");
-  let cached: string | undefined | null = null;
-  const get = () => {
-    if (cached !== null) return cached;
-    try {
-      cached = existsSync(file) ? readFileSync(file, "utf8").trim() || undefined : undefined;
-    } catch {
-      cached = undefined;
-    }
-    return cached;
-  };
-  return {
-    get,
-    has: () => !!get(),
-    set(key) {
-      const k = key?.trim();
-      if (!k) {
-        rmSync(file, { force: true });
-        cached = undefined;
-        return;
-      }
-      mkdirSync(join(dir, "decide"), { recursive: true, mode: 0o700 });
-      const tmp = `${file}.tmp`;
-      writeFileSync(tmp, `${k}\n`, { mode: 0o600 });
-      chmodSync(tmp, 0o600);
-      renameSync(tmp, file);
-      cached = k;
-    },
-  };
-}
+/** D1158: the store both typed backends share (decide-key.ts), at <home>/decide/jev.key. */
+export const jevKeyStore = (dir: string): DecideKeyStore => decideKeyStore(dir, "jev");

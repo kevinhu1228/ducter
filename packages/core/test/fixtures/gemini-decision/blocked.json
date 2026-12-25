@@ -1,0 +1,7 @@
+{
+  "_source": "The fields are the API reference's and js-genai's (src/gaos/models/decisions/prompt-feedback.ts: \"If set, the input was blocked and no answers are returned\"); no real one has been seen.",
+  "prompt_feedback": {
+    "block_reason": "safety"
+  },
+  "answers": {}
+}
