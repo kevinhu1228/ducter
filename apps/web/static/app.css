@@ -32067,7 +32067,7 @@ html.kb .looks-row.in-task { display: none; }
 /* A quote's bar, a rule and an empty box in ink, so they are seen on every ground, light and dark. */
 .md, .fv-doc { --md-mark: color-mix(in srgb, var(--ink) 20%, transparent); }
 .md-check { box-shadow: inset 0 0 0 1.5px var(--md-mark); }
-.md-check.on::after { border-color: color-mix(in srgb, var(--done-dot) 25%, #000); }
+.md-check.on::after { border-color: color-mix(in srgb, var(--done-dot) 25%, black); }
 .fv-doc blockquote { box-shadow: inset 4px 0 0 var(--md-mark); }
 .fv-doc hr { background: var(--md-mark); }
 .partner .md { --md-ground: var(--partner-bubble); }
