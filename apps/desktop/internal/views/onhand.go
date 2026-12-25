@@ -28,6 +28,9 @@ func (a *App) onHand(c *ui.Context) {
 			if !a.barLooks(c, true) {
 				a.crumbDo(c, a.L.T("onhand.title"), a.closeKeep)
 			}
+			if via, up := a.keepVia(); up != nil {
+				a.crumbDo(c, via, up)
+			}
 			a.chromeTitle(c, title)
 			return
 		}

@@ -500,11 +500,7 @@ func (a *App) sidebar(c *ui.Context, w float32, beside bool) {
 		})
 		ui.Column(c.Key("sb-foot")).Shrink(0).BorderWidth(1, 0, 0, 0).BorderColor(t.Line).
 			Padding(t.S2, t.S3, t.S4, t.S3).Gap(1).Children(func() {
-			if n := a.ongoingCount(); n > 0 {
-				if a.quietButton(c, "rail-og", a.L.T("og.link", n), "", false, 1) {
-					a.OpenOngoing()
-				}
-			}
+			a.autosLink(c)
 			if a.quietButton(c, "rail-past", a.L.T("past.link"), "", false, 1) {
 				a.OpenPast("")
 			}

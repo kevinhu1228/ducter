@@ -300,11 +300,7 @@ func (a *App) projectColumn(c *ui.Context, b store.Board, groups []lensGroup, le
 		// Auto keeps its count; a rail is the one place that can hold them at every width.
 		ui.Column(c.Key("rail-foot")).Shrink(0).BorderWidth(1, 0, 0, 0).BorderColor(t.LineSoft).
 			Padding(t.S2, t.S3, t.S4, t.S5).Gap(1).Children(func() {
-			if n := a.ongoingCount(); n > 0 {
-				if a.quietButton(c, "rail-og", a.L.T("og.link", n), "", false, 1) {
-					a.OpenOngoing()
-				}
-			}
+			a.autosLink(c)
 			if a.quietButton(c, "rail-past", a.L.T("past.link"), "", false, 1) {
 				a.OpenPast("")
 			}

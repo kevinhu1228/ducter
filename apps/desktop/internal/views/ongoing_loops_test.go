@@ -51,6 +51,7 @@ func loopsFixture(lang i18n.Lang) []protocol.OngoingItem {
 func TestOngoingLoopLines(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
 		app, sent := pastApp(t, lang)
+		homeBeforeAutos(app)
 		app.OpenOngoing()
 		app.Receive(ongoingFrame(loopsFixture(lang)))
 		tt := ui.NewTesterWith(app.View, 1280, 1200, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
@@ -111,6 +112,7 @@ func TestOngoingLoopLines(t *testing.T) {
 func TestOngoingMoreIsTheClayMenu(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
 		app, sent := pastApp(t, lang)
+		homeBeforeAutos(app)
 		app.OpenOngoing()
 		app.Receive(ongoingFrame(loopsFixture(lang)))
 		tt := ui.NewTesterWith(app.View, 1280, 1200, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
@@ -177,6 +179,7 @@ func TestOngoingLoopShots(t *testing.T) {
 			tt.SetScale(2)
 			tt.SetTitleBar(ui.TitleBar{Height: ChromeH, Left: 78})
 			tt.SetDark(dark)
+			homeBeforeAutos(app)
 			app.OpenOngoing()
 			app.Receive(ongoingFrame(loopsFixture(lang)))
 			shot := func(name string) {
