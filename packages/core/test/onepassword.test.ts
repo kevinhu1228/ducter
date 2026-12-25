@@ -4,7 +4,7 @@
 // it can fail is a sign-in card that says which; a restart in between changes nothing.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import type { Bodies, SavedFrame, ServerFrame } from "@ducter/protocol";
 import { startCore, type Core } from "../src/core.ts";
 import type { FillSeam } from "../src/saved/fill.ts";
@@ -703,6 +703,7 @@ describe("the pieces", () => {
     expect(realOp({ env, places: [join(td.dir, "none", "op"), good], avoid }).find()).toBe(good);
     expect(realOp({ env: { PATH: ":." }, places: [] }).find()).toBeUndefined();
     expect([good, open, work].map((p) => safeToRun(p, { avoid }))).toEqual([true, false, false]);
+    expect(safeToRun(relative(process.cwd(), good), { avoid })).toBe(false);
     // A link is judged by where it leads.
     mkdirSync(join(td.dir, "links"));
     symlinkSync(work, join(td.dir, "links", "op"));
