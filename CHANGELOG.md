@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.289 - 2026-12-26
+
+<!-- whats-new
+zh: 任务的 PR 可以直接在 Ducter 里合并；合不了会说为什么
+en: Merge a task's PR in Ducter; when it can't, it says why
+-->
+
+**Merge a pull request**
+- A finished task's open pull request has a **Merge** button. It merges the version you saw: if somebody pushed a new
+  commit or changed the branch it goes into, Ducter stops and shows you what is there now.
+- When checks are still running, **Merge when it's ready** waits for them and merges then. **Stop waiting** ends that at
+  once. Ducter does the waiting itself, so a wait stands still while Ducter is off.
+
+**When something is refused**
+- A merge, a pull request or a commit that can't go through says why in a sentence, with what you can do next as
+  buttons: show the conflict to the task, sign in to GitHub, leave a file out.
+- Before Ducter commits a task's work, it checks for keys, conflict marks and very large files, and asks first.
+- What you tell a task while its work is being committed waits, and arrives once right after.
+
 ## 0.1.288 - 2026-12-26
 
 <!-- whats-new
