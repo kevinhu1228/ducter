@@ -1085,7 +1085,7 @@ function YouBubble({ task, b }: { task: Task; b: Extract<Block, { k: "you" }> })
         {b.media?.length ? <MediaBlock media={b.media} side="task" ctx={{ kind: "task", taskId: task.id }} /> : null}
         {/* D534: the person's words with their @ chips; what Ducter put after them for the agent is never shown. */}
         <YouWords text={b.text} />
-        <SentLines task={task} text={b.text} />
+        <SentLines task={task} lines={b.lines} />
       </div>
       {r && (
         <div class={`rcpt ${r}`} role="status">
@@ -1376,7 +1376,7 @@ export function WhatItDid({ task, blocks, scroll }: { task: Task; blocks: Block[
         {sd.pics?.length ? <MediaBlock pics={sd.pics} side="task" ctx={{ kind: "task", taskId: task.id }} /> : null}
         {queued && <small class="qtag">{t("delivery.queued.tag")}</small>}
         {sd.text}
-        <SentLines task={task} quotes={sd.quotes ?? []} />
+        <SentLines task={task} lines={sd.quotes} />
         {(receipt || (sd.failed && sd.retry)) && (
           <small>
             {receipt}

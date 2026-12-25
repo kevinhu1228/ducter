@@ -6,8 +6,8 @@
 // keeps it and sends, Esc closes it, never while an IME composes. Each is the shared numbered chip in
 // the composer. While the task works the lines are looked at again: moved ones follow, changed ones
 // say so above the code instead of standing at a line that isn't theirs.
-import { lineLabel, pickLines, placeQuotes, QUOTE_NOTE_MAX, splitLineQuotes, type PatchLine, type QuoteLines } from "@ducter/protocol";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { lineLabel, pickLines, placeQuotes, QUOTE_NOTE_MAX, type PatchLine, type QuoteLines, type SentLine } from "@ducter/protocol";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Fragment, type JSX } from "preact";
 import { A } from "./app.ts";
 import { Btn, Field } from "./controls.tsx";
@@ -48,7 +48,8 @@ function LineNote({ task, q, away }: { task: Task; q: LineDraft; /** Its lines a
   const done = () => {
     const code = box.current?.closest<HTMLElement>(".code");
     A.openLineNote(undefined);
-    code?.focus({ preventScroll: true });
+    // Back to the arrows, where there is a keyboard.
+    if (!touch()) code?.focus({ preventScroll: true });
   };
   return (
     <div class={`line-note${away ? " away" : ""}`} ref={box} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
@@ -154,6 +155,8 @@ export function CodeRows({ task, path, rows, html, file }: { task: Task; path: s
     if (i < 0) return;
     const row = (e.target as HTMLElement).closest<HTMLElement>("[data-i]")!;
     b.dataset.at = String(i);
+    // In a change it stands on the sign, between the numbers and the code; in a file on the number.
+    b.style.left = `${row.querySelector<HTMLElement>(".tx")!.offsetLeft - (file ? 30 : 20)}px`;
     b.style.top = `${row.offsetTop + row.offsetHeight / 2}px`;
   };
   const keys = (e: JSX.TargetedKeyboardEvent<HTMLDivElement>) => {
@@ -198,9 +201,11 @@ export function CodeRows({ task, path, rows, html, file }: { task: Task; path: s
         onPointerOver={hover}
         onPointerLeave={() => plus.current && (plus.current.hidden = true)}
         onPointerDown={(e) => {
-          if (e.pointerType === "touch" || e.button !== 0 || !(e.target as HTMLElement).closest(".ln, .sg")) return;
+          if (e.pointerType === "touch" || e.button !== 0) return;
           const i = rowAt(e.target);
-          if (i >= 0) start(i, e);
+          const code = i >= 0 ? (e.target as HTMLElement).closest("[data-i]")!.querySelector(".tx") : undefined;
+          // Left of the code is the handle, an empty number's place too; on the code, words are selected.
+          if (code && e.clientX < code.getBoundingClientRect().left) start(i, e);
         }}
         onClick={(e) => {
           // A finger has no hover and no thin gutter to hit: the whole line is the target.
@@ -266,6 +271,7 @@ export function LineQuoteChips({ task }: { task: Task }) {
   if (!qs.length) return null;
   return (
     <PointChips
+      cls="line-chips"
       items={qs.map((q) => ({ id: q.id, label: lineLabel(q.lines), title: `${q.lines.path}\n${q.part}`, mono: true, ...(q.note?.trim() ? { note: q.note.trim() } : {}), ...(q.gone ? { mark: t("lines.changed.mark") } : {}) }))}
       first={(A.previewPoints.get(task.id)?.length ?? 0) + 1}
       words={WORDS}
@@ -280,16 +286,15 @@ export function LineQuoteChips({ task }: { task: Task }) {
   );
 }
 
-/** A sent message's quoted lines, read back from what the task was sent; a tap opens the lines. */
-export function SentLines({ task, text, quotes }: { task: Task; text?: string; /** Still on its way: as sent. */ quotes?: LineDraft[] }) {
-  const list = useMemo(() => quotes?.map((q) => ({ lines: q.lines, note: q.note, changed: undefined })) ?? splitLineQuotes(text ?? ""), [text, quotes]);
-  if (!list.length) return null;
+/** A sent message's quoted lines; a tap opens them. */
+export function SentLines({ task, lines }: { task: Task; lines?: SentLine[] }) {
+  if (!lines?.length) return null;
   return (
     <PointChips
-      cls="sent-quotes"
-      items={list.map((q, i) => ({ id: String(i), label: lineLabel(q.lines), title: q.lines.path, mono: true, ...(q.note ? { note: q.note } : {}), ...(q.changed ? { mark: t("lines.changed.mark") } : {}) }))}
+      cls="sent-quotes line-chips"
+      items={lines.map((q, i) => ({ id: String(i), label: lineLabel(q.lines), title: q.lines.path, mono: true, ...(q.note ? { note: q.note } : {}), ...(q.changed ? { mark: t("lines.changed.mark") } : {}) }))}
       words={WORDS}
-      onOpen={(id) => openLines(task, list[Number(id)]!.lines)}
+      onOpen={(id) => openLines(task, lines[Number(id)]!.lines)}
     />
   );
 }

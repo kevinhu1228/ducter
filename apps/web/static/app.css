@@ -9863,7 +9863,7 @@ dl.call-summary dd { margin: 0; }
    quoted lines keep the accent's tint, and the note stands under them, still as wide as the well
    while the code scrolls sideways. */
 .code.pickable { position: relative; container-type: inline-size; outline: none; }
-.code.pickable:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.code.pickable:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (hover: hover), (any-hover: hover) {
   .code.pickable .wl:not(.hunk) .ln, .code.pickable .wl:not(.hunk) .sg, .code.pickable .cl .ln { cursor: pointer; }
 }
@@ -9873,10 +9873,9 @@ dl.call-summary dd { margin: 0; }
 .code.pickable .picked { background: color-mix(in srgb, var(--accent) 22%, var(--code-bg)); }
 .line-plus {
   position: absolute;
-  left: 4px;
-  width: 20px;
-  height: 20px;
-  margin-top: -10px;
+  width: 18px;
+  height: 18px;
+  margin-top: -9px;
   display: grid;
   place-items: center;
   border-radius: var(--r-xs);
@@ -9885,6 +9884,9 @@ dl.call-summary dd { margin: 0; }
   cursor: pointer;
 }
 .line-plus[hidden] { display: none; }
+@media (hover: hover), (any-hover: hover) {
+  .code.pickable .cl:hover .ln, .code.pickable .wl:not(.hunk):hover .sg { color: transparent; }
+}
 .line-note {
   position: sticky;
   left: 0;
@@ -9922,10 +9924,15 @@ dl.call-summary dd { margin: 0; }
   .line-note-x:hover { background: var(--surface-sunken); color: var(--ink); }
 }
 /* Its lines aren't in what is shown: it stands above the code, with the first of them. */
-.line-note.away { position: static; width: auto; padding: 8px 12px; border-radius: var(--r-md); background: var(--surface-sunken); }
+.line-note.away { position: static; width: auto; margin-bottom: 10px; padding: 8px 12px; border-radius: var(--r-md); background: var(--surface-sunken); }
 .line-note-was { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding-left: 26px; color: var(--ink-muted); font-size: var(--xs); }
 .line-note-was code { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); color: var(--ink-soft); }
-.point-chips .point-mark { flex: none; color: var(--waiting-ink); font-weight: 700; font-family: var(--font); }
+/* The place is what a line's chip is for: the note gives way first. */
+.line-chips.point-chips .ref-w { flex: none; max-width: 100%; }
+.tx.you > .sent-quotes { padding: 4px 0 2px; }
+.tx.you > .sent-quotes .ref-chip { background: color-mix(in srgb, currentColor 14%, transparent); }
+.tx.you > .sent-quotes .point-mark, .tx.you > .sent-quotes .point-note { color: inherit; }
+.point-chips .point-mark { flex: none; font-size: var(--xs); color: var(--waiting-ink); font-weight: 700; font-family: var(--font); }
 /* The phone's workbench covers the composer: what is quoted, and the way back to say it. */
 .line-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px calc(10px + var(--safe-bottom, 0px)); background: var(--surface); box-shadow: inset 0 1px 0 var(--line); font-size: var(--sm); font-weight: 700; color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {

@@ -116,5 +116,6 @@ test("the agent reads the place, the side, the note and the code as written; the
   expect(back[0]!.note).toStartWith('use "cents" <b> 2. ');
   expect(back[1]).toEqual({ lines: { path: "src/a b.ts", side: "old", from: 7, to: 7 }, changed: true });
   expect(back.map((b) => lineLabel(b.lines))).toEqual(["pay.ts:20–21", "a b.ts:7"]);
+  expect(lineLabel({ path: "a/checkout-total-with-shipping.test.ts", side: "new", from: 7, to: 7 })).toBe("checkout-tota…ng.test.ts:7");
   expect(splitLineQuotes("plain")).toEqual([]);
 });
