@@ -41,7 +41,7 @@ func TestGitHubRow(t *testing.T) {
 				t.Fatalf("%s %s: no %q: %q", lang, x.state, x.want, tt.Texts())
 			}
 		}
-		click(t, tt, spoken(L, L.T("keep.edit.about", L.T("devgh.row")), L.T("devgh.out"), L.T("devgh.why")))
+		click(t, tt, spoken(L, L.T("newtask.gh.key.go"), L.T("devgh.row")))
 		q, _ := lastFrame[protocol.GitLogin](sent)
 		if q.Action != "start" || q.Device != "nuc" || q.For != "" || app.nt.login != nil {
 			t.Fatalf("%s: sign in there: %+v", lang, q)

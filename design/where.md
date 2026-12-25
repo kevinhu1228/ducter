@@ -164,7 +164,7 @@ nobody said. This amends D152 (2), which says the device only "when it isn't thi
 
 | Surface | What it says |
 |---|---|
-| The opened task's meta line (D152) | {state} · {clock} · {agent} · {model} (no coin, D213) · **在 hel 上** (repo: **ducter · main · 在 hel 上**) · **用你的 Chrome** / **用 Ducter 自己的浏览器** / **用 Keynote** when that is the point · **换谁来做** |
+| The opened task's meta line (D152) | {state} · {clock} · {agent} · {model} (no coin, D213) · **在 hel 上** (repo: **ducter · main · 在 hel 上**) · **用你的 Chrome** / **用 Ducter 自己的浏览器** / **用 Keynote** when that is the point |
 | On hand | unchanged when it runs; a waiting row says why (**在等 · MacBook 睡着了**, built) |
 | The conversation | nothing extra in the task line when the pick is plain (D104 quiet conversation); the ack says where only when it waits or uses the user's Chrome ("我用你 Mac 上的 Chrome 看一下。") |
 | The Devices stage | the parcel on the bridge to that computer while it works (D81, built), now also landing at start and travelling on a move (§9) |
@@ -200,23 +200,22 @@ same commit as that computer's moves; origin without it refuses; origin possibly
 person's second Go, the steps saying what stayed. Ducter's own moves never push a branch without a
 Go: D503's limit move skips a code task; 我要合电脑了's card is the person's Go for its moves.
 
-### 6.2 The switch sheet: who and where together
+### 6.2 The card at the composer: who, model and where together (D1144)
 
-The action stays **换谁来做 / Switch who does it** (D89, D152). With one computer the sheet is
-today's. With two or more:
+The action stays **换谁来做 / Switch who does it** (D89). It opens the one card on the composer's
+chip, whichever door it came from (the task's menu, `/`, a stuck task's fix). The card says a line
+each for **模型**, **谁来做** and, with two or more computers, **哪台电脑**; a line turns the card to
+its list.
 
-- **Top: a strip of the islands.** The computers that run tasks, as on the Devices stage, small:
-  home in the middle, each island's agent coins standing on it, a sleeping one under its
-  blanket, one that can't be reached in mist. The task's parcel sits on the island where it
-  runs. Tapping a coin picks that agent there. This is the Devices vocabulary the user already
-  knows; a coin on an island already means "this agent, signed in on this computer" (D81).
-- **Below: the literal list** (the accessible layer, and the whole sheet on a narrow phone):
-  grouped by computer, a header **hel · 醒着 · 一直醒着**, then its rows: coin, agent · model,
-  one reason; **现在 / Now** on the current row; rows that can't with why, greyed (**要用你的
-  Chrome，hel 上没有** · **要用 Keynote，这台没有** · **睡着了 · 醒了再做**).
-- **Picking a row on another computer** shows what moving does, in one line above Go:
-  **从最近保存的进度接着做；分支会先推到 GitHub。** If it widens access, a second line:
-  **会用你的 Chrome，你登录着的网站它都能用。** Go reads **换到 MacBook 上接着做**.
+- **Who**: the agents on the computer it is set to, one row each: coin, name, one reason;
+  **现在 / Now** on the one doing it; one that can't is greyed with why.
+- **Computer**: every computer that runs tasks, with its own clay. A row means the same agent
+  there, on the same model, or another agent when only that one can (**在那边由 {agent} 接着做**).
+  Asleep or away is greyed with that word: the home refuses such a move until it is back.
+- **Another agent or computer is set, then moved by one Go.** Above it: **从最近保存的进度接着做；
+  分支会先推上去。**, a sign-in needed there, and when it widens access **会用你的 Chrome，你登录着的
+  网站它都能用。** Go reads **换到 MacBook 上接着做**.
+- **Said.** Done: the chip's quiet line. Refused: in the card, what was set still there.
 - **只这个 / 以后这类都用** stays (pin or rule), now able to name a computer.
 
 ### 6.3 New task: the machine appears only when there's a choice
@@ -474,7 +473,7 @@ Shots: `.shots/where-built/` (Mac `mac-*-{zh,en}.png` from `TestWhereShots`; pho
 | 2. Needs and one ranking | `task_open needs`; (computer × agent × model) ranked as §4.3; one reason (`BodyWhy.where`); a named computer holds even asleep; the `[devices]` line says how each browses and whether it sleeps; a rule may name a computer | `core/src/candidates.ts`, `core/src/loadout.ts`, `partner/src/partner.ts` | partner eval W1–W6; continuity as a real signal; a repo on two computers |
 | 3. Say it | the where line on the opened task (both clients) with what it uses; why on hover (Mac) or tap (phone); On hand rows name the computer; the switch-on line | `apps/desktop/internal/views/where.go`, `apps/web/src/where.ts` | — |
 | 4. Ask only when it matters | a task waits for its computer (在等 · MacBook 睡着了) and starts when it is back; the one-line ask with Hold (等它醒) as the default, no countdown; Go re-places it; the user's own pick that waits; widening said on the card | `runner/src/runner.ts` (`waitThere`, `askWhere`, `moveWaiting`), `core/src/decisions.ts` | waiting across a home restart |
-| 5. Change it | the switch sheet: islands strip (Mac) + list grouped by computer (both); the move (no repo: free; repo: push, fetch on the target; folder: never) | `runner.moveTask`, `whereswitch.go`, `views.tsx` `SwitchList` | — |
+| 5. Change it | the card at the composer (D1144): 哪台电脑 and 谁来做, one Go; the move (no repo: free; repo: push, fetch on the target; folder: never) | `runner.moveTask`, `steer.go`, `composertune.go`, `steer.ts`, `composer-tune.tsx` | — |
 | 6. New task | the computer part on No folder; 在哪台电脑上做; an agent on another computer brings it along | `newtaskwhere.go`, `views.tsx` `NewTaskSheet` | a repo on two computers |
 | 7. 我要合电脑了 | one card, Go (move) by default after 90 s, never toward more access; `move_before_closing` for the partner; 合上之前搬走 on a working laptop's card | `core/src/closing.ts` | the Mac's willSleep as the trigger for this card (D293 sends `{t:"sleep"}` at willSleep, so the computer reads 睡着了 at once, but nothing offers the move then yet) |
 | 8. Motion | Lands (0.9 s, squash, title tag 1.2 s), Waits (still at the home end, 在等), Moves (home, a rest, out again); reduced motion shows the parcel where it is with its tag | `isles_where.go`, `isles.go` | the human comprehension test (D81) |
@@ -754,7 +753,7 @@ what it recorded.
 core why (`places.cantStart`), and the card says **没能开始：{computer} 上没有 {repo} 的代码 /
 Couldn't start: {computer} has no copy of {repo}** with what fixes it: **在 {computer} 上做 / Do it
 on {computer}** (another copy), **拉一份到 {computer} 上 / Clone it onto {computer}** (D472); with neither, **再试一次 / Try
-again** re-resolves. 换谁来做 stays in the head's meta line. The living line says the same cause.
+again** re-resolves. 换谁来做 opens the card at the composer (D1144). The living line says the same cause.
 The clone, when it happens at open, is said by Ducter's code under the ack, once: **{repo} 的代码还
 没在哪台电脑上，我先在 {computer} 上拉一份。**
 
@@ -994,7 +993,7 @@ person's 少放 rule excludes, or that has no room while another does, pre-fligh
 it places the work again; a computer the person named holds.
 
 **Said.** The reason on a task: **为什么在 haswell 上：hel 内存不够。** or **按你的规则「验证的活多放
-haswell」**. The switch sheet's row: **等它腾出内存再做 / Waits until it has room**.
+haswell」**. The card's row: **等它腾出内存再做 / Waits until it has room**.
 
 **关于这台 / About this computer** on every computer's card (Mac `views/aboutcomputer.go`, web
 `about-computer.tsx`, the facts from `protocol/src/about-computer.ts`): a fold, its summary **64 GB

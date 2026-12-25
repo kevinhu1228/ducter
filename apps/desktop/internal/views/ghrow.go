@@ -11,9 +11,9 @@ import (
 // D1145: GitHub 登录 / GitHub sign-in, a row on each computer's own card in
 // Your devices, and the home's in Where it runs (the web's twin is
 // gh-row.tsx): as whom that computer is signed in, or not yet and what
-// signing in gives it. The row opens the one sign-in panel (loginPanel) in
-// place and asks for the code at once. The computer is asked each time its
-// card opens; one away, or on an older Ducter, says so.
+// signing in gives it, with 登录 / Sign in, which opens the one sign-in panel
+// (loginPanel) in place and asks for the code at once. The computer is asked
+// each time its card opens; one away, or on an older Ducter, says so.
 
 // ghRows is what the rows know: each computer's last answer (key: devKey),
 // the sign-in open on one of them, and the computer last asked.
@@ -73,11 +73,14 @@ func (a *App) githubRow(c *ui.Context, dv *protocol.DeviceView, last bool) {
 	g := a.ghr.login
 	open := g != nil && g.device == dv.ID
 	value, why, can := a.ghSays(dv)
-	label := a.L.T("devgh.row")
+	label, act := a.L.T("devgh.row"), ""
+	if can {
+		act = a.L.T("newtask.gh.key.go") // 登录 / Sign in
+	}
 	a.editRow(c, editRowOpts{
 		key: "github:" + dv.ID, label: label, about: label,
 		values: []string{value}, muted: why,
-		can: can, open: open, last: last,
+		act: act, open: open, last: last,
 		onOpen: func() { a.startDevLogin(dv.ID) },
 		editor: func() {
 			t := a.T

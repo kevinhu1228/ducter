@@ -258,10 +258,10 @@ func (a *App) tuneCard(c *ui.Context, panel ui.Element, task *store.Task, v tune
 		}
 		if d.model != "" {
 			model = a.modelWord(harness, device, d.model)
-			for _, m := range models {
-				if m.ID == d.model {
-					model = m.Label
-				}
+		}
+		for _, m := range models {
+			if m.ID == d.model || d.model == "" && m.Default {
+				modelID, model = m.ID, m.Label // on its own default, the default by name
 			}
 		}
 	}
@@ -401,7 +401,8 @@ func (a *App) tuneGo(c *ui.Context, task *store.Task, cur *protocol.Candidate, d
 	moving := d.device != "" && (cur == nil || d.device != cur.Device)
 	to := d.cand
 	to.Model = d.model
-	name, label := a.candName(to), a.L.T("who.go", a.candName(to))
+	// The lines above say the model: the button names the agent alone.
+	name, label := a.candName(to), a.L.T("who.go", harnessName(to.Harness))
 	if moving {
 		name, label = devName, a.L.T("switch.move.go", devName)
 	}
@@ -415,7 +416,7 @@ func (a *App) tuneGo(c *ui.Context, task *store.Task, cur *protocol.Candidate, d
 			}
 			uiText(c, a.L.T(key)).FontSize(t.SM).TextColor(t.InkSoft).LineHeight(1.45)
 		}
-		ui.Row(c).Children(func() {
+		ui.Column(c).Children(func() { // the card's width, as the web's
 			if a.lo.switching != "" && a.lo.switchingFor == task.ID {
 				a.busyButton(c, label, task.Title(), t.ControlMD, t.Surface)
 				return

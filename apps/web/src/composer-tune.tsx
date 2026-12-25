@@ -233,16 +233,17 @@ function TuneCard(p: { task: Task; tune: { models: ModelChoice[]; model: ModelCh
   const harness = draft?.harness ?? h;
   const agent = draft ? harnessName(harness) : (task.card?.harnessName ?? harnessName(h));
   const models = draft ? modelsOn(A.newTaskOptions?.models ?? [], harness, device) : (tune?.models ?? []);
-  const modelId = draft ? (draft.model ?? "") : tune?.model.id;
-  const model = draft ? (draft.model ? (models.find((m) => m.id === draft.model)?.label ?? modelName(draft.model)) : t("newtask.effort.default")) : (tune?.model.label ?? p.modelNow);
+  // On an agent's own default, the default by name when its list says which.
+  const modelId = draft ? (draft.model ?? models.find((m) => m.default)?.id ?? "") : tune?.model.id;
+  const model = draft ? (models.find((m) => m.id === modelId)?.label ?? (draft.model ? modelName(draft.model) : t("newtask.effort.default"))) : (tune?.model.label ?? p.modelNow);
   const devs = computers();
   const dev = device ? computerOf(device) : undefined;
   const agents = list ? agentsOn(list, device) : [];
   const take = (c: Candidate, m: string | undefined) => ((A.switchErr = undefined), setDraft(draftOf(cur, c, m)), setView("main"));
   const moving = !!draft && !!draft.device && draft.device !== cur?.device;
-  const go = !draft ? "" : moving ? t("switch.move.go", dev?.name ?? draft.cand.deviceName ?? "") : t("who.go", candName({ ...draft.cand, ...(draft.model ? { model: draft.model } : {}) }));
+  const go = !draft ? "" : moving ? t("switch.move.go", dev?.name ?? draft.cand.deviceName ?? "") : t("who.go", harnessName(draft.harness)); // the lines above say the model
   const running = ["working", "queued"].includes(attention(task));
-  const title = view === "agents" ? t("newtask.who") : view === "models" ? t("newtask.model") : view === "computers" ? t("newtask.computer") : t("who.switch");
+  const title = view === "agents" ? t("newtask.who") : view === "models" ? t("newtask.model") : view === "computers" ? t("tune.computer") : t("who.switch");
   return (
     <div
       ref={box}
@@ -362,7 +363,7 @@ function TuneCard(p: { task: Task; tune: { models: ModelChoice[]; model: ModelCh
         </>
       )}
       {err && (
-        <p class="tp-said err" role="status">
+        <p class="tp-said tp-err" role="status">
           {err}
         </p>
       )}

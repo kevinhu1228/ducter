@@ -92,7 +92,7 @@ func TestCardMovesTheTask(t *testing.T) {
 		if _, ok := lastFrame[protocol.TaskSwitch](sent); ok {
 			t.Fatalf("%s: a choice moved it before its Go", lang)
 		}
-		goes := L.T("who.go", app.candName(protocol.Candidate{Harness: "claude-code", Model: "opus"}))
+		goes := L.T("who.go", "Claude Code")
 		title := app.S.Tasks["t_asc"].Title()
 		click(t, tt, spoken(L, goes, title))
 		sw, ok := lastFrame[protocol.TaskSwitch](sent)

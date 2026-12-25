@@ -1,6 +1,6 @@
 // D1145: GitHub 登录 / GitHub sign-in, a row on each computer's own card in Your devices (the Mac's
 // twin is views/ghrow.go): as whom that computer is signed in, or not yet and what signing in gives
-// it. The row opens the one sign-in panel (gh-signin.tsx) in place and asks for the code at once. The
+// it, with 登录 / Sign in, which opens the one sign-in panel (gh-signin.tsx) in place and asks for the code at once. The
 // computer is asked each time its card opens; one away, or on an older Ducter, says so.
 import { useEffect } from "preact/hooks";
 import type { DeviceView } from "@ducter/protocol";
@@ -24,7 +24,8 @@ export function GhRow({ dv }: { dv: DeviceView }) {
       label={t("devgh.row")}
       values={say.value ? [say.value] : []}
       muted={say.why}
-      editable={say.can}
+      editable={false}
+      {...(say.can ? { act: t("newtask.gh.key.go") } : {})}
       open={open}
       onOpen={() => A.ntGhStart(id, "dev")}
       onSave={() => {}}

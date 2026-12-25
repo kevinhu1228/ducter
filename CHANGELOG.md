@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.283 - 2026-12-25
+
+<!-- whats-new
+zh: 一张卡片里换模型、换 agent、换电脑；电脑可登录 GitHub
+en: One card changes a task's model, agent or computer; GitHub sign-in
+-->
+
+**Tasks and Autos**
+- An opened task's model, who does it and which computer it's on are all changed in one card, on the
+  button under its box. You no longer scroll to the top of the task to move it.
+- From the list of models you can go on to another AI agent's models. Moving to another agent or computer
+  waits for one **Continue on …**.
+- A move that didn't happen says why in that card, and keeps what you had chosen.
+
+**Your computers**
+- Each computer's card in Your devices says who it's signed in to GitHub as, and signs it in with a link and
+  a code from any device. Searching Settings for GitHub finds it.
+- On a narrow phone, the button under a task's box keeps the model's name, and what a change did no longer
+  covers the words you're writing.
+
 ## 0.1.282 - 2026-12-25
 
 <!-- whats-new

@@ -107,7 +107,7 @@ export const starts: { zh: Record<string, string>; en: Record<string, string> } 
     "devgh.as": "已用 %s 登录",
     "devgh.in": "已登录",
     "devgh.out": "还没登录",
-    "devgh.why": "登录后，这台电脑上的任务能拉取私有仓库、推送代码。",
+    "devgh.why": "登录后，这台上的任务能拉私有仓库、推代码。",
     "devgh.asking": "正在看…",
     "devgh.nogh": "这台电脑上还没有 GitHub 的命令行工具 gh",
     "devgh.nogh.how": "先在那台电脑上装好 gh（Mac：brew install gh；Ubuntu：sudo apt install gh），再打开这里登录。",
