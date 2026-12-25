@@ -217,6 +217,8 @@ export const attention = (t: Task): Attention => {
   }
   return t.state?.attention ?? t.card?.attention ?? "queued";
 };
+/** It waits on the person with nothing to answer (D152): its turn. A PR to merge isn't a reply (D1159). */
+export const yourTurn = (t: Task, asks: boolean): boolean => attention(t) === "needs_you" && !asks && t.card?.truth?.needs !== "ready";
 /** D310: how many of these tasks are 今天做完 / Done today, by the one rule every surface uses
  *  (`isDoneToday`: finished well, on today's local day; failed and missed waits are their own). */
 export function doneTodayOf(tasks: Task[], now = Date.now()): number {

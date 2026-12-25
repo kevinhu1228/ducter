@@ -498,13 +498,12 @@ func (a *App) rowDo(c *ui.Context, task *store.Task, mark rowSign, acted *bool) 
 	t := a.T
 	att := task.Attention()
 	wt := a.S.WaiterFor(task.ID)
-	pr, _, stands := prRow(task)
 	stopped := a.stoppedWait(task)
 	_, _, mending := mendingOf(task)
 	switch {
 	case mending:
 		return nil, nil // D473: Ducter is on it
-	case att == protocol.NeedsYou:
+	case att == protocol.NeedsYou && !mergeHere(task):
 		return a.askDo(c, a.S.PendingDecision(task.ID), task.Title(), acted, func() { a.OpenTask(task.ID) })
 	case stopped || att == protocol.Failed:
 		f := a.stuckFix(task)
@@ -527,9 +526,9 @@ func (a *App) rowDo(c *ui.Context, task *store.Task, mark rowSign, acted *bool) 
 				a.actWaiter("w:"+wt.WaiterID+":look", wt.WaiterID, "look")
 			}
 		}, []string{a.L.T("onhand.quiet.look")}
-	case stands == "needs" && (pr.Merge == nil || pr.Merge.State != "stopped"): // D1159: one that stopped waiting is read on the task
+	case mergeHere(task): // D508, D1159: the one thing a ready PR needs, here
 		return func() {
-			if a.button(c, a.L.T("onhand.prs.merge"), btnSecondary, t.ControlSM, t.Surface) { // D508
+			if a.button(c, a.L.T("onhand.prs.merge"), btnSecondary, t.ControlSM, t.Surface) {
 				*acted = true
 				a.integrate(task.ID, "merge_pr", "")
 			}

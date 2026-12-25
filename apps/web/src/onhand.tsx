@@ -3,6 +3,7 @@
 // says is one budget, decided in row-says.ts (D1152): one mark, one title, one time, one sentence and
 // at most three facts. Density grows with use: the find field from ten tasks, by project from two projects,
 // keys and selection only where a keyboard and a pointer are.
+import { mergeOffer } from "./refusal.tsx";
 import { copyKeyTitle } from "./autofill.tsx";
 import { cantClause } from "./cant.tsx";
 import { Fragment, type ComponentChildren } from "preact";
@@ -1507,9 +1508,9 @@ const TaskRow = memo(function TaskRow({ task, room, focus, sel, headings }: RowP
     </>
   ) : failed && fin ? (
     <Btn kind="secondary" size="sm" label={t("away.retry")} about={s.title} onClick={() => runFinished("retry", fin, full)} />
-  ) : prr?.stands === "needs" ? (
-    // D508, D1159: the one thing a ready PR needs: its merge, here. One that stopped waiting is read on the task.
-    prr.pr.merge?.state === "stopped" ? undefined : <Btn kind="secondary" size="sm" label={t("onhand.prs.merge")} busy={task.acting === "merge_pr"} about={s.title} onClick={() => A.taskAction(task.id, "merge_pr")} />
+  ) : mergeOffer(task) === "now" && (prr || task.card?.truth?.needs === "ready") ? (
+    // D508, D1159: the one thing a ready PR needs: its merge, here.
+    <Btn kind="secondary" size="sm" label={t("onhand.prs.merge")} busy={task.acting === "merge_pr"} about={s.title} onClick={() => A.taskAction(task.id, "merge_pr")} />
   ) : w?.limit?.handTo ? (
     // D471 (D297): a limit used up, with another agent that can take it now: its row offers it.
     <Btn kind="secondary" size="sm" label={t("limit.handoff", harnessName(w.limit.handTo.harness))} about={s.title} onClick={() => A.waiterAction(w.waiterId, "handoff")} />

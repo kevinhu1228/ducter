@@ -91,6 +91,26 @@ describe("a refusal's line (D1159)", () => {
     const { task: b } = await setup("en", [pr({ merge: { state: "stopped", at, refusal: { code: "pr_draft", ways: [{ do: "act", action: "merge_pr", how: "ready" }] } } })]);
     expect((await lines(b)).words.length).toBe(2);
   });
+
+  test("a task whose PR is what is left (not finished, so no outcome) still offers and says its merge", async () => {
+    const { PrNext } = await import("../src/refusal.tsx");
+    const { yourTurn } = await import("../src/store.ts");
+    const at2 = async (attention: string, over: Partial<TaskPR>, truth?: object) => {
+      const { task } = await setup("en", [pr(over)]);
+      task.card = { ...task.card!, attention, ...(truth ? { truth } : {}) } as never;
+      task.state = undefined; // the card is what stands
+      return task;
+    };
+    const checks = { standing: { at, checks: { total: 2, passed: 1, failed: [], pending: ["build"] } } };
+    expect((await drawn(PrNext({ task: await at2("blocked", checks) }))).words).toEqual(["Merge when it's ready"]);
+    expect((await drawn(PrNext({ task: await at2("blocked", { ...checks, merge: { state: "waiting", at } }) }))).words).toEqual(["Merges as soon as it can", "Stop waiting"]);
+    expect(PrNext({ task: await at2("working", checks) })).toBeNull();
+    expect(PrNext({ task: await at2("done", checks) })).toBeNull();
+    // A PR to merge is not a question to reply to.
+    const ready = await at2("needs_you", {}, { state: "needs_you", needs: "ready" });
+    expect(yourTurn(ready, false)).toBe(false);
+    expect(yourTurn(await at2("needs_you", {}, { state: "needs_you", needs: "question" }), false)).toBe(true);
+  });
 });
 
 describe("what Merge offers on an open PR (D1159)", () => {

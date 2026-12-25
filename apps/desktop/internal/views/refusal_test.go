@@ -111,6 +111,39 @@ func TestARefusalOutOfSightIsAToast(t *testing.T) {
 	}
 }
 
+// While its PR is what is left a task isn't finished and has no outcome: its
+// head holds the merge, and nothing asks for a reply.
+func TestPRNextOnAnUnfinishedTask(t *testing.T) {
+	for _, tc := range []struct {
+		pr    protocol.TaskPR
+		at    protocol.Attention
+		truth *protocol.TaskTruth
+		want  []string
+		never []string
+	}{
+		{refusalPR(nil, 1, "build"), protocol.Blocked, nil, []string{"Merge when it's ready"}, nil},
+		{refusalPR(&protocol.PRMerge{State: "waiting", At: refusalAt}, 1, "build"), protocol.Blocked, nil, []string{"Merges as soon as it can", "Stop waiting"}, []string{"Merge when it's ready"}},
+		{refusalPR(nil, 1, "build"), protocol.Working, nil, nil, []string{"Merge when it's ready"}},
+		{refusalPR(nil, 3), protocol.NeedsYou, &protocol.TaskTruth{State: protocol.TruthNeedsYou, Needs: "ready"}, []string{"Merge PR"}, []string{"Over to you"}},
+	} {
+		app, _ := refusalApp(t, i18n.EN, tc.pr)
+		card := *app.S.Task("t1").Card
+		card.Attention, card.Truth = tc.at, tc.truth
+		app.S.Task("t1").Card, app.S.Task("t1").State = &card, nil
+		all := drawnText(refusalTester(app))
+		for _, w := range tc.want {
+			if !strings.Contains(all, w) {
+				t.Errorf("%s: missing %q in %s", tc.at, w, all)
+			}
+		}
+		for _, w := range tc.never {
+			if strings.Contains(all, w) {
+				t.Errorf("%s: %q shouldn't be there: %s", tc.at, w, all)
+			}
+		}
+	}
+}
+
 func TestMergePRFromTheTask(t *testing.T) {
 	app, sent := refusalApp(t, i18n.EN, refusalPR(nil, 3))
 	if got := mergeOffer(app.S.Task("t1")); got != "now" {

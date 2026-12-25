@@ -1,7 +1,7 @@
 // The phone's screens: the conversation (default), 任务 / On hand, an opened task, and the
 // sheets (a decision opened from a notification; this phone's settings). Behavior follows the
 // desktop client (apps/desktop/internal/views); copy comes only from i18n.ts.
-import { MergeLines, MergePrBtn } from "./refusal.tsx";
+import { MergeLines, MergePrBtn, PrNext } from "./refusal.tsx";
 import { PinTabs, pinTabsShown, useTabSwipe } from "./desk.tsx";
 import { answersInRow, defaultable, goOnAllDefaults } from "./ask-row.ts";
 import { PicksBlock } from "./picks.tsx";
@@ -176,6 +176,7 @@ import {
   type DecisionState,
   type Entry,
   type Task,
+  yourTurn,
 } from "./store.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
@@ -3500,7 +3501,7 @@ function FolderChangesView({ task }: { task: Task }) {
 const stateWordOf = (task: Task): string => {
   const a = attention(task);
   // Waiting on you with nothing to answer: its turn (D152).
-  if (a === "needs_you" && !A.S.pendingDecision(task.id)) return t("task.your.turn");
+  if (yourTurn(task, !!A.S.pendingDecision(task.id))) return t("task.your.turn");
   return (a === "blocked" && backWords(A.S.waiterFor(task.id))) || (isGoing(task) ? t("going.state") : tagLabel(a));
 };
 /** D484: where it stands in one sentence, as Share sends it: what it waits for, else its state. */
@@ -3883,6 +3884,7 @@ export function TaskView({ id, full, column, placed, tight: barTight }: { id: st
             )}
           </div>
         )}
+        <PrNext task={task} />
         <WatchCard task={task} {...wakeTally(task)} titled={waitTitle} />
         <TryStrip task={task} />
         <FolderChangesView task={task} />

@@ -37,7 +37,7 @@ import { CopyButton } from "./copy-button.tsx";
 import { cantClause, cantLine } from "./cant.tsx";
 import { MediaBlock } from "./media.tsx";
 import { DocLine } from "./doc-line.tsx";
-import { attention, effortOf, endable, finished, harnessOf, modelOf, placeOf, title, type Task } from "./store.ts";
+import { attention, effortOf, endable, finished, harnessOf, modelOf, placeOf, title, yourTurn, type Task } from "./store.ts";
 import { openAgentTask } from "./agent-view.tsx";
 import { manyComputers, taskWhere } from "./where.ts";
 import { rangeOf, topsOf } from "./vlist.ts";
@@ -2161,7 +2161,7 @@ export function liveWords(blocks: Block[]): string {
  *  More menu, Stop beside Send. */
 export function TaskFoot({ task }: { task: Task; blocks?: Block[] }) {
   const a = attention(task);
-  const yours = a === "needs_you" && !A.S.pendingDecision(task.id);
+  const yours = yourTurn(task, !!A.S.pendingDecision(task.id));
   const armed = a === "working" && escArmed(task.id);
   if (yours)
     return (

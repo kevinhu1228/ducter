@@ -13,7 +13,7 @@ import { isGoing } from "./going.tsx";
 import { echoes, failedReport, firstSentence, lastStepAt, outcomeOf, QUIET_STEP_MS, saidOf, stuckClause, stuckOf, turnStart } from "./onhand-brief.tsx";
 import { COMPUTERS, holderFacts, lensName, lensOf, mendingOf, mendWords, onTheWay, OTHER, prTrouble, quietWait, roundsBeat, roundsLine, soon, stoppedWait, storyOf, timeOf, waitNext, waitsForYou } from "./onhand.tsx";
 import { prFacts, prRowOf, prWords } from "./onhand-pr.tsx";
-import { refusalLine } from "./refusal.tsx";
+import { openPrOf, refusalLine } from "./refusal.tsx";
 import { rhythm } from "./past.tsx";
 import { isNewResult } from "./seen.ts";
 import { attention, finished, harnessOf, placeOf, projectNameOf, reportOf, title, type Task } from "./store.ts";
@@ -192,12 +192,12 @@ function rowSentence(x: Task, mark: RowSign, room: RowRoom): Pick<RowSays, "sent
     const why = truth?.needs === "stopped" && truth.waitsFor?.trim() ? words : fix.kind === "failed" ? firstSentence(sayable(failedReport(x), A.readerLang(x))) : stuckClause(fix);
     return says(why, a === "failed" ? "failed" : mark === "stopped" ? "" : "needs");
   }
+  if (openPrOf(x)?.merge?.state === "waiting" && a !== "working" && a !== "queued") return says(t("pr.merge.waiting")); // D1159
   if (prTrouble(x)) {
     if (a === "working" || a === "queued") return says(words); // it is on it; the chip says what is wrong
     const said = prSaid(prOf(x.card?.prs)!);
     return says(room !== "sidebar" && said.phase === "failing" && said.failed?.length ? t("onhand.prs.failing.of", said.failed.join(t("onhand.prs.sep"))) : prTrouble(x), "failed");
   }
-  if (pr?.pr.merge?.state === "waiting") return says(t("pr.merge.waiting"));
   if (pr?.said.phase === "draft" && words) return says(words, story.tone === "said" ? "muted" : ""); // the chip says it is a draft
   const asked = waitedPr(x);
   if (asked) return says(t("onhand.prs.review.by", namesAnd(asked.by!)));

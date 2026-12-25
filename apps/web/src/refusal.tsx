@@ -6,7 +6,7 @@ import { refusalAsk, refusalSaid, waysOf, type Refusal, type RefusalWay } from "
 import { prOf, prSaid, type TaskPR } from "@ducter/protocol/src/pr-state.ts";
 import { A } from "./app.ts";
 import { Btn } from "./controls.tsx";
-import { noRemote, title, type Task } from "./store.ts";
+import { attention, finished, noRemote, title, type Task } from "./store.ts";
 import { openBenchAt } from "./workbench.tsx";
 
 const t = (k: string, ...a: unknown[]) => A.L.t(k, ...a);
@@ -85,6 +85,27 @@ export function MergePrBtn({ task, size, plain }: { task: Task; size?: "sm"; pla
     <Btn kind={plain ? "secondary" : "primary"} {...(size ? { size } : {})} label={t("onhand.prs.merge")} about={title(task)} onClick={() => A.taskAction(task.id, "merge_pr")} />
   ) : (
     <Btn kind="secondary" {...(size ? { size } : {})} label={t("pr.merge.later")} about={title(task)} onClick={() => A.taskAction(task.id, "merge_pr", "when_ready")} />
+  );
+}
+
+/** On a task's page while its PR is what is left (it isn't finished then, so there is no outcome to
+ *  hold them): Merge when it's ready, a merge that waits, and why one didn't go. Merge PR itself is
+ *  the head's verb. */
+export function PrNext({ task }: { task: Task }) {
+  const pr = !finished(task) && openPrOf(task);
+  if (!pr) return null;
+  const later = mergeOffer(task) === "later" && attention(task) !== "working" && !task.acting;
+  if (!later && !task.acting && !pr.merge && task.acted?.ok !== false) return null;
+  return (
+    <div class="outcome" data-says={task.id}>
+      {task.acting && <span class="small">{t(`result.acting.${task.acting}`, "")}</span>}
+      {later && (
+        <div class="btns">
+          <MergePrBtn task={task} />
+        </div>
+      )}
+      <MergeLines task={task} />
+    </div>
   );
 }
 

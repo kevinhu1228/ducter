@@ -352,6 +352,8 @@ func (a *App) rowSentence(task *store.Task, mark rowSign, room rowRoom) (words, 
 			}
 		}
 		return words, tone
+	case mergeWaits(task): // D1159
+		return a.L.T("pr.merge.waiting"), ""
 	case a.prTrouble(task) != "":
 		tone = "failed"
 		if att == protocol.Working || att == protocol.Queued {
@@ -361,8 +363,6 @@ func (a *App) rowSentence(task *store.Task, mark rowSign, room rowRoom) (words, 
 			return a.L.T("onhand.prs.failing.of", strings.Join(said.Failed, a.L.T("onhand.prs.sep"))), tone
 		}
 		return a.prTrouble(task), tone
-	case pr != nil && pr.Merge != nil && pr.Merge.State == "waiting":
-		return a.L.T("pr.merge.waiting"), ""
 	case pr != nil && said.Phase == store.PRDraft && story.words != "":
 		return words, tone // the chip says it is a draft; the sentence, what came of it
 	case pr != nil:

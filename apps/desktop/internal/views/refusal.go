@@ -144,6 +144,25 @@ func mergeOffer(task *store.Task) string {
 	return ""
 }
 
+// mergeWaits: a merge the person asked for waits until the PR can.
+func mergeWaits(task *store.Task) bool {
+	p := openPR(task)
+	return p != nil && p.Merge != nil && p.Merge.State == "waiting" && task.Attention() != protocol.Working && task.Attention() != protocol.Queued
+}
+
+// mergeHere: the task's PR can merge and that is what it needs of the person,
+// so its row merges it (D508).
+func mergeHere(task *store.Task) bool {
+	if mergeOffer(task) != "now" {
+		return false
+	}
+	if t := task.Truth(); t != nil && t.Needs == "ready" {
+		return true
+	}
+	_, _, stands := prRow(task)
+	return stands == "needs"
+}
+
 // mergePRButton is 合并 PR / Merge PR, or 能合并时就合并 / Merge when it's ready.
 func (a *App) mergePRButton(c *ui.Context, task *store.Task, height float32) {
 	t := a.T
@@ -157,6 +176,32 @@ func (a *App) mergePRButton(c *ui.Context, task *store.Task, height float32) {
 			a.integrate(task.ID, "merge_pr", "when_ready")
 		}
 	}
+}
+
+// prNext is on a task's page while its PR is what is left (it isn't finished
+// then, so there is no outcome to hold them): Merge when it's ready, a merge
+// that waits, and why one didn't go. Merge PR itself is the head's verb.
+func (a *App) prNext(c *ui.Context, task *store.Task) {
+	pr := openPR(task)
+	if pr == nil {
+		return
+	}
+	later := mergeOffer(task) == "later" && task.Attention() != protocol.Working && task.Acting == ""
+	if !later && task.Acting == "" && pr.Merge == nil && stopped(task) == nil {
+		return
+	}
+	t := a.T
+	col := ui.Column(c.Key("pr-next"))
+	a.saysWhy(task.ID, col)
+	col.Gap(t.S2).Padding(t.S2, 0, 0, 0).MinWidth(0).AlignItems(ui.Start).Children(func() {
+		if task.Acting != "" {
+			uiText(c.Key("acting"), a.L.TFamily("result.acting."+task.Acting, "")).FontSize(t.SM).TextColor(t.InkMuted)
+		}
+		if later {
+			a.mergePRButton(c, task, t.ControlMD)
+		}
+		a.mergeLines(c, "next:"+task.ID, task)
+	})
 }
 
 // stopped is why the last merge or PR didn't go, or nil.
@@ -181,7 +226,7 @@ func (a *App) mergeLines(c *ui.Context, key string, task *store.Task) {
 	if merge != nil && merge.State == "waiting" {
 		ui.Row(c.Key("merge-waits:" + key)).Gap(t.S3).Wrap().AlignItems(ui.Center).MinWidth(0).Role(ui.RoleStatus).Children(func() {
 			uiText(c, a.L.T("pr.merge.waiting")).FontSize(t.SM).TextColor(t.InkSoft)
-			if a.quietButton(c, "merge-stop:"+key, a.L.T("pr.merge.stop"), task.Title(), false, 0) {
+			if a.buttonFor(c, a.L.T("pr.merge.stop"), task.Title(), btnText, t.ControlSM, t.Surface) {
 				a.integrate(task.ID, "merge_pr", "stop")
 			}
 		})
