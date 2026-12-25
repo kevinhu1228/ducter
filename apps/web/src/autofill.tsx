@@ -111,6 +111,7 @@ const ERR_FIELD: Record<SavedErrorCode, string> = {
   op_token_shape: "op",
   op_token: "op",
   op_not_installed: "op",
+  op_unsafe_op: "op",
   op_old: "op",
   op_moved_op: "op",
   op_unreachable: "op",
@@ -402,10 +403,11 @@ function OnePasswordForm({ v, renew, done }: { v: OnePasswordView; renew?: boole
   if (!v.op)
     return (
       <div class="acct-form af-form af-op">
-        <div>{t("af.op.step.op", home)}</div>
+        <div>{v.unsafeOp ? t("af.op.p.unsafe_op", home) : t("af.op.step.op", home)}</div>
+        {v.unsafeOp && <div class="small af-op-path">{t("af.op.unsafe", v.unsafeOp)}</div>}
         {v.install && <CopyLine text={v.install} kind="line" />}
         <LinkBtn kind="text" size="sm" href={v.page} label={t("af.op.step.op.page")} />
-        {checked && !waiting && (
+        {checked && !waiting && !v.unsafeOp && (
           <div class="small warn" role="status">
             {t("af.op.still")}
           </div>
@@ -441,6 +443,8 @@ function OnePasswordForm({ v, renew, done }: { v: OnePasswordView; renew?: boole
   );
 }
 
+const joinSaid = (a: string, b: string) => (A.L.lang === "zh" ? a + b : `${a} ${b}`);
+
 /** 1Password once connected: how it stands, looked at again, its token changed, or gone. */
 function OnePasswordOpen({ v, done }: { v: OnePasswordView; done: () => void }) {
   const [renew, setRenew] = useState(false);
@@ -458,7 +462,8 @@ function OnePasswordOpen({ v, done }: { v: OnePasswordView; done: () => void }) 
       {v.problem === "not_installed" && v.install && <CopyLine text={v.install} kind="line" />}
       {!v.problem && !v.count && <div class="small">{t("af.op.empty")}</div>}
       {!v.problem && !sure && !!v.noSite && <div class="small">{t("af.op.nosite", v.noSite)}</div>}
-      {!sure && <div class="small">{t("af.op.honest", opHome())}</div>}
+      {!sure && <div class="small">{joinSaid(t("af.op.honest", opHome()), t("af.op.worry"))}</div>}
+      {!sure && v.unsafeOp && <div class="small af-op-path">{t("af.op.unsafe", v.unsafeOp)}</div>}
       {!sure && moved && <div class="small af-op-path">{t("af.op.found", moved)}</div>}
       {!v.problem && !sure && !v.check && v.lookedAt && <div class="small">{t("af.op.looked", ago(A.L, v.lookedAt))}</div>}
       <AfError />
@@ -585,7 +590,7 @@ export function AutofillSettings() {
                 </span>
                 <span class="grow">
                   <b class="af-name" title={x.label} dir="auto">{x.label}</b>
-                  {x.in ? <Facts class="af-facts" items={[x.username, t("af.op.in")]} /> : <small>{x.username}</small>}
+                  {x.in ? <Facts class="af-facts" items={[x.username || t("af.op.nouser"), t("af.op.in")]} /> : <small>{x.username}</small>}
                 </span>
                 {x.usedAt && <span class="g-state">{usedLine(x)}</span>}
               </button>
@@ -878,6 +883,7 @@ export function FillBody({ d, compact }: { d: DecisionState; compact?: boolean }
     <>
       {!compact && <div class="q">{fillTitle(f)}</div>}
       <div class="small sub">{t(f.kind === "signin" ? "fill.why.signin" : "fill.why.detail")}</div>
+      {open && f.noUser && <div class="small sub">{t("fill.nouser")}</div>}
       {open ? (
         <div class={compact ? "tray" : "btns decide"}>
           <Btn kind="primary" size={compact ? "sm" : undefined} label={t("fill.go")} about={f.site} onClick={() => A.decide(d.decisionId, "go")} />

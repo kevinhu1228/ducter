@@ -615,7 +615,7 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
         return { kind: "detail", handle: h, label: DETAIL_LABEL[key], key, item: d };
       }
       const s = v.signins.find((x) => x.handle === h);
-      if (s) return { kind: "signin", handle: h, label: `${s.label || s.site} (${s.username})`, site: s.site, item: s };
+      if (s) return { kind: "signin", handle: h, label: s.username ? `${s.label || s.site} (${s.username})` : s.label || s.site, site: s.site, item: s };
       const c = v.cards.find((x) => x.handle === h);
       if (c) return { kind: "card", handle: h, label: c.label || cardLabel(cardBrand(c.number), c.number.slice(-4)), item: c };
       const p = (v.proxies ?? []).find((x) => `proxy:${exitProxyKey(x)}` === h);

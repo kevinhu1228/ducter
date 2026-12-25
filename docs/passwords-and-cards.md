@@ -51,9 +51,9 @@ It takes about five minutes:
 2. **Make a small vault.** In 1Password, make a new vault, for example **Ducter**, and put in it only the sign-ins tasks need.
    Each one needs its website filled in.
 3. **Make a service account.** On 1Password.com go to **Developer › Directory**, choose **Other** under **Infrastructure Secrets Management**, then
-   **Create a Service Account**. Give it a name, say no to creating vaults, choose only the **Ducter** vault, and set its permission
-   to read. This can't be changed later. You can't choose your personal vault. In a Teams or Business account, an owner or admin may have to do this.
-4. **Copy the token** 1Password shows. It's shown only once, so let 1Password save it too.
+   **Create a Service Account**. Give it a name, say no to creating vaults, choose only the **Ducter** vault, and with the settings icon
+   next to it leave only permission to read, which can't be changed later. Then choose **Create Account**. You can't choose your personal vault. In a Teams or Business account, an owner or admin may have to do this.
+4. **Copy the token** 1Password shows. It's shown only once, so choose **Save in 1Password** too, in another vault than this one.
 5. **Paste it in Ducter** and tap **Connect**. Ducter asks 1Password for the list before it keeps the token, and shows how many sign-ins it can use.
 
 **Check it** asks again at any time and says in words what worked, or which step it stopped at. **See the result** shows the same
@@ -68,7 +68,10 @@ What to know:
 - At the moment it is filled in, the password passes through Ducter on that computer. It isn't kept, and Ducter never shows it to the AI.
 - The token is kept locked like a card number. But a task that can run commands on the computer Ducter runs on, such as one writing code there,
   could get at whatever the token can read. That is why the vault should be small.
-- Ducter runs only the `op` it found when you connected. If that one moves, it shows you where the new one is and waits for you to say **Use this one**.
+- If you think a task got at it, revoke the token: on 1Password.com choose **Developer**, open the service account under **Service accounts**, and choose
+  **Revoke Token**. It stops working at once. Then change the passwords that were in that vault.
+- Ducter runs only the `op` it found when you connected. If that one moves, it shows you where the new one is and waits for you to say **Use this one**. One that another account on
+  that computer can change is never used; the page says so, and where it is.
 - Your OK for a website is for that one sign-in. Move it to another vault and back, and you're asked again.
 
 When a password can't be fetched, the task's sign-in card says why: the token was revoked, the sign-in was
@@ -163,7 +166,8 @@ code in it copies with one tap.
 ## Where it's kept
 
 Everything is kept on the computer Ducter runs on, locked. On a Mac the key is in that Mac's
-keychain; on a Linux server it's in a file only Ducter can read. It's never copied to your phone
+keychain; on a Linux server it's in a file other accounts can't read. Tasks that run commands on that computer use the same
+account as Ducter, so such a task could get at the key, and with it at what is saved here. It's never copied to your phone
 or other computers. The top of the Passwords & cards page says where; tap **How it works** for where its key is.
 
 ## Where it was used

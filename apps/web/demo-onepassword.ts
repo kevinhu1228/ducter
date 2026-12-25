@@ -4,7 +4,7 @@
 //   DUCTER_PORT=7996 DUCTER_DATA_DIR=$(mktemp -d) DEMO_OP=connected bun apps/web/demo-onepassword.ts
 // then http://127.0.0.1:7996/app#settings=autofill. A token that connects: ops_demo-demo-demo-demo-demo
 // (any other `ops_…` is refused).
-// DEMO_OP: noop | empty | connected | many | none | token | moved_op | not_installed | old | unreachable | slow | limit | failed
+// DEMO_OP: noop | unsafe | empty | connected | many | none | token | moved_op | not_installed | old | unreachable | slow | limit | failed
 // DEMO_CARD: also put up a sign-in card with that reason (any of OnePasswordWhy).
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -41,7 +41,8 @@ const real = (rule: string) => SAID.find((x) => x.rule === rule)!.text;
 const items = state === "none" ? [] : state === "many" ? [...base, ...more] : base;
 
 const op: Op = {
-  find: () => (state === "noop" || (broken && state === "not_installed") ? undefined : broken && state === "moved_op" ? "/opt/1password/op" : "/usr/bin/op"),
+  find: () => (state === "noop" || state === "unsafe" || (broken && state === "not_installed") ? undefined : broken && state === "moved_op" ? "/opt/1password/op" : "/usr/bin/op"),
+  unsafe: () => (state === "unsafe" ? "/srv/tools/op" : undefined),
   safe: (p) => p === op.find(),
   async run(_path, args, o): Promise<OpResult> {
     const ok = (out: string): OpResult => ({ code: 0, out, err: "" });
@@ -77,7 +78,7 @@ core.setPartner({ onTrigger() {} });
 core.settings.set({ language: zh ? "zh" : "en" });
 core.autofill.store.put({ kind: "signin", site: "https://booking.com", username: "ada@example.com", password: "demo-only-not-real" });
 // An `op` too old is found when a token is pasted, so that home isn't connected yet.
-if (!["noop", "empty", "old"].includes(state)) {
+if (!["noop", "unsafe", "empty", "old"].includes(state)) {
   await core.autofill.onePassword.connect(TOKEN);
   if (!["connected", "many", "none"].includes(state)) {
     broken = true;

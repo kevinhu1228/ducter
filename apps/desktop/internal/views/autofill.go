@@ -128,6 +128,7 @@ var afCodeField = map[string][]string{
 	"op_token_shape":            {"af.op.token"},
 	"op_token":                  {"af.op.token"},
 	"op_not_installed":          {"af.op.token"},
+	"op_unsafe_op":              {"af.op.token"},
 	"op_old":                    {"af.op.token"},
 	"op_moved_op":               {"af.op.token"},
 	"op_unreachable":            {"af.op.token"},
@@ -303,10 +304,7 @@ func (a *App) autofillPanel(c *ui.Context) {
 			// Batch E: a sign-in is a sign-in; the secret is never shown, so no mask ends its row.
 			tile, open := a.afMonogram(c, "signin:"+x.ID, firstNonEmpty(x.Label, x.Site)), func() { a.afEdit("signin", &x) }
 			if x.In != "" { // D1156: 在 1Password 里 / In 1Password, its own fact beside the user name
-				facts := []string{a.L.T("af.op.in")}
-				if x.Username != "" {
-					facts = []string{x.Username, facts[0]}
-				}
+				facts := []string{firstNonEmpty(x.Username, a.L.T("af.op.nouser")), a.L.T("af.op.in")}
 				a.afRowFacts(c, "signin:"+x.ID, tile, x.Label, facts, "", a.afUsed(x.UsedAt), "", open)
 				continue
 			}
@@ -1004,6 +1002,9 @@ func (a *App) fillButtons(c *ui.Context, d *store.DecisionState, st decisionStyl
 		}
 		uiText(c, msg).FontSize(t.SM).FontWeight(700).TextColor(t.InkSoft)
 		return
+	}
+	if f.NoUser {
+		uiText(c, keepClauses(a.L.T("fill.nouser"))).FontSize(t.SM).TextColor(t.InkMuted).LineHeight(a.leading(1.5))
 	}
 	ui.Row(c.Key("fill-go:" + d.DecisionID)).Gap(t.S3).AlignItems(ui.Center).Children(func() {
 		if a.buttonFor(c, a.L.T("fill.go"), f.Site, btnPrimary, st.height, st.quietBg) {

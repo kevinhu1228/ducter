@@ -47,7 +47,8 @@ OK).
 Mac in the login keychain (generic password, service `Ducter Autofill`, an account per data folder,
 via `/usr/bin/security`); elsewhere `<dataDir>/saved/key`, 0600. The screen says which, plainly:
 **锁着存在 {home} 上，解锁用的密钥在 Mac 的钥匙串里 / Locked on {home}, its key in the Mac's
-keychain** or **…解锁用的密钥在一个只有 Ducter 能读的文件里 / …its key in a file only Ducter can read**.
+keychain** or **…解锁用的密钥在一个文件里，那台电脑上别的账号读不到 / …its key in a file other accounts can't read**; and, for both, that
+tasks running commands there use the same account as Ducter, so they could get at it (`todo.md`).
 Never synced to a client; a client sends a secret once (`saved_put`) and never gets it back.
 Tests and the eval always use the key file (`DUCTER_SAVED_KEY=file`, and `bun test`).
 
@@ -163,7 +164,7 @@ unknown answer reads "Couldn't read from 1Password". 2 and 3 are not built. Why 
 - *An OK is for one item,* by its own id, never for a handle: a handle can come to name another item. A card from before ids asks again.
 - *An item's site* is never a public suffix (co.uk, github.io) or a mail address; `localhost` counts with its port, for a hand-saved sign-in too.
 - *Names from the vault* others may edit reach a model as one short quoted line without control or format characters.
-- *Which `op`:* the usual install places, then PATH; never a relative path, one others can write, or one in a folder tasks work in. The path is kept, and another is run only after **用这个 / Use this one**.
+- *Which `op`:* the usual install places, then PATH; never a relative path, one others can write, or one in a folder tasks work in. The path is kept, and another is run only after **用这个 / Use this one**, a new token included. One another account can change is told apart from none (`unsafe_op`).
 - *Stopping it:* its own process group, SIGTERM then SIGKILL after 1 s, output cut at 8 MB, a connect at most 90 s in all. Of two connects the later holds; Remove ends one under way.
 - *One sign-in card* per task and site; it closes when a fill there works.
 - *Check it* (检查一下) reads the list again and says how far it got. The home builds the text that is safe in public from its own words and counts: never `op`'s own words, a name, a site, a path or the token.

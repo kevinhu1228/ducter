@@ -36,6 +36,8 @@ export interface OpCall {
 export interface Op {
   /** The one that would be used now; undefined: none that is safe to run. */
   find(): string | undefined;
+  /** With none safe to run: one that is there, but that another account on this computer can change. */
+  unsafe?(): string | undefined;
   /** Whether this one is still there and safe to run. */
   safe(path: string): boolean;
   run(path: string, args: string[], o: OpCall): Promise<OpResult>;
@@ -78,19 +80,22 @@ const real = (p: string) => {
 };
 
 /** A program only this account or the system could have put there. (Windows says nothing of this in a file's mode: there, only the folders are checked.) */
-export function safeToRun(path: string, o: Pick<Where, "platform" | "avoid"> = {}): boolean {
+export const safeToRun = (path: string, o: Pick<Where, "platform" | "avoid"> = {}): boolean => judge(path, o) === "safe";
+
+/** "open": a program, but one another account can change. "no": nothing to run there, or a place it is never run from. */
+function judge(path: string, o: Pick<Where, "platform" | "avoid"> = {}): "safe" | "open" | "no" {
   const platform = o.platform ?? process.platform;
-  if (!isAbsolute(path)) return false;
+  if (!isAbsolute(path)) return "no";
   const at = real(path);
-  if (!at) return false;
+  if (!at) return "no";
   const avoid = (o.avoid?.() ?? []).filter(isAbsolute).flatMap((d) => [d, real(d) ?? d]);
   const inside = (p: string) => avoid.some((d) => p.startsWith(d.endsWith(sep) ? d : d + sep));
-  if (inside(path) || inside(at)) return false;
+  if (inside(path) || inside(at)) return "no";
   try {
     const st = statSync(at);
-    if (!st.isFile()) return false;
-    if (platform === "win32") return true;
-    if (!(st.mode & 0o111)) return false;
+    if (!st.isFile()) return "no";
+    if (platform === "win32") return "safe";
+    if (!(st.mode & 0o111)) return "no";
     const uid = process.getuid!();
     const gid = process.getgid!();
     const others = (s: { uid: number; gid: number; mode: number }) =>
@@ -98,31 +103,33 @@ export function safeToRun(path: string, o: Pick<Where, "platform" | "avoid"> = {
       !!(s.mode & 0o002) ||
       // A group may write when it is the system's, the Mac's administrators (Homebrew's folders), or this account's own.
       (!!(s.mode & 0o020) && !(s.gid === 0 || (platform === "darwin" && s.gid === 80) || (s.gid === gid && gid === uid)));
-    if (others(st)) return false;
+    if (others(st)) return "open";
     for (const from of new Set([dirname(path), dirname(at)]))
       for (let d = from; ; d = dirname(d)) {
         const s = statSync(d);
         // A sticky folder above (/tmp) lets nobody replace what is another's; the program's own folder must be closed.
-        if (others(s) && (d === from || !(s.mode & 0o1000))) return false;
+        if (others(s) && (d === from || !(s.mode & 0o1000))) return "open";
         if (dirname(d) === d) break;
       }
-    return true;
+    return "safe";
   } catch {
-    return false;
+    return "no";
   }
 }
 
 export function realOp(o: Where = {}): Op {
   const env = o.env ?? process.env;
   const platform = o.platform ?? process.platform;
-  const safe = (p: string) => safeToRun(p, { platform, ...(o.avoid ? { avoid: o.avoid } : {}) });
+  const how = (p: string) => judge(p, { platform, ...(o.avoid ? { avoid: o.avoid } : {}) });
+  const all = () => {
+    const win = platform === "win32";
+    const onPath = (envGet(env, "PATH", platform) ?? "").split(win ? ";" : ":").filter(isAbsolute).map((d) => join(d, win ? "op.exe" : "op"));
+    return [...(o.places ?? usualPlaces(platform, env)), ...onPath];
+  };
   return {
-    safe,
-    find() {
-      const win = platform === "win32";
-      const onPath = (envGet(env, "PATH", platform) ?? "").split(win ? ";" : ":").filter(isAbsolute).map((d) => join(d, win ? "op.exe" : "op"));
-      return [...(o.places ?? usualPlaces(platform, env)), ...onPath].find(safe);
-    },
+    safe: (p) => how(p) === "safe",
+    find: () => all().find((p) => how(p) === "safe"),
+    unsafe: () => all().find((p) => how(p) === "open"),
     run(path, args, call) {
       return runOnce([path, ...args], opEnv(env, call.token), call, platform);
     },

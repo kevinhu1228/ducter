@@ -118,7 +118,7 @@ async function shot(chrome: Chrome, w: number, lang: "zh" | "en", dark: boolean,
     if (!ok) console.log(`[${state} ${w} ${lang}] no button ${needle}`);
     await sleep(400);
   };
-  if (["noop", "form", "form-connecting", "form-refused", "form-old"].includes(state)) await click(zh ? "连上 1Password" : "Connect 1Password");
+  if (["noop", "unsafe", "form", "form-connecting", "form-refused", "form-old"].includes(state)) await click(zh ? "连上 1Password" : "Connect 1Password");
   if (state.startsWith("form-")) {
     await evalJS(`(() => { const i = document.querySelector("#af-op-token"); i.value = "ops_" + "x".repeat(${state === "form-refused" ? 40 : 41}); i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
     await sleep(100);
@@ -142,7 +142,7 @@ async function shot(chrome: Chrome, w: number, lang: "zh" | "en", dark: boolean,
   if (wide || small !== "[]") console.log(`[${state} ${w} ${lang}]`, wide ? "WIDER THAN THE SCREEN" : "", small);
 }
 
-const states = (process.env.STATES ?? ["empty", "noop", "form", "form-connecting", "form-refused", "form-old", "connected", "connected-open", "connected-result", "connected-lost", "remove", "renew", "none", "many", "item", ...problems, ...whys.map((x) => `card-${x}`)].join(",")).split(",");
+const states = (process.env.STATES ?? ["empty", "noop", "unsafe", "form", "form-connecting", "form-refused", "form-old", "connected", "connected-open", "connected-result", "connected-lost", "remove", "renew", "none", "many", "item", ...problems, ...whys.map((x) => `card-${x}`)].join(",")).split(",");
 const widths = (process.env.WIDTHS ?? "390,1400").split(",").map(Number);
 const langs = (process.env.LANGS ?? "zh,en").split(",") as ("zh" | "en")[];
 const modes = (process.env.MODES ?? "light,dark").split(",");

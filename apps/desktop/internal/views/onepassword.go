@@ -25,7 +25,7 @@ const opAccountsURL = "https://start.1password.com/developer-tools/infrastructur
 const opShown = 6
 
 // opNeedsHome are the problems whose words name the home.
-var opNeedsHome = map[string]bool{"not_installed": true, "old": true, "moved_op": true, "unreachable": true}
+var opNeedsHome = map[string]bool{"not_installed": true, "unsafe_op": true, "old": true, "moved_op": true, "unreachable": true}
 
 // opHome is the computer the password passes through, by name.
 func (a *App) opHome() string {
@@ -155,14 +155,21 @@ func (a *App) opForm(c *ui.Context, f *protocol.ServerFrame, v *protocol.OnePass
 	ui.Column(c.Key("af-op-form")).Gap(t.S4).Padding(t.S4, t.S5).Children(func() {
 		if !v.Op {
 			looking := a.opLooking(f)
-			uiText(c, keepClauses(a.L.T("af.op.step.op", a.opHome()))).FontSize(t.MD).LineHeight(a.leading(1.5))
+			step := "af.op.step.op"
+			if v.UnsafeOp != "" {
+				step = "af.op.p.unsafe_op"
+			}
+			uiText(c, keepClauses(a.L.T(step, a.opHome()))).FontSize(t.MD).LineHeight(a.leading(1.5))
+			if v.UnsafeOp != "" {
+				uiText(c, a.L.T("af.op.unsafe", v.UnsafeOp)).FontSize(t.SM).TextColor(t.InkMuted).LineHeight(a.leading(1.5))
+			}
 			if v.Install != "" {
 				a.lendCopy(c, "op-install", v.Install, "line")
 			}
 			if a.quietLink(c, "op-page", a.L.T("af.op.step.op.page"), a.L.T("af.op.step.op.page")) {
 				a.openLink(v.Page)
 			}
-			if s.opChecked && !looking {
+			if s.opChecked && !looking && v.UnsafeOp == "" {
 				uiText(c, a.L.T("af.op.still")).FontSize(t.SM).FontWeight(600).TextColor(t.Failed.Ink).Role(ui.RoleStatus)
 			}
 			a.afHomeErr(c)
@@ -245,7 +252,14 @@ func (a *App) opOpen(c *ui.Context, f *protocol.ServerFrame, v *protocol.OnePass
 		if v.Problem == "" && v.NoSite > 0 {
 			say(a.L.T("af.op.nosite", v.NoSite), t.InkMuted)
 		}
-		say(a.L.T("af.op.honest", a.opHome()), t.InkMuted)
+		join := " "
+		if a.L.Lang == "zh" {
+			join = ""
+		}
+		say(a.L.T("af.op.honest", a.opHome())+join+a.L.T("af.op.worry"), t.InkMuted)
+		if v.UnsafeOp != "" {
+			say(a.L.T("af.op.unsafe", v.UnsafeOp), t.InkMuted)
+		}
 		moved := v.Problem == "moved_op" && v.FoundOp != ""
 		if moved {
 			say(a.L.T("af.op.found", v.FoundOp), t.InkMuted)

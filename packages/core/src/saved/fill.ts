@@ -124,7 +124,7 @@ export interface FillDeps {
   saved: SavedStore;
   log: LogStore;
   seam: FillSeam;
-  tasks: { get(id: string): { persona?: string; residency?: string; title?: string } | undefined; setState(id: string, a: any, r: any, reason?: string): void };
+  tasks: { get(id: string): { persona?: string; residency?: string; title?: string; attention?: string } | undefined; setState(id: string, a: any, r: any, reason?: string): void };
   /** A task uses Ducter's browser (the fill tools are listed only for those). */
   hasBrowser: (taskId: string) => boolean;
   /** D1156: sign-ins kept as pointers are read there, at the moment of the fill. */
@@ -291,7 +291,7 @@ export function registerFillTools(d: FillDeps): Fill {
         if (!saved.okOn(handle, at.host) && !saved.okOn(handle, site)) {
           if (pendingOk.has(okKey(taskId, r.item.id, site))) return `The user is already being asked to OK this saved sign-in on ${site}. End your turn now; when they answer you'll get a message, then call browser_fill again.`;
           pendingOk.add(okKey(taskId, r.item.id, site));
-          ask(taskId, { id: "fill", text: `First time signing in to ${site} with what the user saved${r.item.username ? ` (${quoted(r.item.username)})` : ""}`, blocking: true, default: "OK", reversible: false, fill: { site: site, handle, label: r.label, kind: "signin", id: r.item.id } }, `Wants to sign in to ${site} with your saved sign-in.`);
+          ask(taskId, { id: "fill", text: `First time signing in to ${site} with what the user saved${r.item.username ? ` (${quoted(r.item.username)})` : " (its user name isn't shown: 1Password has none for it, or it has characters that can't be shown)"}`, blocking: true, default: "OK", reversible: false, fill: { site: site, handle, label: r.label, kind: "signin", id: r.item.id, ...(r.item.username ? {} : { noUser: true }) } }, `Wants to sign in to ${site} with your saved sign-in.`);
           return `This is the first time this saved sign-in is used on ${site}: the user was asked to OK it. End your turn now; when they answer you'll get a message, then call browser_fill again.`;
         }
         const piece = part ?? "username";
@@ -337,7 +337,11 @@ export function registerFillTools(d: FillDeps): Fill {
         throw new Error((err as Error).message.split(value).join("••••••"));
       }
       // The fill the person was asked to stand in for has worked: that card is over (one about the code waits for the code).
-      if (fromThere && fromThere !== "username") for (const c of openSignIns(taskId, at.host)) if (fromThere === "code" || c.signIn!.onePassword !== "no_code") d.decisions!.close(c.decisionId);
+      let closed = false;
+      if (fromThere && fromThere !== "username") for (const c of openSignIns(taskId, at.host)) if (fromThere === "code" || c.signIn!.onePassword !== "no_code") closed = d.decisions!.close(c.decisionId) || closed;
+      // Nothing waits for the person any more: the task that asked is the one at work.
+      const card = d.tasks.get(taskId);
+      if (closed && card?.attention === "needs_you" && !d.decisions!.pendingOf(taskId).length) d.tasks.setState(taskId, "working", card.residency ?? "hot");
       saved.record({ handle, label: r.label, site: at.host, what: "filled", taskId, ...(task ? { task } : {}) });
       const code = r.kind === "signin" && r.item.op && part === "password" ? ' If the page asks for a one-time code next, call browser_fill on that field with the same handle and part "code".' : "";
       return `Filled [${ref}] from saved (${r.kind === "card" ? `${r.label}, ${part ?? "number"}` : r.kind === "signin" ? `${r.site}, ${part ?? "username"}` : r.label}). The value is hidden from you; browser_read shows the field as filled.${code}`;
@@ -419,7 +423,7 @@ export function savedListText(saved: SavedStore, role: "task" | "partner", probl
   const cards = v.items.filter((x) => x.kind === "card");
   if (!sign.length && !cards.length && !v.details.some((x) => x.kept)) return "Nothing is saved in Passwords & cards yet. The user adds sign-ins, cards and their details in Settings › Passwords & cards (zh: 设置 › 密码和银行卡).";
   lines.push(role === "task" ? "Saved by the user (fill with browser_fill by handle; you never see the values):" : "Saved in Passwords & cards (tasks fill these by handle in Ducter's browser; nobody sees the values):");
-  for (const s of sign) lines.push(`- ${s.handle}: sign-in for ${s.site}, user ${s.username ? quoted(s.username) : "(in 1Password)"}${s.in ? `, in 1Password (part "code" fills its one-time code, if it has one)` : ""}${s.okSites?.length ? "" : " (call browser_fill: its first use there asks the user's OK by itself)"}`);
+  for (const s of sign) lines.push(`- ${s.handle}: sign-in for ${s.site}, user ${s.username ? quoted(s.username) : "(not shown)"}${s.in ? `, in 1Password (part "code" fills its one-time code, if it has one)` : ""}${s.okSites?.length ? "" : " (call browser_fill: its first use there asks the user's OK by itself)"}`);
   for (const c of cards) lines.push(`- ${c.handle}: ${c.label}, expires ${c.exp}, name ${c.name} (every payment: browser_ask_to_pay first)`);
   if (problem) lines.push(`- 1Password can't be read just now: ${WHY_TEXT[problem]}. A fill from it gives the user a sign-in card instead; they mend it in Settings › Passwords & cards.`);
   const kept = v.details.filter((x) => x.kept);

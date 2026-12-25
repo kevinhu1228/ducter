@@ -80,6 +80,7 @@ export class Superseded extends Error {}
 /** For a task: what happened, in Ducter's words (never `op`'s). */
 export const WHY_TEXT: Record<OnePasswordWhy, string> = {
   not_installed: "1Password's op command isn't installed on the home",
+  unsafe_op: "the op command on the home can be changed by another account there, so Ducter doesn't run it",
   old: "the op command on the home is too old for this",
   moved_op: "the op command on the home is no longer where it was, and the user hasn't said to use another one",
   token: "1Password no longer accepts the token Ducter has",
@@ -229,11 +230,14 @@ export function createOnePassword(o: OnePasswordOptions): OnePassword {
     }
   };
   /** The `op` to run: the one kept at connect while it stands; never another one by itself. */
-  const command = (): { path?: string; problem?: OnePasswordProblem; found?: string } => {
+  const command = (): { path?: string; problem?: OnePasswordProblem; found?: string; open?: string } => {
     const kept = store.onePassword()?.op;
     if (kept && op.safe(kept)) return { path: kept };
     const found = op.find();
-    if (!found) return { problem: "not_installed" };
+    if (!found) {
+      const open = op.unsafe?.();
+      return open ? { problem: "unsafe_op", open } : { problem: "not_installed" };
+    }
     return store.onePassword() ? { problem: "moved_op", found } : { path: found };
   };
   const noteLimit = (r: OpResult) => {
@@ -374,6 +378,7 @@ export function createOnePassword(o: OnePasswordOptions): OnePassword {
         op: !!(at.path ?? at.found),
         ...(at.path ? { opPath: at.path } : {}),
         ...(at.found ? { foundOp: at.found } : {}),
+        ...(at.open ? { unsafeOp: at.open } : {}),
         ...(install ? { install } : {}),
         page: OP_PAGE,
         ...(s ? { vaults: s.vaults, count: signins, noSite: s.noSite, lookedAt: s.lookedAt } : {}),
@@ -385,10 +390,9 @@ export function createOnePassword(o: OnePasswordOptions): OnePassword {
       connecting?.abort();
       const mine = (connecting = new AbortController());
       try {
-        // Connecting is the person's own act, and the page shows them the path: the one found now is the one kept.
-        const kept = store.onePassword()?.op;
-        const path = kept && op.safe(kept) ? kept : op.find();
-        const got = await ask(token, path, path ? undefined : "not_installed", mine.signal);
+        // The first time, the page shows the path and the one found now is kept; a new token never brings another `op` with it.
+        const { path, problem } = command();
+        const got = await ask(token, path, problem, mine.signal);
         if (connecting !== mine) throw new Superseded();
         store.keepOnePassword({ token, op: path!, ...got, lookedAt: iso() });
         isStale = false;

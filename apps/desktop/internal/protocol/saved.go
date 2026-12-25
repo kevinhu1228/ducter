@@ -31,17 +31,18 @@ type SavedView struct {
 // the token.
 type OnePasswordView struct {
 	On       bool     `json:"on"`
-	Op       bool     `json:"op"`                // 1Password's op command is on the home
-	OpPath   string   `json:"opPath,omitempty"`  // the op it runs
-	FoundOp  string   `json:"foundOp,omitempty"` // moved_op: another one, run only once the person says so
-	Check    *OpCheck `json:"check,omitempty"`   // how the last check went
-	Install  string   `json:"install,omitempty"` // the one line that installs it there
+	Op       bool     `json:"op"`                 // 1Password's op command is on the home
+	OpPath   string   `json:"opPath,omitempty"`   // the op it runs
+	FoundOp  string   `json:"foundOp,omitempty"`  // moved_op: another one, run only once the person says so
+	UnsafeOp string   `json:"unsafeOp,omitempty"` // one is there, but another account can change it: never run
+	Check    *OpCheck `json:"check,omitempty"`    // how the last check went
+	Install  string   `json:"install,omitempty"`  // the one line that installs it there
 	Page     string   `json:"page"`
 	Vaults   []string `json:"vaults,omitempty"`
 	Count    int      `json:"count,omitempty"`
 	NoSite   int      `json:"noSite,omitempty"`
 	LookedAt string   `json:"lookedAt,omitempty"`
-	Problem  string   `json:"problem,omitempty"` // not_installed | old | moved_op | token | unreachable | slow | limit | failed
+	Problem  string   `json:"problem,omitempty"` // not_installed | unsafe_op | old | moved_op | token | unreachable | slow | limit | failed
 }
 
 // OpCheck is how far the last check got, and the same as text that is safe
@@ -119,7 +120,8 @@ type FillAsk struct {
 	Site   string `json:"site"`
 	Handle string `json:"handle"`
 	Label  string `json:"label"`
-	Kind   string `json:"kind"` // signin | detail
+	Kind   string `json:"kind"`             // signin | detail
+	NoUser bool   `json:"noUser,omitempty"` // D1156: its user name isn't shown
 }
 
 // SavedReq asks for the Autofill list (T "saved").

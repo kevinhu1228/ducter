@@ -109,7 +109,7 @@ export interface SavedView {
 }
 
 /** D1156: why 1Password as a whole can't be read now; each client says it in its own words. */
-export type OnePasswordProblem = "not_installed" | "old" | "moved_op" | "token" | "unreachable" | "slow" | "limit" | "failed";
+export type OnePasswordProblem = "not_installed" | "unsafe_op" | "old" | "moved_op" | "token" | "unreachable" | "slow" | "limit" | "failed";
 /** D1156: why a sign-in card came instead of a fill: the above, or what is wrong with this one sign-in. */
 export type OnePasswordWhy = OnePasswordProblem | "moved" | "none" | "no_password" | "no_code";
 
@@ -122,6 +122,8 @@ export interface OnePasswordView {
   /** Where the `op` Ducter runs is; `foundOp`: where another one is now, when that one is gone or no longer safe to run (the person says whether to use it). */
   opPath?: string;
   foundOp?: string;
+  /** One is there, but another account on that computer can change it, so it is never run (and none other was found). */
+  unsafeOp?: string;
   /** What the last look or connect found, step by step (absent until one ran since Ducter started). */
   check?: OnePasswordCheck;
   /** The one line that installs it there (absent: only the page fits this computer), and 1Password's page about it. */
@@ -258,6 +260,8 @@ export interface FillAsk {
   kind: "signin" | "detail";
   /** D1156: the sign-in's own id. A handle may name another sign-in later; an OK is for this one only. */
   id?: string;
+  /** D1156: its user name isn't in the label: 1Password has none for it, or it can't be shown as it is. */
+  noUser?: true;
 }
 
 // ---------- Cards: the network, the checksum, how it shows ----------

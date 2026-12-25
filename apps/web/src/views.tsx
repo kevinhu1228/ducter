@@ -927,7 +927,7 @@ export function DecisionCard({ d, taskId, inTask }: { d: DecisionState; taskId?:
 // ---------- signing in (D151) ----------
 
 /** D1156: what is mended in Settings (a new token, op installed), so the card leads there. */
-const OP_MEND: ReadonlySet<string> = new Set(["token", "not_installed", "old", "moved_op", "failed"]);
+const OP_MEND: ReadonlySet<string> = new Set(["token", "not_installed", "unsafe_op", "old", "moved_op", "failed"]);
 
 /** 需要你登录一下 {site} / Sign in to {site}: what it is, who does it, and the way in. */
 export function SignInBody({ d, compact }: { d: DecisionState; compact?: boolean }) {

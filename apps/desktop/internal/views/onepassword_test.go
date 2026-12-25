@@ -138,7 +138,7 @@ func TestOnePasswordStates(t *testing.T) {
 		t.Fatalf("check again sent %#v", *sent)
 	}
 	// Each problem in words, never its code.
-	for _, p := range []string{"token", "not_installed", "old", "moved_op", "unreachable", "slow", "limit", "failed"} {
+	for _, p := range []string{"token", "not_installed", "unsafe_op", "old", "moved_op", "unreachable", "slow", "limit", "failed"} {
 		v := opOn
 		v.Problem = p
 		app, _, tt := opApp(t, i18n.EN, 1280, 1900, opFrame(i18n.EN, v, 1), false)
@@ -208,6 +208,23 @@ func TestOnePasswordChecked(t *testing.T) {
 	click("Use this one")
 	if p, ok := lastSent[protocol.SavedOnePassword](*sent); !ok || p.Do != "use" || p.Path != "/opt/op" {
 		t.Fatalf("Use this one sent %#v", *sent)
+	}
+}
+
+// An op another account can change isn't "not installed", and a user name that
+// isn't shown says so.
+func TestOnePasswordUnsafeOpAndNoUser(t *testing.T) {
+	app, _, tt := opApp(t, i18n.EN, 1280, 1900, opFrame(i18n.EN, protocol.OnePasswordView{UnsafeOp: "/srv/tools/op"}, 0), false)
+	_ = tt.Click("Connect 1Password")
+	tt.Frame()
+	if !hasText(tt, app.L.T("af.op.p.unsafe_op", app.opHome())) || !hasText(tt, "op not used: /srv/tools/op") || hasText(tt, app.L.T("af.op.step.op", app.opHome())) {
+		t.Errorf("an unsafe op reads %q", tt.Texts())
+	}
+	f := opFrame(i18n.EN, opOn, 1)
+	f.SavedItems[len(f.SavedItems)-1].Username = ""
+	_, _, tt = opApp(t, i18n.EN, 1280, 1900, f, false)
+	if !hasText(tt, "User name not shown") {
+		t.Errorf("a sign-in with no user name says nothing: %q", tt.Texts())
 	}
 }
 
@@ -338,6 +355,7 @@ func TestOnePasswordShots(t *testing.T) {
 				bad := opOn
 				bad.Problem, bad.OpPath, bad.Check = "token", "/usr/bin/op", &protocol.OpCheck{Stopped: "vaults", Report: rep}
 				panel("stopped", bad, 4, open)
+				panel("unsafe", protocol.OnePasswordView{UnsafeOp: "/srv/tools/op"}, 0, open)
 				gone := opOn
 				gone.Problem, gone.FoundOp = "moved_op", "/opt/1password/op"
 				panel("problem-moved_op", gone, 4, open)

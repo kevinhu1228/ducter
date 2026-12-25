@@ -1451,7 +1451,11 @@ export function createWsHandler(deps: WsDeps) {
             await af.onePassword.use(String(f.path ?? ""));
           } else if (f.do === "look") {
             await af.onePassword.look();
-          } else if (f.do === "remove") af.onePassword.remove();
+          } else if (f.do === "remove") {
+            // Its own connect under way ends with this, and has nothing left to say.
+            opConnects.set(ws, (opConnects.get(ws) ?? 0) + 1);
+            af.onePassword.remove();
+          }
           else throw new Error("unknown action");
           send(ws, af.frame({ ok: true }));
         } catch (err) {

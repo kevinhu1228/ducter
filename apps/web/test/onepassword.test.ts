@@ -10,7 +10,7 @@ import { strings, TABLES } from "../src/i18n.ts";
 import { autofillSay } from "../src/settings-home.tsx";
 
 // A Record, so a new problem or reason without words fails to compile here.
-const PROBLEMS: Record<OnePasswordProblem, true> = { not_installed: true, old: true, moved_op: true, token: true, unreachable: true, slow: true, limit: true, failed: true };
+const PROBLEMS: Record<OnePasswordProblem, true> = { not_installed: true, unsafe_op: true, old: true, moved_op: true, token: true, unreachable: true, slow: true, limit: true, failed: true };
 const WHYS: Record<OnePasswordWhy, true> = { ...PROBLEMS, moved: true, none: true, no_password: true, no_code: true };
 
 test("every problem and every reason has words, zh in full-width stops", () => {
