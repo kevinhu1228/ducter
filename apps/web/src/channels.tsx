@@ -20,7 +20,7 @@ import { BrandTile } from "./brand.tsx";
 import { Btn, DangerButton, How, LinkBtn, Seg } from "./controls.tsx";
 import { keepClauses } from "./format.ts";
 import { Qr } from "./phone.tsx";
-import { GConfirm, GField, GRow, Group, Said, say, SecHead, Waiting } from "./set-grid.tsx";
+import { GConfirm, GField, GRow, Group, Said, say, SecHead, Step, Waiting } from "./set-grid.tsx";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
@@ -284,20 +284,6 @@ function ForgetFoot(p: { kind: ChannelKind; name: string; note: string; label: s
 }
 
 /** One step: its mark in the tile column, one sentence, and what the step needs under it. */
-function Step(p: { n: number; text: string; children?: ComponentChildren }) {
-  return (
-    <li class="chat-step">
-      <span class="chat-mark" aria-hidden="true">
-        {p.n}
-      </span>
-      <div class="grow">
-        <p>{p.text}</p>
-        {p.children}
-      </div>
-    </li>
-  );
-}
-
 function ChannelCard({ v, manifest }: { v: ChannelView; manifest: string }) {
   const name = nameOf(v.kind);
   const needsTokens = v.state === "off" || (v.state === "cant_connect" && (v.reason === "token" || ((v.kind === "feishu" || v.kind === "dingtalk" || v.kind === "wecom") && v.reason === "setup")));

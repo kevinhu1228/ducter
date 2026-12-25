@@ -414,6 +414,7 @@ export function createWsHandler(deps: WsDeps) {
   // D242: and with every media ref signed afresh: a client gets keys that open for about a day,
   // whatever key the Log kept.
   const fresh = <T>(v: T): T => (core.media?.fresh ? core.media.fresh(v) : v);
+  const opConnects = new WeakMap<object, number>(); // D1156: which of a client's own connects to 1Password is its latest
   /** D1095: one On hand's parts, made once for every window it goes to. */
   const parts = new WeakMap<OnHand, OnHandParts>();
   const partsOf = (o: OnHand) => {
@@ -1420,9 +1421,52 @@ export function createWsHandler(deps: WsDeps) {
           else if (f.t === "saved_remove") af.store.remove(String(f.id ?? ""));
           else if (f.t === "saved_forget_site") af.store.forgetSite(String(f.id ?? ""), String(f.site ?? ""));
           send(ws, af.frame(f.t === "saved" ? {} : { ok: true }));
+          // D1156: the vault's sign-ins as they are now: said again once 1Password has answered.
+          if (f.t === "saved" && af.onePassword.view().on) {
+            const was = JSON.stringify(af.frame());
+            void af.onePassword.fresh().then(() => JSON.stringify(af.frame()) !== was && send(ws, af.frame()));
+          }
         } catch (err) {
           const e = err as Error & { reason?: "invalid" | "not_found" | "failed"; code?: import("@ducter/protocol").SavedErrorCode; arg?: string };
           send(ws, af.frame({ ok: false, reason: e.reason ?? "failed", ...(e.code ? { code: e.code } : {}), ...(e.arg ? { arg: e.arg } : {}), message: e.message }));
+        }
+        return;
+      }
+      case "saved_onepassword": {
+        // D1156: connect is the other frame that carries a secret (the token, once); no answer ever does.
+        const af = deps.autofill;
+        if (!af) throw new Error("Passwords & cards aren't available here");
+        const no = (code: import("@ducter/protocol").SavedErrorCode, message: string) => send(ws, af.frame({ ok: false, reason: "invalid", code, message }));
+        try {
+          if (f.do === "connect") {
+            const token = typeof f.token === "string" ? f.token.trim() : "";
+            if (!token) return no("op_token_missing", "paste the service account's token");
+            // 1Password's own format for one (its docs): the prefix, then one unbroken word.
+            if (!/^ops_[A-Za-z0-9+/_=.-]{20,8192}$/.test(token)) return no("op_token_shape", "that isn't a service account token: it starts with ops_");
+            const mine = (opConnects.get(ws) ?? 0) + 1;
+            opConnects.set(ws, mine);
+            try {
+              await af.onePassword.connect(token);
+            } catch (err) {
+              // This client sent another token meanwhile: that one's answer is the one it waits for.
+              if (opConnects.get(ws) !== mine) return;
+              throw err;
+            }
+          } else if (f.do === "use") {
+            await af.onePassword.use(String(f.path ?? ""));
+          } else if (f.do === "look") {
+            await af.onePassword.look();
+          } else if (f.do === "remove") {
+            // Its own connect under way ends with this, and has nothing left to say.
+            opConnects.set(ws, (opConnects.get(ws) ?? 0) + 1);
+            af.onePassword.remove();
+          }
+          else throw new Error("unknown action");
+          send(ws, af.frame({ ok: true }));
+        } catch (err) {
+          const why = (err as { why?: import("@ducter/protocol").OnePasswordProblem }).why;
+          if (why) return no(`op_${why}`, (err as Error).message);
+          send(ws, af.frame({ ok: false, reason: "failed", message: "couldn't be kept" }));
         }
         return;
       }

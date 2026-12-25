@@ -11,6 +11,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Bodies } from "@ducter/protocol";
 import { startCore, type Core } from "../src/core.ts";
+import { hostSeam } from "../src/saved/fill.ts";
 import { tempDir } from "./helpers.ts";
 
 const CHROME = process.env.DUCTER_TEST_CHROME;
@@ -31,6 +32,11 @@ const CHECKOUT = `<!doctype html><meta charset="utf-8"><title>Checkout · Hotel 
 <button type="submit">Pay ¥38,400</button></form>
 <div id="echo"></div>
 <script>for (const el of document.querySelectorAll("input")) el.addEventListener("input", () => { document.getElementById("echo").textContent = "You typed: " + [...document.querySelectorAll("input")].map((i) => i.value).join(" | "); });</script>`;
+
+// A one-time code over six boxes: one page moves on as each is typed, one leaves that to the person.
+const codePage = (spreads: boolean) => `<!doctype html><meta charset="utf-8"><title>Code (test)</title><h1>Enter the code</h1>
+<form>${[1, 2, 3, 4, 5, 6].map((i) => `<input aria-label="Digit ${i}" maxlength="1" inputmode="numeric">`).join("")}</form><input aria-label="Remember" maxlength="1">
+<script>if (${spreads}) { const b = [...document.querySelectorAll("form input")]; b.forEach((x, i) => x.addEventListener("beforeinput", (e) => { if ((e.data ?? "").length > 1) { e.preventDefault(); [...e.data].forEach((c, k) => b[i + k] && (b[i + k].value = c)); } })); }</script>`;
 
 run("Fill by reference on a real Chrome (D191)", () => {
   let site: ReturnType<typeof Bun.serve>;
@@ -57,6 +63,7 @@ run("Fill by reference on a real Chrome (D191)", () => {
           received = Object.fromEntries([...(await req.formData()).entries()].map(([k, v]) => [k, String(v)]));
           return new Response(`<!doctype html><title>Booked</title><h1>Booked: order OK-2026-1120</h1>`, { headers: { "content-type": "text/html" } });
         }
+        if (u.pathname.startsWith("/code")) return new Response(codePage(u.pathname === "/code/spreads"), { headers: { "content-type": "text/html" } });
         return new Response(CHECKOUT, { headers: { "content-type": "text/html" } });
       },
     });
@@ -84,7 +91,7 @@ run("Fill by reference on a real Chrome (D191)", () => {
 
     await call("browser_ask_to_pay", { use: "card:visa-4242", amount: "38,400", currency: "JPY", what: "1 night, Nov 20" });
     const d = core.log.read({ fromSeq: 0, limit: 1000, kinds: ["decision"] }).map((e) => e.body as Bodies["decision"]).at(-1)!;
-    expect(d.pay).toMatchObject({ site: "127.0.0.1", amount: "38,400", currency: "JPY", last4: "4242" });
+    expect(d.pay).toMatchObject({ site: new URL(base).host, amount: "38,400", currency: "JPY", last4: "4242" });
     const ws = new WebSocket(core.url);
     await new Promise((r) => (ws.onopen = r));
     ws.send(JSON.stringify({ t: "hello" }));
@@ -131,6 +138,18 @@ run("Fill by reference on a real Chrome (D191)", () => {
     const again = await call("browser_read");
     await call("browser_fill", { ref: refOf(again, "Name on card"), use: "me.email" });
   }, 30_000);
+
+  for (const path of ["/code", "/code/spreads"])
+    test(`a code over six boxes (${path}): each gets its figure, and all of them are hidden`, async () => {
+      const read = await call("browser_open", { url: `${base}${path}` });
+      await hostSeam(core.ducterBrowser!.host).fill("t1", refOf(read, "Digit 1"), "492817");
+      const { b, sessionId } = await core.ducterBrowser!.host.tab("t1");
+      const held = await b.cdp.send("Runtime.evaluate", { expression: `[...document.querySelectorAll("form input")].map((x) => x.value).join("")`, returnByValue: true }, sessionId);
+      expect(held.result.value).toBe("492817");
+      const after = await call("browser_read");
+      expect(after.split("\n").filter((l) => /Digit \d/.test(l) && l.includes("filled from saved; hidden")).length).toBe(6);
+      expect(after.split("\n").find((l) => l.includes("Remember"))).not.toContain("hidden");
+    }, 30_000);
 
   test("a saved sign-in never fills on another site", async () => {
     await call("browser_open", { url: `${base}/checkout` });

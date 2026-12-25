@@ -84,9 +84,9 @@ func (a *App) deskPicker(c *ui.Context, anchor ui.Element, at string) {
 	}
 	ui.PopoverBase(c, anchor, &open, func(panel ui.Element) {
 		switch {
-		case c.Shortcut(0, ui.KeyDown), c.Shortcut(ui.Ctrl, ui.KeyN):
+		case c.Shortcut(0, ui.KeyDown), c.Shortcut(rowMods(), ui.KeyN):
 			p.row = min(p.row+1, n-1)
-		case c.Shortcut(0, ui.KeyUp), c.Shortcut(ui.Ctrl, ui.KeyP):
+		case c.Shortcut(0, ui.KeyUp), c.Shortcut(rowMods(), ui.KeyP):
 			p.row = max(p.row-1, 0)
 		case c.Shortcut(ui.Cmd, ui.KeyBackslash):
 			open = false

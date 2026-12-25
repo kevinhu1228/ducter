@@ -531,6 +531,8 @@ class AppState {
   keptKeys = new Map<string, Extract<ServerFrame, { t: "kept_keys" }>>();
   /** The last save or remove from this window failed (its form shows why). */
   savedFailed = false;
+  /** D1156: the link dropped before a save's answer came: the form says so and can be sent again. */
+  savedLost = false;
   /** Settings pass 9: the kind the last put was, so a refusal speaks under that form's field. */
   savedKind = "";
   private savedDone?: () => void;
@@ -854,6 +856,7 @@ class AppState {
       (s) => {
         this.status = s;
         if (s === "offline") this.switchSameSock = false;
+        if (s !== "connected") this.savedDropped();
         // D209: the app, which opened this page from its cache, learns whether the home answers.
         // D543: a page that shows a kept screen never asks the app for its can't-reach screen: the
         // last screen stays readable and the page says the link itself. Only a page with nothing
@@ -1232,6 +1235,7 @@ class AppState {
     if (f.t === "kept_keys") return void (this.keptKeys.set(f.device, f), this.changed());
     if (f.t === "saved") {
       this.saved = f;
+      if (f.ok !== undefined) this.savedLost = false;
       if (f.ok === true) (this.savedFailed = false), this.savedDone?.(), (this.savedDone = undefined);
       else if (f.ok === false) this.savedFailed = true;
       return void this.changed();
@@ -5035,16 +5039,32 @@ class AppState {
 
   /** D191: save one sign-in, card or the details; `done` runs when the home says it is saved. */
   savedPut(item: import("@ducter/protocol").SavedInput, done?: () => void) {
-    this.savedFailed = false;
-    this.savedKind = item.kind;
-    this.savedDone = done;
+    this.savedAsks(item.kind, done);
     this.send({ t: "saved_put", item });
   }
   savedRemove(id: string, done?: () => void) {
-    this.savedFailed = false;
-    this.savedDone = done;
+    this.savedAsks("", done);
     haptic("warning");
     this.send({ t: "saved_remove", id });
+  }
+  /** D1156: 从 1Password 用 / Use from 1Password: the token goes once, in connect; the answer never holds it. */
+  savedOnePassword(o: { do: "connect"; token: string } | { do: "look" | "remove" } | { do: "use"; path: string }, done?: () => void) {
+    this.savedAsks("onepassword", done);
+    this.send({ t: "saved_onepassword", ...o });
+  }
+  private savedAsks(kind: string, done?: () => void) {
+    this.savedFailed = this.savedLost = false;
+    this.savedKind = kind;
+    this.savedDone = done ?? (() => {});
+    // These frames are never kept to send late (a secret may be in one): with the link down it says so now.
+    if (this.conn && !this.linkUp()) this.savedDropped();
+  }
+  /** The link went down with a save's answer still owed: no answer to it can come now. */
+  private savedDropped() {
+    if (!this.savedDone) return;
+    this.savedDone = undefined;
+    this.savedFailed = this.savedLost = true;
+    this.changed();
   }
   /** D191: Go on a 付款 / Pay card, with the card's security code (it goes with this Go only). */
   pay(id: string, cvc: string) {

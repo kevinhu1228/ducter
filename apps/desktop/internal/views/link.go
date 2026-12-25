@@ -38,6 +38,7 @@ func (a *App) Linked(st client.Status, err error) {
 	if st != client.Connected {
 		a.sw.sameSock = false // D541: a new socket asks again for what it hears
 		a.sw.owed = 0         // #382: what the old socket said is answered by no one now
+		a.savedDropped()      // D1156: nor a saved sign-in's form
 	} else if a.Status != client.Connected {
 		a.saidHello() // the client said this socket's hello before it said connected
 	}
@@ -97,7 +98,7 @@ func (a *App) linkHome() string {
 // linkRemote: the home is on another computer (the connect card is a way
 // back from a long outage there).
 func (a *App) linkRemote() bool {
-	return a.URL != "" && !isLocalURL(a.URL) && a.Backend == nil
+	return a.URL != "" && (a.ClientOnly || !isLocalURL(a.URL)) && a.Backend == nil
 }
 
 // linkWords is the header's line while the link is down ("" while up).

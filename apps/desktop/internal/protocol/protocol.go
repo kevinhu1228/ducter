@@ -608,6 +608,8 @@ type SignInAsk struct {
 	// Step (D436): not a sign-in but another step that is the person's on
 	// the page (a CAPTCHA, a code by text), in the task's words.
 	Step string `json:"step,omitempty"`
+	// OnePassword (D1156): it was to be filled from 1Password; why it wasn't.
+	OnePassword string `json:"onePassword,omitempty"`
 }
 
 // DecisionLater (D382): 晚点再问我 / Ask me later: the question is put off
@@ -4471,6 +4473,8 @@ type ServerFrame struct {
 	AskKeys   *bool     `json:"askKeys,omitempty"`
 	// D840: 出口的密码 / Exit passwords (absent from a home before it).
 	SavedProxies []ProxyView `json:"proxies,omitempty"`
+	// OnePassword (D1156): 从 1Password 用; nil from a home before it.
+	OnePassword *OnePasswordView `json:"onepassword,omitempty"`
 	// D539: kept_keys answers for Device (OK, Why, the names in SavedKeys);
 	// Removed names the one just removed.
 	Removed string `json:"removed,omitempty"`

@@ -3194,7 +3194,15 @@ note and a `Dn`) before it is built.
       in the Mac app). Trigger: the first real payment.
 - [ ] **The live view's "fill from saved"** plugs into `FillSeam` (`packages/core/src/saved/fill.ts`)
       when the takeover work lands; the owner taps a field, then a saved thing.
-- [ ] **1Password / Bitwarden by reference** (private research, 2026-11-11) §5: 1Password's agent programme is
+- [ ] **Try 从 1Password 用 with a real service account** (D1156): the test list on issue #895, and the four
+      points `research/324` could only read about. The experimental mark goes when they hold. Then phase 2
+      (`autofill.md` §6b): the person's own 1Password on their Mac, if `op` can ask from Ducter's process.
+      Trigger: the first person with a 1Password account willing to try.
+- [ ] **A task with a shell on the home can reach what is saved there** (D1156's review): it runs as the same user as Ducter,
+      so the store's key file, or the token in a running `op`'s environment, is within its reach; cards and hand-saved
+      sign-ins the same. Today: said on the screen, and a small vault advised. What would close it: tasks under a user of their own, or the store and
+      `op` behind a separate helper that only the home can ask. Trigger: before the experimental mark comes off, or the first home shared by several people.
+- [ ] **1Password for Agents / Bitwarden by reference** (private research, 2026-11-11) §5: 1Password's agent programme is
       partner-only; Bitwarden Agent Access SDK is alpha). Trigger: a public path for self-hosted agents.
 - [ ] **Single-use cards** (Stripe Link agent wallet via `link-cli --output-file`, Privacy.com) behind
       the same Pay card, US/Canada. Trigger: a user outside the owner's-card path asks.
@@ -4957,10 +4965,27 @@ The live check on the real PC is the lead's. What waits:
   *Trigger:* the first person who wants Ducter off a Windows PC.
 - [ ] **Windows on ARM.** x64 runs under emulation; no arm64 asset in phase 1. *Trigger:* a person
   on an ARM PC asks for a native build.
-- [ ] **Phase 2a: the native Windows desktop app as a client of a home elsewhere** (research/250
-  §3.1: about 2–3 weeks). `apps/desktop` links with eight platform lines stubbed; the app's
-  Windows chrome (title bar, DPI, Segoe/CJK fallback), tray, update and Authenticode signing are
-  the work. *Trigger:* a Windows user who wants the app, not the browser.
+- [x] **Phase 2a: the native Windows app as a client of a home elsewhere** (D1162): an unsigned
+  experimental preview, `ducter-app-<v>-windows-x64.zip`. Left from it:
+  - [ ] **Signing.** An Authenticode certificate (Azure Artifact Signing is the cheap way) ends
+    SmartScreen's warning. Sign in the release's `linux` job after the build, before the zip.
+    *Trigger:* the author has a certificate, or the preview's first ten users.
+  - [ ] **Self-update.** As the worker's (D690): download the zip, check it against
+    `SHA256SUMS.txt`, rename the running exe aside, put the new one in place, start it, keep the
+    old one until the new one has connected. Only from a folder the person can write to. The app
+    learns of a release from the home's `Latest`. *Trigger:* signing; an unsigned program that
+    replaces itself looks like malware to a virus scanner.
+  - [ ] **An installer and a Start menu entry**, and with it an AppUserModelID, so notifications
+    carry Ducter's name for sure. *Trigger:* signing.
+  - [ ] **Seen by a person:** links, the file picker, Show in File Explorer, the icon beside the
+    clock and its menu, a notification on screen, typing Chinese with an input method, a second
+    monitor at another scale, Windows 10. *Trigger:* the first reports on #270.
+  - [ ] **The site** says there is no Windows app (`start.astro`, `download.astro`, `llms.txt`).
+    *Trigger:* the first release with the zip in it.
+  - [ ] **Voice on Windows** (WinRT speech): the microphone isn't drawn there. *Trigger:* asked for.
+- **Where it runs, the folder and GitHub rows** stand on the card's edge, 36 px (at 150%) left of the rows
+  around them, on the Mac too (`folderRuleRow`, `githubRow` in `settings_panels.go`). *Trigger:* the
+  next Settings pass.
 - [ ] **Phase 2b: the full app with a local Windows home** (another 3–4 weeks): the home's own
   POSIX spots (`domain.ts`, `anywhere.ts`, `tailscale.ts`, `uninstall.ts`, `cloudflared`'s `ps`
   kill, the importer sandbox). *Trigger:* after 2a.

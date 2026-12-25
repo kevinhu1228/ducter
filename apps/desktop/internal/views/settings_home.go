@@ -346,6 +346,9 @@ func (a *App) autofillSay() string {
 	}
 	signins, cards := 0, 0
 	for _, x := range f.SavedItems {
+		if x.In != "" {
+			continue // D1156: it stays in 1Password, so it isn't locked here
+		}
 		if x.Kind == "signin" {
 			signins++
 		} else {

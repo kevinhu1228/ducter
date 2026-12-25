@@ -34,6 +34,8 @@ func rawMachineID() string {
 		if m := platformUUID.FindSubmatch(out); m != nil {
 			return string(m[1])
 		}
+	case "windows":
+		return machineGUID()
 	case "linux":
 		for _, f := range []string{"/etc/machine-id", "/var/lib/dbus/machine-id"} {
 			if b, err := os.ReadFile(f); err == nil && strings.TrimSpace(string(b)) != "" {

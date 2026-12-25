@@ -86,6 +86,7 @@ export const SETTING_TALK: Record<string, TalkEntry> = {
   decide: { how: "settings", why: "key" }, // D969: a key the person pastes, and their words go to TypeSafe
   // 密码和银行卡 / Passwords & cards
   signins: { how: "settings", why: "key" },
+  onepassword: { how: "settings", why: "key" }, // D1156: a token the person pastes; talk opens the page and sets nothing
   cards: { how: "settings", why: "key" },
   details: { how: "settings", why: "key" },
   keys: { how: "settings", why: "key" },
