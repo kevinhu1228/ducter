@@ -30,7 +30,7 @@ import {
   type AcpPermission,
   type AcpVersion,
 } from "@ducter/protocol/src/acp.ts";
-import { SessionGoneError, type HarnessEvent, type HarnessSession, type NativeEntry } from "@ducter/protocol/src/internal.ts";
+import { NotNowError, SessionGoneError, type HarnessEvent, type HarnessSession, type NativeEntry } from "@ducter/protocol/src/internal.ts";
 
 /** How long initialize (and a v2 prompt acceptance) may take; a silent agent is refused, never hung. */
 export const ACP_INIT_TIMEOUT_MS = 60_000;
@@ -97,9 +97,10 @@ export interface AcpSession extends HarnessSession {
   onPermission(fn: (p: AcpPermission) => void): void;
   /**
    * Ducter's answer to the held permission request, in the person's words: selected only when
-   * they match one of the agent's own options verbatim; anything else cancels (never approves).
+   * they match one of the agent's own options verbatim; anything else cancels (never approves), and
+   * answers false: the words are still the task's to say (D1155).
    */
-  answerPermission(words: string): void;
+  answerPermission(words: string): boolean | Promise<boolean>;
   /** D769: the agent's own slash commands as it last announced them (undefined: none yet). */
   commands(): NativeEntry[] | undefined;
 }
@@ -418,7 +419,6 @@ export async function acpStart(o: AcpStartOptions): Promise<AcpSession> {
   let lastToolName = "";
   let pendingPermission: AcpPermission | undefined;
   let pendingPermissionId = -1;
-  const queue: string[] = [];
   // D769 (#295's remainder): the agent's own slash commands, as its latest
   // available_commands_update announced them (undefined until it announces any).
   let commands: NativeEntry[] | undefined;
@@ -445,7 +445,6 @@ export async function acpStart(o: AcpStartOptions): Promise<AcpSession> {
     turnActive = false;
     const outcome = error !== undefined || stopReason === "refusal" ? "failed" : stopReason === "cancelled" ? "aborted" : "completed";
     push({ ...usageEvent(true)!, raw: { kind: "turn_ended", outcome, ...(isStop(stopReason) ? { stopReason } : {}), ...(error !== undefined ? { reason: error.slice(0, 800) } : {}) } });
-    void drain();
   };
 
   const sendPrompt = async (text: string) => {
@@ -471,11 +470,6 @@ export async function acpStart(o: AcpStartOptions): Promise<AcpSession> {
         },
       );
     }
-  };
-
-  const drain = () => {
-    if (turnActive || !queue.length) return;
-    void sendPrompt(queue.shift()!);
   };
 
   // The agent's own requests and notifications.
@@ -613,19 +607,19 @@ export async function acpStart(o: AcpStartOptions): Promise<AcpSession> {
     },
     answerPermission(words) {
       const perm = pendingPermission;
-      if (!perm) return;
+      if (!perm) return false;
       pendingPermission = undefined;
-      const option = perm.options.find((o) => o.name.trim().toLowerCase() === words.trim().toLowerCase());
-      // Selected only for the agent's own option, verbatim; anything else cancels and the words
-      // are held as the person's next message. A request that never resolves is closed with the
+      const option = words.trim() ? perm.options.find((o) => o.name.trim().toLowerCase() === words.trim().toLowerCase()) : undefined;
+      // Selected only for the agent's own option, verbatim; anything else cancels. A request that never resolves is closed with the
       // session (close()); nothing is ever approved by code.
       conn.respond(pendingPermissionId, option ? { outcome: "selected", optionId: option.id } : { outcome: "cancelled" });
       pendingPermissionId = -1;
-      if (!option) queue.push(words);
-      void drain();
+      return !!option;
     },
-    async send(text, mode) {
+    gone: async () => ended,
+    async send(text) {
       if (ended) throw new SessionGoneError("the agent's process has ended"); // D1155
+      if (turnActive) throw new NotNowError("ACP takes one prompt at a time"); // never a queue of its own (D1155)
       let words = text;
       if (firstSend) {
         // A /command the person typed stays the message's first word (D703): Ducter's preamble
@@ -633,20 +627,14 @@ export async function acpStart(o: AcpStartOptions): Promise<AcpSession> {
         words = text.trimStart().startsWith("/") ? `${text}\n\n${firstSend}` : `${firstSend}\n\n${text}`;
         firstSend = undefined;
       }
-      if (pendingPermission) {
-        session.answerPermission(words);
-        return;
-      }
-      if (turnActive) {
-        queue.push(words); // held for the turn end; the composer says so (canSteer false)
-        return { behind: buf.length + reading };
-      }
       await sendPrompt(words);
     },
     async interrupt() {
       // ACP's one interrupt: cancel the running turn. Its end comes as idle (v2) or the prompt
-      // response's stopReason (v1); a pending permission is answered cancelled by the agent.
+      // response's stopReason (v1). Both versions: the client MUST answer every open permission request
+      // with `cancelled` then (prompt-turn#cancellation).
       conn.notify("session/cancel", { sessionId });
+      if (pendingPermission) session.answerPermission("");
     },
     async close() {
       if (pendingPermissionId >= 0) {

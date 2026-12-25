@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Bodies, LogEvent } from "@ducter/protocol";
 import { openLinkStore } from "@ducter/protocol/src/link-store.ts";
-import { heardError, SessionGoneError, type HarnessEvent, type HarnessPort, type HarnessSession, type SessionLinks, type SessionSpec, type WorkerLink, type WorkerSessionFrame } from "@ducter/protocol/src/internal.ts";
+import { heardError, NotNowError, SessionGoneError, type HarnessEvent, type HarnessPort, type HarnessSession, type SessionLinks, type SessionSpec, type WorkerLink, type WorkerSessionFrame } from "@ducter/protocol/src/internal.ts";
 import { createRunner, createWorkerHost, registerTaskTools } from "../src/index.ts";
 import { MAYBE_HAD, owedFrom } from "../src/owed.ts";
 import { DeviceOfflineError } from "../src/remote.ts";
@@ -114,10 +114,12 @@ class Sess implements HarnessSession {
     return this.a.steer;
   }
   busy = () => this.turn;
-  async send(text: string, mode: "turn" | "steer" | "queue" = "turn", _i?: unknown, _f?: unknown, inputId?: string) {
+  gone = async () => this.state !== "live";
+  async send(text: string, mode: "turn" | "steer" = "turn", _i?: unknown, _f?: unknown, inputId?: string) {
     if (this.a.dies > 0 && this.state === "live") this.a.dies--, this.exit();
     if (this.state !== "live") throw new SessionGoneError("prompt rejected: runtime exited");
-    if (mode === "turn" || !this.turn) {
+    if (mode === "steer" && !(this.turn && this.a.steer)) throw new NotNowError("steer rejected: no active turn");
+    if (mode === "turn") {
       if (this.turn) throw new Error("prompt rejected: busy");
       this.turn = true;
       this.opening = { text, ...(inputId ? { id: inputId } : {}) };
@@ -133,7 +135,7 @@ class Sess implements HarnessSession {
     return { behind: this.buf.length + this.reading };
   }
   private opening?: { text: string; id?: string };
-  private begin() {
+  begin() {
     const w = this.opening;
     if (!w || this.state !== "live") return;
     this.opening = undefined;
@@ -209,8 +211,19 @@ const ID = "tsk01155";
 const steps = () => core.events.filter((e) => e.kind === "task_event") as LogEvent<"task_event">[];
 const failures = () => steps().filter((e) => /^delivery failed/.test(e.body.text ?? ""));
 const heard = (a: Agent, w: string) => a.read.filter((x) => x.includes(w));
+/** A home on that Log. Its process is gone once it is disposed: it writes nothing after that. */
+function home(...a: [Parameters<typeof createRunner>[1]]) {
+  let on = true;
+  const real = core;
+  const log = Object.assign(Object.create(real.log), { append: (e: never) => (on ? real.log.append(e) : { ...(e as object), seq: -1, ts: "" }) });
+  const tasks = Object.assign(Object.create(real.tasks), { setState: (...x: Parameters<FakeCore["tasks"]["setState"]>) => (on ? real.tasks.setState(...x) : undefined) });
+  const r = createRunner(Object.assign(Object.create(real), { log, tasks }), ...a);
+  const dispose = r.dispose.bind(r);
+  r.dispose = async () => (await dispose(), void (on = false));
+  return r;
+}
 async function open(agent: Agent, o: object = {}) {
-  const runner = createRunner(core, { harness: agent, newId: () => ID, parkIdleMs: 0, ...o });
+  const runner = home( { harness: agent, newId: () => ID, parkIdleMs: 0, ...o });
   await runner.openTask({ persona: "p1", title: "t", brief: "b", place: { kind: "none" } });
   await runner.whenStarted(ID);
   return runner;
@@ -223,7 +236,7 @@ async function rest(a: Agent) {
 async function restart(old: ReturnType<typeof createRunner>, agent: Agent, o: object = {}) {
   await old.dispose();
   agent.homes++;
-  return createRunner(core, { harness: agent, newId: () => "never", parkIdleMs: 0, ...o });
+  return home( { harness: agent, newId: () => "never", parkIdleMs: 0, ...o });
 }
 
 describe("a session that is gone is noticed", () => {
@@ -417,7 +430,7 @@ describe("the person's words sent while their task is still starting", () => {
     test(`a home that stops then has them on its Log, and the next one says them once (${mode ?? "at once"})`, async () => {
       const a = new Agent();
       a.opening = 60;
-      const r = createRunner(core, { harness: a, newId: () => ID, parkIdleMs: 0 });
+      const r = home( { harness: a, newId: () => ID, parkIdleMs: 0 });
       void r.openTask({ persona: "p1", title: "t", brief: "b", place: { kind: "none" } }).catch(() => {});
       await waitFor(() => a.specs.length === 1, "opening");
       const got = r.send(ID, "W1", mode, "user", "c1").catch((e: Error) => e.message);
@@ -447,7 +460,7 @@ describe("the person's words sent while their task is still starting", () => {
   test("a command of theirs isn't words: refused by a home that stops, never said to the agent as text", async () => {
     const a = new Agent();
     a.opening = 60;
-    const r = createRunner(core, { harness: a, newId: () => ID, parkIdleMs: 0 });
+    const r = home( { harness: a, newId: () => ID, parkIdleMs: 0 });
     void r.openTask({ persona: "p1", title: "t", brief: "b", place: { kind: "none" }, harness: "claude-code" }).catch(() => {});
     await waitFor(() => a.specs.length === 1, "opening");
     void r.send(ID, "/compact", undefined, "user", "c1").catch(() => {});
@@ -462,7 +475,8 @@ describe("what was accepted outlives the session and the home", () => {
     const a = new Agent();
     const r = await open(a);
     await r.send(ID, "W1", undefined, "user");
-    await r.send(ID, "W2", "queue", "partner");
+    await r.send(ID, "W2", undefined, "partner");
+    expect(a.last.waiting).toHaveLength(2); // in the agent's hands
     a.last.exit(); // before its next step
     await waitFor(() => a.live.length === 2 && a.last.waiting.length + heard(a, "W").length === 2, "said again");
     a.last.end();
@@ -633,7 +647,7 @@ async function there(agent: Agent, more: object = {}) {
   let h = pc.home();
   core.workers = { link: (d) => (d === "vps" || d === "w1" ? h.link : undefined), list: () => [] };
   const o = { offlineGraceMs: 20, parkIdleMs: 0, ...more };
-  let r = createRunner(core, { ...o, newId: () => ID });
+  let r = home( { ...o, newId: () => ID });
   await r.openTask({ persona: "p1", title: "t", brief: "b", place: { kind: "none", device: "vps" } });
   await r.whenStarted(ID);
   return {
@@ -647,7 +661,7 @@ async function there(agent: Agent, more: object = {}) {
       old.gone();
       await was.dispose();
       h = pc.home();
-      r = createRunner(core, { ...o, newId: () => "never" });
+      r = home( { ...o, newId: () => "never" });
     },
     async close() {
       await r.dispose();
@@ -806,7 +820,7 @@ describe("a task that is over, stopped, or moving", () => {
     await Bun.sleep(20);
     void r.dispose();
     a.missing = false;
-    const r2 = createRunner(core, { harness: a, newId: () => "never", parkIdleMs: 0 });
+    const r2 = home( { harness: a, newId: () => "never", parkIdleMs: 0 });
     await waitFor(() => a.last.waiting.length === 1 || heard(a, "AGAIN").length === 1, "said");
     a.last.end();
     expect(heard(a, "AGAIN")).toHaveLength(1);
@@ -824,7 +838,7 @@ describe("a task that is over, stopped, or moving", () => {
     const read = core.log.read.bind(core.log);
     let most = 0;
     core.log.read = (o) => ((x) => ((most = Math.max(most, x.length)), x))(read(o));
-    const r2 = createRunner(core, { harness: a, newId: () => "never", parkIdleMs: 0 });
+    const r2 = home( { harness: a, newId: () => "never", parkIdleMs: 0 });
     await Bun.sleep(20);
     expect(most).toBeLessThan(200);
     await r2.dispose();
@@ -911,7 +925,7 @@ describe("a task that is over, stopped, or moving", () => {
   /** Its start under way: what is asked now waits at the door. */
   async function opening(a: Agent) {
     a.opening = 80;
-    const r = createRunner(core, { harness: a, newId: () => ID, parkIdleMs: 0 });
+    const r = home( { harness: a, newId: () => ID, parkIdleMs: 0 });
     void r.openTask({ persona: "p1", title: "t", brief: "b", place: { kind: "none" } });
     await waitFor(() => a.specs.length === 1, "opening");
     return r;
@@ -1459,6 +1473,306 @@ describe("on another computer", () => {
   });
 });
 
+describe("one list, one holder: words wait in Ducter's, never in the agent's own queue", () => {
+  /** A worker's Ducter from before D1155: it doesn't say which words it took, or behind what. */
+  const older = () => {
+    const link = core.workers!.link;
+    const old = new WeakSet<object>();
+    core.workers!.link = (d) => {
+      const l = link(d) as WorkerLink & { call: (...x: unknown[]) => Promise<unknown> };
+      if (l && !old.has(l)) {
+        old.add(l);
+        const call = l.call;
+        l.call = (async (...x: unknown[]) => {
+          const v = await call(...x);
+          if (v && typeof v === "object") delete (v as { took?: unknown }).took, delete (v as { behind?: unknown }).behind;
+          return v;
+        }) as never;
+      }
+      return l;
+    };
+    core.workers!.link("vps");
+  };
+
+  for (const ends of ["the Stop ends the turn", "the turn is over just as the Stop comes"] as const)
+    test(`words for after the turn, then a Stop: nothing starts, and the next words take them along (${ends})`, async () => {
+      const a = new Agent();
+      a.steer = false;
+      const r = await open(a);
+      expect(await r.send(ID, "W1", undefined, "ducter")).toEqual({ delivered: "queued" });
+      expect(await r.send(ID, "W2", "queue", "partner", undefined, undefined, { conversation: true })).toEqual({ delivered: "queued" });
+      expect(a.last.waiting).toEqual([]);
+      const turns = a.read.length;
+      const stop = r.interrupt(ID);
+      if (ends !== "the Stop ends the turn") a.last.end();
+      await stop;
+      await rest(a);
+      expect([a.read.length - turns, a.last.turn, core.tasks.get(ID)!.attention]).toEqual([0, false, "blocked"]);
+      await r.send(ID, "W3", undefined, "user");
+      await rest(a);
+      const all = a.read.join("\n");
+      expect(all.match(/W[123]/g)).toEqual(["W1", "W2", "W3"]);
+      await r.dispose();
+    });
+
+  test("an agent that takes nothing mid-turn, gone without a word: noticed by the words that wait for it", async () => {
+    for (const from of ["user", "ducter"] as const) {
+      const a = new Agent();
+      a.steer = false;
+      const r = await open(a);
+      a.last.vanish();
+      await r.send(ID, "W1", undefined, from);
+      await waitFor(() => heard(a, "W1").length === 1, `opened again for the ${from}'s`);
+      expect(core.tasks.get(ID)!.held ?? []).toEqual([]);
+      await r.dispose();
+      core = fake((dir = mkdtempSync(join(tmpdir(), "ducter-words-"))));
+    }
+  });
+
+  test("a turn that can't take a message now: it is the next turn, no failure line, and later words don't pass it", async () => {
+    const a = new Agent();
+    const r = await open(a);
+    const s = a.last;
+    const send = s.send.bind(s);
+    s.send = async (text, mode, ...x) => {
+      if (mode === "steer" && text.includes("W1")) throw new NotNowError("steer rejected: images");
+      return send(text, mode, ...x);
+    };
+    expect(await r.send(ID, "W1", undefined, "user")).toEqual({ delivered: "queued" });
+    expect(await r.send(ID, "W2", undefined, "user")).toEqual({ delivered: "queued" });
+    expect(s.waiting).toEqual([]);
+    await rest(a);
+    expect(a.read.join("\n").match(/W[12]/g)).toEqual(["W1", "W2"]);
+    expect(failures()).toEqual([]);
+    await r.dispose();
+  });
+
+  test("words sent just as a turn ends, on a computer that can't say whether it took them: said again, with the note", async () => {
+    const a = new Agent();
+    const w = await there(a);
+    older();
+    await w.runner().send(ID, "W1", undefined, "user");
+    expect(a.last.waiting).toHaveLength(1);
+    a.last.waiting = []; // taken by a turn that was just over
+    a.last.end();
+    await waitFor(() => heard(a, "W1").length === 1, "said again");
+    expect(heard(a, "W1")[0]).toContain(MAYBE_HAD);
+    // Read there and said so by its echo: once.
+    await w.runner().send(ID, "W2", undefined, "user");
+    await rest(a);
+    await Bun.sleep(20);
+    expect(heard(a, "W2")).toHaveLength(1);
+    await w.close();
+  });
+
+  test("a late answer: words whose echo comes though their send was never answered are said once", async () => {
+    const a = new Agent();
+    const r = await open(a, { sendAnswerMs: 30 });
+    a.hang = true;
+    await r.send(ID, "W1", undefined, "user");
+    await Bun.sleep(60);
+    a.last.step();
+    await Bun.sleep(20);
+    await rest(a);
+    await rest(a);
+    expect(heard(a, "W1")).toHaveLength(1);
+    await r.dispose();
+  });
+
+  for (const echo of [true, "words"] as const)
+    test(`moved, with its record quoting an unread word, and the home restarts before that agent's echo: the word is still said (its echo: ${echo})`, async () => {
+      core.places = places();
+      const a = new Agent();
+      a.slow = true;
+      a.echo = echo;
+      const w = await there(a);
+      a.last.step();
+      await Bun.sleep(10);
+      await w.runner().send(ID, "W1", undefined, "ducter");
+      await w.runner().switchBody!(ID, "codex");
+      await Bun.sleep(20);
+      await w.restart();
+      await Bun.sleep(20);
+      a.last.begin(); // the turn it was given, and not yet what came after
+      await Bun.sleep(20);
+      a.last.exit();
+      await Bun.sleep(50);
+      a.slow = false;
+      for (let i = 0; i < 6; i++) a.last.end(), await Bun.sleep(15);
+      const own = a.read.map((x) => x.replace(/<record>[\s\S]*<\/record>/, "").replace(/What the user said to it since[\s\S]*?\n\n/, ""));
+      expect(own.filter((x) => x.includes("W1")).length).toBeGreaterThan(0);
+      await w.close();
+    });
+});
+
+describe("what a Stop holds, and what ends the hold", () => {
+  test("what Ducter says by itself waits with it, after a restart too; the person's words or the partner's end it, in the order given", async () => {
+    for (const by of ["user", "partner"] as const) {
+      const a = new Agent();
+      const r = await open(a);
+      await r.interrupt(ID);
+      const turns = a.read.length;
+      expect(await r.send(ID, "W1", undefined, "ducter")).toEqual({ delivered: "queued" }); // a watch
+      expect(await r.send(ID, "W2", undefined, "partner", undefined, undefined, { keep: true })).toEqual({ delivered: "queued" }); // a wait that came true
+      await rest(a);
+      const r2 = await restart(r, a);
+      expect(await r2.send(ID, "W3", undefined, "ducter")).toEqual({ delivered: "queued" });
+      await rest(a);
+      expect([a.read.length - turns, a.last.turn, core.tasks.get(ID)!.attention]).toEqual([0, false, "blocked"]);
+      await expect(r2.send(ID, "P1", undefined, "ducter", undefined, undefined, { keep: false })).rejects.toThrow("stopped by the user");
+      await r2.send(ID, "W4", undefined, by, undefined, undefined, by === "partner" ? { conversation: true } : undefined);
+      await rest(a), await rest(a);
+      expect(a.read.join("\n").match(/W[1-4]|P1/g)).toEqual(["W1", "W2", "W3", "W4"]);
+      // Over: the next word of Ducter's goes by itself again.
+      await r2.send(ID, "W5", undefined, "ducter");
+      expect(heard(a, "W5").length + a.last.waiting.length).toBe(1);
+      await r2.dispose();
+      core = fake((dir = mkdtempSync(join(tmpdir(), "ducter-words-"))));
+    }
+  });
+
+  test("a home that goes just as it accepts Ducter's own word under a Stop: it still waits", () => {
+    const e = (seq: number, body: object) => ({ seq, kind: "task_event", body: { taskId: ID, ...body } }) as unknown as LogEvent;
+    const stop = e(1, { role: "system", from: "runner", raw: { stands: true } });
+    const watch = e(2, { role: "user", from: "ducter", text: "W1", raw: { delivered: "turn", owed: true } });
+    const mine = e(3, { role: "user", from: "user", text: "W2", raw: { delivered: "turn", owed: true } });
+    const holds = (x: LogEvent[]) => ((o) => [o.stands, o.owed.map((w) => !!w.waits)])(owedFrom(x));
+    expect(holds([stop, watch])).toEqual([true, [true]]);
+    expect(holds([stop, watch, mine])).toEqual([false, [false, false]]);
+    expect(holds([watch, stop])).toEqual([true, [true]]);
+  });
+
+  test("a job of the agent's own that ends after a Stop starts nothing, and Ducter doesn't ask for a report", async () => {
+    const a = new Agent();
+    const r = await open(a);
+    await r.interrupt(ID);
+    const turns = a.read.length;
+    a.last.own();
+    await Bun.sleep(10);
+    await rest(a);
+    expect([a.read.length - turns, a.last.turn]).toEqual([0, false]);
+    expect(owedFrom(core.events as LogEvent[]).owed).toEqual([]); // nor later
+    await r.dispose();
+  });
+
+  for (const lag of [0, 30])
+    test(`a Stop just after a turn the agent began by itself, its end ${lag} ms on its way: no turn follows`, async () => {
+      const a = new Agent();
+      const r = await open(a);
+      await rest(a);
+      await r.send(ID, "go", undefined, "user");
+      a.last.end();
+      await Bun.sleep(10);
+      await rest(a);
+      core.tasks.setState(ID, "working", "hot");
+      a.last.own();
+      await Bun.sleep(10);
+      a.lag = lag;
+      const turns = a.read.length;
+      a.last.end();
+      await r.interrupt(ID);
+      await Bun.sleep(150);
+      expect([a.read.length - turns, a.last.turn, core.tasks.get(ID)!.attention]).toEqual([0, false, "blocked"]);
+      a.lag = 0;
+      await r.dispose();
+    });
+
+  for (const [fails, quick] of [["first", 2], ["first", 1], ["second", 2], ["second", 1], ["both", 2]] as const)
+    test(`Stop pressed twice, and the ${fails} doesn't get there (${quick === 1 ? "in the order asked" : "the second is quicker"})`, async () => {
+      const a = new Agent();
+      a.drops = true;
+      const r = await open(a);
+      await r.send(ID, "W1", undefined, "ducter"); // in the turn, unread
+      const s = a.last;
+      const real = s.interrupt.bind(s);
+      let n = 0;
+      s.interrupt = async () => {
+        const i = ++n;
+        await Bun.sleep(i === quick ? 5 : 20);
+        if (fails === "both" || (fails === "first") === (i === 1)) throw new Error("vps is not connected");
+        return real();
+      };
+      const got = await Promise.allSettled([r.interrupt(ID), r.interrupt(ID)]);
+      expect(got.map((x) => x.status)).toEqual([fails === "second" ? "fulfilled" : "rejected", fails === "first" ? "fulfilled" : "rejected"]);
+      s.interrupt = real;
+      await rest(a), await rest(a);
+      expect(heard(a, "W1")).toHaveLength(fails === "both" ? 1 : 0);
+      if (fails !== "both") await r.send(ID, "W2", undefined, "user"), await rest(a), expect(heard(a, "W1")).toHaveLength(1);
+      await r.dispose();
+    });
+
+  test("what the person held for after the turn, older than a word of Ducter's: said before it, after a restart too", async () => {
+    const a = new Agent();
+    a.steer = false;
+    const r = await open(a);
+    await r.send(ID, "W1", undefined, "user", "c1"); // held
+    await r.send(ID, "W2", undefined, "ducter");
+    await r.interrupt(ID);
+    a.slow = true;
+    await r.send(ID, "W3", undefined, "user", "c3"); // W1 is on the Log only now, after W2
+    a.last.exit(KILLED);
+    const r2 = await restart(r, a);
+    a.slow = false;
+    await r2.send(ID, "W4", undefined, "user", "c4");
+    for (let i = 0; i < 4; i++) await rest(a);
+    const all = a.read.join("\n");
+    const at = ["W1", "W2", "W3", "W4"].map((w) => all.indexOf(w));
+    expect(at).toEqual([...at].sort((x, y) => x - y));
+    expect(at[0]).toBeGreaterThan(-1);
+    await r2.dispose();
+  });
+
+  test("its own stop (a time limit) stops the turn, but Ducter's next words may go", async () => {
+    const a = new Agent();
+    const r = await open(a);
+    await r.interrupt(ID, { own: true });
+    await r.send(ID, "W1", undefined, "ducter");
+    await waitFor(() => heard(a, "W1").length === 1, "said");
+    await r.dispose();
+  });
+});
+
+describe("an ACP agent's question for a permission", () => {
+  const opened = async (mode: string) => {
+    const { acpStart } = await import("../src/acp.ts");
+    let s!: import("../src/acp.ts").AcpSession;
+    const port: HarnessPort = {
+      start: async () => (s = await acpStart({ command: process.execPath, args: ["run", join(import.meta.dir, "fixtures/fake-acp-agent.ts"), mode], cwd: dir, prefer: "v2", fallback: true, env: {}, mcp: [], pluginName: "Fake agent", startTimeoutMs: 5_000 })),
+      available: async () => [],
+    };
+    const r = home( { harness: port, newId: () => ID, parkIdleMs: 0 });
+    await r.openTask({ persona: "p1", title: "t", brief: "b", place: { kind: "none" } });
+    await r.whenStarted(ID);
+    await waitFor(() => s.pendingPermission() && core.tasks.get(ID)!.attention === "needs_you", "asked");
+    return { r, s };
+  };
+  const says = () => steps().filter((e) => e.body.role === "assistant").map((e) => e.body.text).join("\n");
+
+  test("Ducter's own words don't answer it; the person's that are no option cancel it, and are the next turn", async () => {
+    const { r, s } = await opened("permission-once");
+    await r.send(ID, "W0", undefined, "ducter");
+    expect(s.pendingPermission()).toBeDefined();
+    await r.send(ID, "W1 use the other folder", undefined, "user", "c1");
+    await waitFor(() => !s.busy() && says().includes("from the fake agent."), "the next turn");
+    expect(says()).toContain("Cancelled.");
+    await waitFor(() => !owedFrom(core.events as LogEvent[]).owed.length, "all of it said");
+    await r.dispose();
+  });
+
+  test("a Stop cancels it, and nothing runs until the next words", async () => {
+    const { r, s } = await opened("permission-once");
+    core.log.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId: "d1", taskId: ID, question: "Run a command" } } as never); // as core asks it
+    await r.send(ID, "W0", undefined, "ducter");
+    await r.interrupt(ID);
+    await waitFor(() => !s.busy(), "over");
+    await Bun.sleep(50);
+    expect([s.pendingPermission(), s.busy(), core.tasks.get(ID)!.attention]).toEqual([undefined, false, "blocked"]);
+    expect(core.tasks.get(ID)!.pendingDecisionId).toBeUndefined();
+    expect(owedFrom(core.events as LogEvent[]).owed.map((o) => o.text)).toEqual(["W0"]);
+    await r.dispose();
+  });
+});
+
 // ---------- all of it at random ----------
 
 function dice(seed: number) {
@@ -1489,10 +1803,24 @@ function check(a: Agent, accepted: string[], refused: string[], why: string, per
 }
 
 /** `DUCTER_WORDS_SEEDS=101-200` runs those; a seed that fails prints its Log. */
-const [FIRST, LAST] = ((s) => [s[0]!, s[1] ?? s[0]!])((process.env.DUCTER_WORDS_SEEDS ?? "1-12").split("-").map(Number)) as [number, number];
+const SEEDS = ((s) => (s ? Array.from({ length: (s[1] ?? s[0]!) - s[0]! + 1 }, (_, i) => s[0]! + i) : [
+  ...Array.from({ length: 12 }, (_, i) => i + 1),
+  842, // an After message said behind newer words, after a Stop
+  1000, // a word quoted in a moved task's record counted as read
+  835, // held for after a turn whose process dies with the task done meanwhile
+  1433, // asked, the home restarts, that session dies before it is asked again: it may have had them
+  1437, 1811, // a second Stop that fails lets go of what the first one holds
+  1878, // the end of the turn before, on its way as the next one's words are taken
+  1969, // asked again after the link was down, with a newer word: the first echo is the first word's
+  294, // words given back in the order they were given, whoever has them
+  1078, // a home that stopped says nothing of a move it had under way
+  95, // a home that stopped opens no session
+  947, // a resume that failed after another start took its place says nothing
+  1051, // a Stop just after the agent's own turn, undone by the ask for a report
+]))(process.env.DUCTER_WORDS_SEEDS?.split("-").map(Number));
 for (const kind of ["here", "there"] as const)
   test(`any order of words, deaths, restarts${kind === "there" ? ", link drops" : ""}: nothing lost, doubled or out of order (${kind})`, async () => {
-    for (let seed = FIRST; seed <= LAST; seed++) {
+    for (const seed of SEEDS) {
       rmSync(dir, { recursive: true, force: true });
       dir = mkdtempSync(join(tmpdir(), "ducter-words-"));
       core = fake(dir);
@@ -1509,7 +1837,7 @@ for (const kind of ["here", "there"] as const)
       const early = kind === "here" && roll(3) === 0; // the first things happen while it still opens
       a.opening = early ? 15 : 0;
       const w = kind === "there" ? await there(a, o) : undefined;
-      let r = w ? w.runner() : early ? createRunner(core, { harness: a, newId: () => ID, parkIdleMs: 0, ...o }) : await open(a, o);
+      let r = w ? w.runner() : early ? home( { harness: a, newId: () => ID, parkIdleMs: 0, ...o }) : await open(a, o);
       const log: string[] = early ? ["(opening)"] : [];
       if (early) {
         void r.openTask({ persona: "p1", title: "t", brief: "b", place: { kind: "none" } });
@@ -1528,6 +1856,9 @@ for (const kind of ["here", "there"] as const)
       let stopped = new Set<string>();
       /** What was cancelled, or over, with them waiting: let go of, on record. */
       const letGone = () => new Set(said("letGo").map((n) => (core.events.find((e) => e.seq === n)!.body as Bodies["task_event"]).text!));
+      /** Words nobody asked of the task: under a Stop they wait. */
+      const byItself = new Set<string>();
+      const standing = () => owedFrom(core.events as LogEvent[]).stands;
       const unheard = () => accepted.filter((x) => !refused.includes(x) && !letGone().has(x) && !heard(a, x).length);
       /** Nothing more is asked and its turns end: what is true then of its card and of every word. */
       const settles = async () => {
@@ -1546,7 +1877,7 @@ for (const kind of ["here", "there"] as const)
           wrong = {
             idle: c.attention === "working" && !a.last.turn && !a.last.waiting.length ? "its card says working and nothing runs" : "",
             unseen: left.filter((x) => !seen.includes(x)),
-            stuck: ["failed", "done", "dropped"].includes(c.attention) ? [] : left.filter((x) => !stopped.has(x)),
+            stuck: ["failed", "done", "dropped"].includes(c.attention) ? [] : left.filter((x) => !stopped.has(x) && !(byItself.has(x) && standing())),
           };
           ok = Object.values(wrong).every((v) => !v.length) ? ok + 1 : 0;
           if (a.last.state === "mute") return;
@@ -1567,12 +1898,15 @@ for (const kind of ["here", "there"] as const)
           const from = (["user", "partner", "ducter"] as const)[roll(3)]!;
           log.push(`${from} ${name}`);
           // A queued order: the person's After this is held apart by design (D325), so only plain words here.
-          const p = r.send(ID, name, undefined, from, name, undefined, from === "partner" && roll(2) ? { keep: true } : undefined);
+          const told = from === "partner" && !!roll(2); // a chat's words passed on, not the partner's own
+          const asks = from === "user" || (from === "partner" && !told);
+          const p = r.send(ID, name, undefined, from, name, undefined, from === "partner" ? (told ? { keep: true } : { conversation: true }) : undefined);
           const mine = { name, from, open: true };
           asking.push(mine);
           pending.push(p.catch(() => void (mine.open && refused.push(name))).finally(() => (mine.open = false)));
           budget += 2;
-          stopped = new Set();
+          if (asks) stopped = new Set();
+          else byItself.add(name);
           accepted.push(name);
           if (from === "user") persons.add(name);
           if (roll(2)) await p.catch(() => {});
@@ -1595,7 +1929,8 @@ for (const kind of ["here", "there"] as const)
           if (roll(4) === 0) a.unreachable = true;
           log.push(a.unreachable ? "Stop that doesn't get there" : "Stop"), deaths++;
           const before = new Set(accepted);
-          const p = r.interrupt(ID).then(() => (stopped = before), () => {});
+          const by = r;
+          const p = r.interrupt(ID).then(() => void (by === r && (stopped = before)), () => {}); // not one a home that is gone still had on its way
           if (roll(2)) await p;
           else await Promise.race([p, Bun.sleep(0)]), pending.push(p);
         } else if (op === 16) {
@@ -1631,6 +1966,8 @@ for (const kind of ["here", "there"] as const)
           if (!(await r.interrupt(ID).then(() => true, () => false))) continue;
           stopped = before;
           await Bun.sleep(1);
+          // Nor does what Ducter says by itself start it again.
+          if (i % 2 && standing()) accepted.push(name), byItself.add(name), await r.send(ID, name, undefined, "ducter", name);
           const waits = unheard();
           const turns = a.read.length;
           await settles().catch(fails);
@@ -1660,15 +1997,16 @@ for (const kind of ["here", "there"] as const)
       up = true;
       a.hang = a.loses = a.unreachable = false;
       a.dies = a.stillborn = 0;
+      persons.add(`<W${seed}.last>`);
       accepted.push(`<W${seed}.last>`); // a session nobody hears from is noticed by the next words
-      pending.push(r.send(ID, `<W${seed}.last>`, undefined, "ducter"));
+      pending.push(r.send(ID, `<W${seed}.last>`, undefined, "user", `<W${seed}.last>`));
       await Promise.race([Promise.all(pending), Bun.sleep(3000)]);
       // It goes on working until nothing is left to hear.
       for (let quiet = 0, n = -1, t0 = Date.now(); quiet < 6 && Date.now() - t0 < 5000; ) {
         await Bun.sleep(5);
         a.last.end();
         // Its card says it couldn't carry on: the one way on is the person's Try again.
-        if (core.tasks.get(ID)?.attention === "failed" && !a.last.turn) (budget += 2), await r.reopen!(ID).catch(() => {});
+        if (core.tasks.get(ID)?.attention === "failed" && (!a.last.turn || a.last.state !== "live")) (budget += 2), await r.reopen!(ID).catch(() => {});
         const waits = unheard().length > 0; // up to the time above
         quiet = !waits && a.read.length === n && !a.last.waiting.length && a.last.state === "live" ? quiet + 1 : 0;
         n = a.read.length;
@@ -1688,7 +2026,7 @@ for (const kind of ["here", "there"] as const)
       }
       w ? await w.close() : await r.dispose();
     }
-  }, 60_000 + (LAST - FIRST) * 3000);
+  }, 60_000 + SEEDS.length * 3000);
 
 test("the note that it may have had them is said only when it may: never after a start that failed, again once a session opened (D1155)", () => {
   const e = (seq: number, raw: object, text?: string) => ({ seq, kind: "task_event", body: { taskId: ID, role: text ? "user" : "system", from: text ? "user" : "runner", ...(text ? { text } : {}), raw } }) as unknown as LogEvent;

@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { scriptedRuntime } from "@botiverse/oar/testing";
-import { heardError, isGone, NO_SESSION, saidError, SessionGoneError } from "@ducter/protocol/src/internal.ts";
+import { heardError, isGone, isNotNow, NO_SESSION, NotNowError, saidError, SessionGoneError } from "@ducter/protocol/src/internal.ts";
 import { createOarHarnessPort, createWorkerHost } from "../src/index.ts";
 import { Normalizer } from "../src/normalize.ts";
 
@@ -26,7 +26,7 @@ test("OAR's rejection code says whether the session is over or only this input i
   expect(isGone(busy)).toBe(false);
   release();
   await s.close();
-  for (const mode of ["turn", "steer", "queue"] as const) expect(isGone(await thrown(s.send("third", mode)))).toBe(true);
+  for (const mode of ["turn", "steer"] as const) expect(isGone(await thrown(s.send("third", mode)))).toBe(true);
 });
 
 test("a computer that has no such session says it as a type, on the wire too; one from before says it in its own words", async () => {
@@ -39,6 +39,8 @@ test("a computer that has no such session says it as a type, on the wire too; on
   expect(isGone(heardError({ error: "prompt rejected: busy" }))).toBe(false);
   expect(saidError(new Error("x"))).toEqual({ ok: false, error: "x" });
   expect(saidError(new SessionGoneError("x"))).toEqual({ ok: false, error: "x", gone: true });
+  // "Not into this turn" too: the words are still the home's.
+  expect(isNotNow(heardError(saidError(new NotNowError("x"))))).toBe(true);
 });
 
 test("an input the agent hands back (dropped by a Stop, or refused) is named by its id", () => {

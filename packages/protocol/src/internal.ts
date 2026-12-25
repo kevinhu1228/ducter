@@ -1194,7 +1194,12 @@ export class SessionGoneError extends Error {
 }
 export const isGone = (err: unknown): boolean => (err as { gone?: unknown } | undefined)?.gone === true;
 /** An error as a `res` frame says it, and back. */
-export const saidError = (err: unknown): { ok: false; error: string; gone?: true } => ({ ok: false, error: err instanceof Error ? err.message : String(err), ...(isGone(err) ? { gone: true as const } : {}) });
+/** D1155: the running turn can't take words now; nothing was kept of them, and they are its next turn. */
+export class NotNowError extends Error {
+  readonly notNow = true;
+}
+export const isNotNow = (err: unknown): boolean => (err as { notNow?: unknown } | undefined)?.notNow === true;
+export const saidError = (err: unknown): { ok: false; error: string; gone?: true; notNow?: true } => ({ ok: false, error: err instanceof Error ? err.message : String(err), ...(isGone(err) ? { gone: true as const } : {}), ...(isNotNow(err) ? { notNow: true as const } : {}) });
 /** What a session host answers for a key it doesn't hold. */
 export const NO_SESSION = "no such session on this worker (it may have restarted)";
 /** What OAR's rejections of an ended session read as, word for word, from a process older than D1155. */
@@ -1205,8 +1210,9 @@ export class UnansweredError extends Error {
 }
 export const isUnanswered = (err: unknown): boolean => (err as { unanswered?: unknown } | undefined)?.unanswered === true;
 /** A computer whose Ducter is older than D1155 says it only with those words. */
-export const heardError = (f: { error?: unknown; gone?: unknown }): Error => {
+export const heardError = (f: { error?: unknown; gone?: unknown; notNow?: unknown }): Error => {
   const words = String(f.error ?? "failed");
+  if (f.notNow === true) return new NotNowError(words);
   return f.gone === true || words === NO_SESSION || OLD_GONE.has(words) ? new SessionGoneError(words) : new Error(words);
 };
 
@@ -1226,6 +1232,8 @@ export interface SendTaken {
   took?: number[];
   /** Events of before that nobody has read yet: a turn's end among them never heard these words. */
   behind?: number;
+  /** The same as the number of an event in its computer's journal, where it counts them. */
+  since?: number;
 }
 
 export interface HarnessSession {
@@ -1236,10 +1244,14 @@ export interface HarnessSession {
   // files on the home; a worker's session gets their bytes and writes them on its side. D259:
   // files are named in the text; `files` only lets a worker's session bring them across. D325:
   // `inputId` (a UUID) is OAR's input id; the agent's echo of the words names it where it keeps one.
-  send(text: string, mode?: "turn" | "steer" | "queue", images?: SendImage[], files?: SendFile[], inputId?: string, once?: SendOnce): Promise<void | SendTaken>;
+  // D1155: "steer" is into the turn that runs, now; where the agent can't take it now it rejects with
+  // NotNowError and nothing was kept. Ducter never leaves words in an agent's own queue: they wait in the task's.
+  send(text: string, mode?: "turn" | "steer", images?: SendImage[], files?: SendFile[], inputId?: string, once?: SendOnce): Promise<void | SendTaken>;
   interrupt(): Promise<void>;
   close(): Promise<void>;
   events(): AsyncIterable<HarnessEvent>;
+  /** D1155: whether its process is known to have ended though its stream never said so. Asked while words wait for its turn. */
+  gone?(): Promise<boolean>;
   /** D282: the agent's own manual compaction, where the runtime has one (Codex through OAR). */
   compact?(): Promise<void>;
   /**
@@ -1398,7 +1410,8 @@ export interface Runner {
   // D325: the person's held words (TaskCard.held): change one, take it back, or say it now.
   // Throws when that id is no longer held (it already went).
   held?(taskId: string, id: string, op: "edit" | "drop" | "now", text?: string): Promise<{ delivered?: Delivery }>;
-  interrupt(taskId: string): Promise<void>;
+  // own (D1155): Ducter's own stop (a budget, a time limit), not the person's: the next words of anyone end it.
+  interrupt(taskId: string, opts?: { own?: true }): Promise<void>;
   // Optional (D521): stop one of the task's background jobs (TaskCard.background) through its agent's own stop.
   stopBackground?(taskId: string, jobId: string): Promise<{ ok: boolean; message?: string }>;
   // Optional: resume (or start) a finished/dropped task's session and tell it to carry on.

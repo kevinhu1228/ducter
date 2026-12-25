@@ -5485,6 +5485,9 @@ all, Add a folder and Share, and now carry the shared 关闭. Owed: the walk its
   nobody's before the runner takes them up (`core/src/workers.ts`, `ORPHAN_WAIT_MS`): the task resumes by its
   id, but a turn that was still running there is cut. INFERRED from the code, not reproduced. *Fix:* the home
   leaves out the keys in `session_links`. *Trigger:* one running turn lost so.
+- [ ] **A person's words in a chat thread, passed on to a stopped task** (`tellTask` in `core/src/core.ts`), reach
+  the runner as Ducter's own (`from: "partner"`, `keep`), so they wait with the hold until someone asks in
+  Ducter or the partner does. *Fix:* the door says whose words they are. *Trigger:* one thread left waiting so.
 - [ ] **A routine's round and a home that stops in the same moment.** The round's words may be said by the
   recovered queue while the routine opens a fresh task for it. *Trigger:* one double round in a Log.
 - [ ] **Read a week of a home's Log** for `undelivered`, `handedBack` and `again` lines against the 618 of before.

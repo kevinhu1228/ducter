@@ -213,7 +213,7 @@ test("words waiting for Stop reach the next session once without emitting a fail
   const taskId = await open();
   const first = await liveTurn(taskId);
   await runner.interrupt(taskId);
-  expect(await runner.send(taskId, "Check the tests")).toEqual({ delivered: "queued" });
+  expect(await runner.send(taskId, "Check the tests", undefined, "partner", undefined, undefined, { conversation: true })).toEqual({ delivered: "queued" });
   first.exit(143);
   await tick();
   expect(states(taskId).some(state => state.attention === "failed")).toBe(false);

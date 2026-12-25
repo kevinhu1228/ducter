@@ -23,7 +23,7 @@ import { CURSOR_SDK_VERSION } from "@ducter/protocol/src/cursor.ts";
 import { readEnvFile, readKeys } from "@ducter/protocol/src/keys.ts";
 import { accountEnv } from "@ducter/protocol/src/accounts.ts";
 import { CLAUDE_SWITCHES, DSH_PROFILE, HARNESS_FACTS, PI_READ_ONLY_TOOLS, liveModels, modelForWindow, parseCodexCatalog, windowKnobs } from "@ducter/protocol/src/harness-facts.ts";
-import { SessionGoneError } from "@ducter/protocol/src/internal.ts";
+import { NotNowError, SessionGoneError } from "@ducter/protocol/src/internal.ts";
 import type { HarnessEvent, HarnessPort, HarnessSession, ListedModel, NativeEntry, OpenStep, SessionSpec } from "@ducter/protocol/src/internal.ts";
 import type { Runtime, Session, SessionOptions, McpServer } from "@botiverse/oar/browser";
 import { Normalizer } from "./normalize.ts";
@@ -1565,6 +1565,8 @@ export function tuneOf(was: SessionOptions, will: SessionOptions): { model?: str
 }
 
 /** D1155: OAR's rejection codes (contracts/records.d.ts) that mean no input of this session will ever be taken. */
+/** OAR's codes for "not into this turn, or it is just over": the words are the next turn. */
+const NOT_NOW: ReadonlySet<string> = new Set(["unsupported", "no_active_turn", "busy"]);
 const SESSION_OVER: ReadonlySet<string> = new Set(["runtime_exited", "disposed", "session_released", "session_not_found"]);
 
 function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { lead?: string; turnEnded?: () => void; servers?: string[] } = {}): HarnessSessionExt {
@@ -1669,6 +1671,7 @@ function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { 
       const st = s.status().value;
       return st.kind === "running" || st.pendingPrompt != null;
     },
+    gone: async () => ended,
     backgroundLive: () => (ended ? 0 : normalizer.backgroundLive()),
     announced: () => (ended ? undefined : announced),
     async send(text, mode = "turn", pics, _files, inputId) {
@@ -1683,12 +1686,11 @@ function wrapSession(s: Session, preamble?: string, harness?: HarnessId, mem: { 
       if (mode === "turn") {
         reject("prompt", await s.prompt(input, o));
       } else if (mode === "steer") {
-        // A steer at a cursor takes no images: they go with the next turn instead (OAR rejects them there).
-        const r = await s.steerOrQueue(input, o);
-        if (r.landed === "rejected") throw refused("steer", r);
-      } else {
-        reject("queue", await s.queue(input, o));
-      }
+        // Never OAR's queue (D1155). A steer at a cursor takes no images: they go with the next turn instead.
+        const r = s.steer ? await s.steer(input, o) : { kind: "rejected", code: "unsupported", reason: "it takes nothing in the middle of a turn" };
+        if (r.kind === "rejected" && NOT_NOW.has(r.code)) throw new NotNowError(`steer rejected: ${r.reason}`);
+        reject("steer", r);
+      } else throw new NotNowError(`no such way to send: ${String(mode)}`);
       return { behind: mode === "turn" ? before : buf.length + reading };
     },
     async interrupt() {

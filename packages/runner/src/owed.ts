@@ -8,7 +8,8 @@
 //   handedBack  its session ended, or its turn was stopped, before it read them
 //   unsent   no session could be opened, so the agent never saw them (until the next one opens, `open`)
 //   waits    the person's Stop holds them: they go with the next words, never by themselves
-//   goOn     it holds them no longer: those next words came, or the Stop couldn't be made
+//   goOn     it holds them no longer: the person's or the partner's next words came, or the Stop couldn't be made
+//   stands   whether such a Stop stands: then what Ducter says by itself waits with them
 //   line     their order, where it isn't the Log's
 //   letGo    they won't be sent: their sender heard the error, or the task is over
 // So the queue is never kept anywhere else: it is what the Log says after a restart.
@@ -52,6 +53,10 @@ export interface Owed {
   waits?: boolean;
   /** Said into a running turn with no answer in time: its session's next turn, unless its echo or that answer comes. */
   late?: boolean;
+  /** The running turn wouldn't take it: the next one. */
+  later?: boolean;
+  /** Its computer's Ducter can't say whether the turn that ended had it (before D1155). */
+  vague?: boolean;
   /** Its refusal by a session at work was said. */
   told?: boolean;
   /** What its sender hears. */
@@ -69,18 +74,22 @@ export const inLineOrder = (a: Owed, b: Owed): number => (a.at ?? a.seq) - (b.at
 /** The words of several messages as one turn, in order. */
 export const wordsOf = (batch: readonly Owed[]): string => batch.map((o) => (o.maybe && o.text.trim() ? slashKeepsFirst(o.text, MAYBE_HAD) : o.text)).filter((s) => s.trim()).join("\n\n");
 
+/** Somebody asks for it: the person, their answer to a card, or the partner's own words to the task. Not what Ducter says by itself. */
+export const asksIt = (o: { from?: string; answer?: boolean; conversation?: boolean }): boolean => o.from === "user" || !!o.answer || !!o.conversation;
+
 /** The keys of the lines above: what a home that starts looks for (runner RECOVERY_KEYS). */
-export const OWED_KEYS = ["owed", "carried", "handedBack", "unsent", "open", "letGo", "settled", "heard", "waits", "goOn", "line"] as const;
+export const OWED_KEYS = ["owed", "carried", "handedBack", "unsent", "open", "letGo", "settled", "heard", "waits", "goOn", "stands", "line"] as const;
 
 /** One task's accepted words from its Log lines (those with an OWED_KEYS key), oldest first. */
-export function owedFrom(events: readonly LogEvent[]): { owed: Owed[]; unread: Owed[] } {
+export function owedFrom(events: readonly LogEvent[]): { owed: Owed[]; unread: Owed[]; stands: boolean } {
+  let stands = false;
   const owed = new Map<number, Owed>();
   const unread = new Map<number, Owed>();
   const all = new Map<number, Owed>();
   for (const e of events) {
     if (e.kind !== "task_event") continue;
     const b = e.body as Bodies["task_event"];
-    const raw = b.raw as { owed?: unknown; whole?: string; delivered?: string; answer?: boolean; carried?: unknown; unread?: unknown; since?: unknown; handedBack?: unknown; unsent?: unknown; open?: unknown; letGo?: unknown; read?: unknown; settled?: unknown; waits?: unknown; goOn?: unknown; line?: unknown; opens?: unknown } | undefined;
+    const raw = b.raw as { owed?: unknown; whole?: string; delivered?: string; answer?: boolean; carried?: unknown; unread?: unknown; since?: unknown; handedBack?: unknown; unsent?: unknown; open?: unknown; letGo?: unknown; read?: unknown; settled?: unknown; waits?: unknown; goOn?: unknown; stands?: unknown; line?: unknown; opens?: unknown } | undefined;
     if (!raw || typeof raw !== "object") continue;
     if (b.role === "user" && raw.owed === true) {
       const o: Owed = {
@@ -106,10 +115,20 @@ export function owedFrom(events: readonly LogEvent[]): { owed: Owed[]; unread: O
     if (raw.open) for (const o of owed.values()) o.maybe = true;
     // `settled` is also D633's note of a merged pull request, never a list.
     for (const s of [...seqs(raw.read), ...seqs(raw.settled)]) owed.delete(s), unread.delete(s);
+    if (typeof raw.stands === "boolean") {
+      // Every word given by then, the ones still at the door too; and ended, every one.
+      stands = raw.stands;
+      for (const o of [...owed.values(), ...unread.values()]) o.waits = stands || undefined;
+    }
     for (const s of seqs(raw.waits)) if (all.has(s)) all.get(s)!.waits = true;
     for (const s of seqs(raw.goOn)) if (all.has(s)) all.get(s)!.waits = undefined;
     for (const s of seqs(raw.letGo)) owed.delete(s), unread.delete(s);
   }
+  // A home that went between accepting a word and saying what the hold makes of it: what somebody asked ends it, the rest waits.
+  if (stands) {
+    if ([...owed.values()].some((o) => !o.waits && asksIt(o))) stands = false;
+    for (const o of [...owed.values(), ...unread.values()]) o.waits = stands || undefined;
+  }
   const inOrder = (m: Map<number, Owed>) => [...m.values()].sort(inLineOrder);
-  return { owed: inOrder(owed), unread: inOrder(unread) };
+  return { owed: inOrder(owed), unread: inOrder(unread), stands };
 }

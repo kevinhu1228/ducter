@@ -1331,7 +1331,7 @@ export function createRoutines(opts: {
         const { taskId } = s.running;
         const w = words(W, langOfText(s.r.name));
         log.append({ stream: `task:${taskId}`, origin: "system", kind: "subject_info", body: { taskId, text: fill(w.budgetStop, { name: s.r.name, cap: tokensWords(cap) }) } });
-        void opts.runner()?.interrupt(taskId).catch(() => {});
+        void opts.runner()?.interrupt(taskId, { own: true }).catch(() => {});
         finishRun(s, "failed", e.seq, "budget", { noRetry: true, counts: false });
       }
     } else if (e.kind === "read_receipt") {
