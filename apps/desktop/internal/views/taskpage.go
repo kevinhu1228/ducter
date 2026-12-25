@@ -1433,6 +1433,7 @@ func (a *App) taskHeadCompact(c *ui.Context, task *store.Task, m *taskMemo) {
 		// D542: the line under the title on the page's own left edge, as the web's.
 		ui.Column(c.Key("headmeta")).Gap(t.S2).MinWidth(0).Children(func() {
 			a.taskStanding(c, task)
+			a.followStrip(c, task) // D1153
 			// issue #343: an ACP plugin agent says in plain words what it can't do, under whose
 			// line it is (the web's TaskMeta has the same line).
 			if note := a.acpNote(task); note != "" {

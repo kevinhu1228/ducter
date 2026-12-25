@@ -94,6 +94,9 @@ type onHandState struct {
 	tbl tableState
 	// D966: the sidebar (sidebar.go).
 	sb sidebarState
+
+	// autosPaused (D1153): the Auto page's paused ones are unfolded.
+	autosPaused bool
 }
 
 // latestStep is the task's latest step or words: the newest one this Mac

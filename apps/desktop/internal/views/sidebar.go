@@ -585,10 +585,9 @@ func (a *App) sidebarTop(c *ui.Context, b store.Board) {
 		if a.sidebarPlace(c, sbAll, a.L.T("onhand.all"), n, "⌘2", func(ink ui.Color) { a.glyph(c, 18, drawOnHand(ink)) }) {
 			a.goAllTasks()
 		}
-		if n := a.ongoingCount(); n > 0 || a.S.OnHand != nil && len(a.S.OnHand.Keeps) > 0 {
-			if a.sidebarPlace(c, sbAuto, "Auto", n, "", func(ui.Color) { a.keepMark(c, "auto", "on", 20) }) {
-				a.OpenOngoing()
-			}
+		// Always there, so its page is found with none on it too (D1153); its number is how many are on duty.
+		if a.sidebarPlace(c, sbAuto, a.L.T("keep.section"), a.ongoingCount(), "", func(ui.Color) { a.keepMark(c, "auto", "on", 20) }) {
+			a.OpenOngoing()
 		}
 	})
 }

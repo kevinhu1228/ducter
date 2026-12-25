@@ -130,7 +130,8 @@ import { DidSheet } from "./did.tsx";
 import { PinsSheet, PinStrip } from "./pins.tsx";
 import { ConvFindSheet } from "./conv-find.tsx";
 import { AppCardView, AppRefGlyph, appNameNow, AppSheet, openApp, openShelf, ShelfCard } from "./apps.tsx";
-import { closeKeep, K, KeepReceipt, openKeep } from "./keep.tsx";
+import { FollowStrip } from "./auto-roster.tsx";
+import { K, KeepReceipt, keepUp, openKeep } from "./keep.tsx";
 import { AppsShelf, PinnedApps } from "./apps-shelf.tsx";
 import { PileSheet } from "./pile.tsx";
 import { HandSheet, PlanCard, ReviewSheet, SetCard } from "./handover.tsx";
@@ -3256,7 +3257,7 @@ export function OnHand() {
   // D216: the one list, as the phone or beside the conversation.
   return (
     <>
-      <Top back={t("nav.back")} plus={!K.open} level={t("onhand.title")} up={K.open ? { label: t("onhand.title"), go: closeKeep } : undefined} />
+      <Top back={t("nav.back")} plus={!K.open} level={t("onhand.title")} up={K.open ? keepUp() : undefined} />
       {!K.open && <LooksRow />}
       <main class="scroll" style={{ gap: 16 }}>
         {/* D1121: with the ways of looking under the bar, they say where this is; the title is read out only. */}
@@ -3849,6 +3850,8 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
           </div>
           {headline && <p class="headline">{headline}</p>}
         </div>
+        {/* D1153: a task that comes back in rounds: its rhythm, its rounds, and its pause. */}
+        <FollowStrip task={task} />
         {/* D426: the things of a many-things message this task does, each with its mark. */}
         <TaskAsks id={id} />
         {(detail || watchable || phoning) && (

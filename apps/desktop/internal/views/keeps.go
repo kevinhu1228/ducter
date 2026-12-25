@@ -29,11 +29,13 @@ const keepTwoColMin = 820
 // keepState is the Keep whose page is open ("" the list) and the page's own
 // state.
 type keepState struct {
-	open    string
-	stop    bool
-	said    string
-	askedAt time.Time
-	sig     string
+	open string
+	// fromAutos (D1153): opened from the Auto page, so going up returns there.
+	fromAutos bool
+	stop      bool
+	said      string
+	askedAt   time.Time
+	sig       string
 	// The page's ask in flight, and whether the home has answered this page since it opened: one
 	// ask at a time, because a far home answers a second or more later (an ask every 1.5 s piled
 	// up page after page on a slow link).
@@ -61,7 +63,8 @@ type keepState struct {
 
 // openKeep opens a Keep's page in On hand's place and asks the home for it.
 func (a *App) openKeep(id string) {
-	a.oh.keep = keepState{open: id, askedAt: time.Now()}
+	from := a.Route == RouteOnHand && (a.oh.keep.open == autosID || a.oh.keep.fromAutos)
+	a.oh.keep = keepState{open: id, askedAt: time.Now(), fromAutos: from}
 	// D620: a URL the home showed once is not shown again when the page is opened anew; the
 	// fresh keep_result carries one only if the home still had a reveal for it.
 	if p := a.S.KeepPages[id]; p != nil && p.Bell != nil {
@@ -677,6 +680,11 @@ func (a *App) keepSheetByID(id string) *protocol.KeepSheet {
 			return &a.S.OnHand.Keeps[i]
 		}
 	}
+	for i := range a.S.Follows { // D1153: a task's rounds have the same page
+		if a.S.Follows[i].ID == id {
+			return &a.S.Follows[i]
+		}
+	}
 	return nil
 }
 
@@ -685,6 +693,10 @@ func (a *App) keepSheetByID(id string) *protocol.KeepSheet {
 func (a *App) keepPage(c *ui.Context, w float32) {
 	t := a.T
 	ks := &a.oh.keep
+	if ks.open == autosID { // D1153
+		a.autosPage(c, w)
+		return
+	}
 	sheet := a.keepSheetByID(ks.open)
 	k := a.S.KeepPages[ks.open]
 	// The page follows On hand: asked again when its sheet changed, one ask at a time; an ask
@@ -744,7 +756,11 @@ func (a *App) keepMain(c *ui.Context, k *protocol.KeepPage, w float32) {
 	ui.Row(c.Key("ph")).Gap(18).AlignItems(ui.Start).Margin(0, 0, 12, 0).Children(func() {
 		a.keepMark(c, "page", k.Life, 64)
 		ui.Column(c.Key("tx")).Gap(2).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-			uiText(c.Key("kick"), a.L.T("keep.kicker", a.ownerName(k.Persona))).FontSize(t.SM).FontWeight(600).TextColor(t.InkMuted)
+			kick := a.L.T("keep.kicker", a.ownerName(k.Persona))
+			if !k.IsAuto() {
+				kick = a.L.T("auto.follow.kicker")
+			}
+			uiText(c.Key("kick"), kick).FontSize(t.SM).FontWeight(600).TextColor(t.InkMuted)
 			uiText(c.Key("title"), noOrphan(k.Title)).FontSize(t.XXL).FontWeight(800).TextColor(t.Ink).LineHeight(1.2).Margin(2, 0, 8, 0)
 			ui.Row(c.Key("life")).Gap(8).Wrap().Children(func() {
 				life := tagPlain

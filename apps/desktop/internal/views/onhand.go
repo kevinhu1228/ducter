@@ -28,6 +28,9 @@ func (a *App) onHand(c *ui.Context) {
 		// at every width.
 		if title, ok := a.keepCrumb(); ok {
 			a.crumbDo(c, a.L.T("onhand.all"), a.goAllTasks)
+			if via, up := a.keepVia(); up != nil {
+				a.crumbDo(c, via, up)
+			}
 			a.chromeTitle(c, title)
 			return
 		}

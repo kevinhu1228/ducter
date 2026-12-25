@@ -50,9 +50,8 @@ before posting reviews"). Saying it to a review that runs every so often works t
 ("keep posting the reviews yourself"), and every round after that posts on its own, pull
 requests that only mention you included, and a pull request where it found nothing to change
 gets its review too. To have it look at one pull request now, say so ("review website#551 this
-round"): that round does it first, and the review is on GitHub when it's done. One in a place it hasn't looked before still asks. Paying, passwords and sign-ins, and deleting always ask. In Past tasks › Auto,
-its card also says where your requests stand, like "8 requests wait on you: 3 had new commits and
-are reviewed again, 5 unchanged".
+round"): that round does it first, and the review is on GitHub when it's done. One in a place it hasn't looked before still asks. Paying, passwords and sign-ins, and deleting always ask. On the Auto page,
+its row says what the last round brought you.
 
 Something that runs in rounds keeps going until it ends. A round that finishes, a round that
 fails, a restart or an update never ends it; if its next round goes missing, Ducter brings it
@@ -73,16 +72,14 @@ because of them. To end one, press **End** on its page or say so. When something
 keeps it from running (the month's usage is used up), that pause is an ask under **Needs you**, in
 words and with the number.
 
-In Past tasks › Auto each card says how it is keeping its time, and only when it isn't:
+On the Auto page a row says how it is keeping its time only when it isn't:
 **1 h late: Ada's MacBook Pro is asleep; it catches up as soon as it wakes**, **Its last 3 rounds
 didn't work**, **Out of allowance; carries on at 20:53**, or, for a day after it was stopped by
-mistake, **Stopped by mistake at 15:12, running again**. When there is something to do, the card's
-button is **Run now**; when its computer is asleep and another of yours is awake, the card says
-so (**Ada's MacBook Air is awake**) and its button is **Run it on an awake computer**: one tap
-moves it there and runs a round. When a round is late or keeps failing, you also get one card in
-the conversation with the same button, once. Under it: the last round and what came of it, and
-which computer and which AI agent run it. **⋯ › How often** sets it (every 15 minutes
-to every 4 hours). You can ask too: "how is my loop doing?" (one line back: how often, the next round, on time or not), "make the review every hour",
+mistake, **Stopped by mistake at 15:12, running again**. Its **⋯** has **Run now**; when its
+computer is asleep and another of yours is awake, it also has **Run it on an awake computer**: one
+tap moves it there and runs a round. When a round is late or keeps failing, you also get one card in
+the conversation with the same button, once. Its own page has every round, which computer and
+which AI agent run it, and how often. You can ask too: "how is my loop doing?" (one line back: how often, the next round, on time or not), "make the review every hour",
 "pause it until tomorrow", "stop it".
 
 You can also change it yourself, on its own page (open it from Tasks › Auto). Under

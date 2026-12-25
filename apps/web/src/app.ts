@@ -1780,6 +1780,8 @@ class AppState {
   onRepaint?: () => void;
   /** D511: set by keep.tsx (a Keep's page and its frames). */
   openKeep?: (id: string) => void;
+  /** D1153: the Auto page. */
+  openAutos?: () => void;
   onKeepFrame?: (f: Extract<ServerFrame, { t: "keep_result" }>) => void;
   onKeepEdit?: (f: Extract<ServerFrame, { t: "keep_changed" | "keep_proposal" }>) => void;
   /** D893: the channels the Auto page's picker offers. */
@@ -4237,7 +4239,8 @@ class AppState {
     // D391: links straight to Past tasks (with words) and to 找什么都行 / Find anything.
     const past = /^#past(?:=(.*))?$/.exec(hash);
     // D427: #ongoing opens 一直在跑的 / Ongoing (the partner's link, a shot).
-    if (hash === "#ongoing" && this.openPast) {
+    // D1153: #auto and #ongoing open the Auto page: who is on duty.
+    if ((hash === "#ongoing" || hash === "#auto") && this.openPast) {
       this.route = { name: "conv" };
       history.replaceState(null, "", location.pathname);
       this.openPast("", "ongoing");

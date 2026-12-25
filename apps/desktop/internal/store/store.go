@@ -666,6 +666,8 @@ type Store struct {
 	asksAsked  map[string]bool
 	asksWanted []string
 	OnHand     *protocol.OnHand
+	// Follows (D1153) are the sheets of tasks that each follow one thing to its end: tasks, never Autos.
+	Follows []protocol.KeepSheet
 	// AwayNow (D454) are the tasks and groups removed from Tasks in this
 	// window, before the home's next On hand says so.
 	AwayNow map[string]bool
@@ -1464,6 +1466,20 @@ func (s *Store) Task(id string) *Task { return s.Tasks[id] }
 
 func (s *Store) applyOnHand(o *protocol.OnHand) {
 	s.OnHand = o
+	// D1153: a task that follows one thing is that task, never an Auto: every list, count and @ reads
+	// Keeps, so its sheet stands apart, for its own opened page.
+	s.Follows = nil
+	if o.Keeps != nil {
+		autos := make([]protocol.KeepSheet, 0, len(o.Keeps))
+		for _, k := range o.Keeps {
+			if k.IsAuto() {
+				autos = append(autos, k)
+			} else {
+				s.Follows = append(s.Follows, k)
+			}
+		}
+		o.Keeps = autos
+	}
 	if o.Waiters != nil {
 		// The snapshot lists the armed waiters: any other armed one we hold
 		// has fired or been cancelled meanwhile.

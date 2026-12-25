@@ -964,7 +964,7 @@ func (a *App) Up() {
 		a.Route = RouteOnHand
 	case RouteOnHand:
 		if a.oh.keep.open != "" {
-			a.closeKeep() // D535: a Keep's page goes up to On hand's overview first
+			a.keepUp() // D535, D1153: from the Auto page, back to it: a Keep's page goes up to On hand's overview first
 			return
 		}
 		a.Route = RouteConversation
