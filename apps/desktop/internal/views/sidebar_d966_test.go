@@ -101,14 +101,10 @@ func TestSidebarAutoRows(t *testing.T) {
 			}
 		}
 	}
-	oh := *app.S.OnHand
-	oh.Keeps = append([]protocol.KeepSheet(nil), oh.Keeps...)
-	oh.Keeps[1].Asks = 2
-	app.Receive(protocol.ServerFrame{T: "on_hand", OnHand: &oh})
-	app.Route = RouteOnHand
-	sbSettle(tt)
-	if !hasText(tt, "2 个待你处理") {
-		t.Fatalf("an asking Auto says so: %q", tt.Texts())
+	ask := app.S.OnHand.Keeps[1]
+	ask.Asks = 2
+	if _, _, second, _ := app.sbRowWords(sbItem{keep: &ask}); second != "2 个待你处理" {
+		t.Fatalf("an asking Auto says so: %q", second)
 	}
 }
 

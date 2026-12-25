@@ -695,7 +695,7 @@ func (a *App) othersStack(c *ui.Context) {
 	}
 	label := a.L.T("partners.back")
 	if n > 0 {
-		label = a.L.T("partners.back.asks", n)
+		label = a.L.T(oneKey("partners.back.asks", n), n)
 	}
 	// #407: a face of a partner with words not read yet carries the quiet dot.
 	fresh := false

@@ -286,6 +286,9 @@ func (a *App) storyOf(task *store.Task) rowStory {
 	if s := settledOf(task); s != "" {
 		return rowStory{words: s}
 	}
+	if rep != nil && att == protocol.Failed && failedReport(task) == "" {
+		return rowStory{words: a.stuckFix(task).clause(), tone: "failed"} // what it had reported is not why it failed
+	}
 	s := rowStory{}
 	// D661 (private research, 2026-11-27 §3.3 rule 4): its latest report's one person-language line; without
 	// a gist, the raw report is shown muted as what it said.
@@ -445,9 +448,7 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 	// source is not from that source and would contradict the 1 / 9 at the head.
 	filtered := a.oh.source != ""
 	keepsOn := a.S.OnHand != nil && a.S.OnHand.Keeps != nil
-	var keeps []protocol.KeepSheet
 	if keepsOn && !filtered && q == "" && (a.oh.lens == "" || a.oh.lens == lensOther) {
-		keeps = a.S.OnHand.Keeps
 		for id := range a.keepHidden() {
 			hidden[id] = true
 		}
@@ -716,9 +717,6 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 				}
 			}
 		})
-	}
-	if len(keeps) > 0 && show(2) {
-		a.keepsSection(c, keeps)
 	}
 	if len(hsRest) > 0 && show(2) {
 		a.listSection(c, "helpers", a.L.T("peers.helpers.title"), func() {

@@ -72,7 +72,7 @@ func TestListModeOffered(t *testing.T) {
 	// Urgency order: the walk never steps back up a tier.
 	last := -1
 	for _, id := range app.oh.order {
-		r := signRank[app.signOf(app.S.Task(id))]
+		r := app.rowRank(app.S.Task(id))
 		if r < last {
 			t.Fatalf("%s (%d) after tier %d", id, r, last)
 		}

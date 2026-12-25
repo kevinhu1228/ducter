@@ -210,10 +210,18 @@ func (a *App) headLine(b store.Board, lens string, n [4]int) string {
 	return a.L.T("onhand.line.idle")
 }
 
+// oneKey is the key of a count's words: its ".one" when there is one ("1 needs you", "4 need you").
+func oneKey(key string, n int) string {
+	if n == 1 {
+		return key + ".one"
+	}
+	return key
+}
+
 // needsWords is how many things need the person.
 func (a *App) needsWords(n int) string {
 	if n == 1 {
-		return a.L.T("onhand.say.needs.one")
+		return a.L.T("onhand.say.needs.one") // its words, no number
 	}
 	return a.L.T("onhand.say.needs", n)
 }
@@ -340,6 +348,31 @@ func (a *App) taskCard(c *ui.Context, task *store.Task, w float32) {
 		sw, _ := c.MeasureText(0, ui.Span{Text: words, Size: t.SM})
 		under = sw+t.S3+a.rowFactsW(c, s.facts, t.S3) > room
 	}
+	bare := words == "" && len(s.facts) == 0 && do == nil // nothing to say but its name: one line
+	acts := func() {
+		if do == nil && !reveal {
+			return
+		}
+		acts := ui.Row(c.Key("acts")).Gap(t.S1).AlignItems(ui.Center).Justify(ui.End).Shrink(0)
+		if do == nil {
+			acts.Width(hoverW).Height(prChipH)
+		}
+		acts.Children(func() {
+			if reveal {
+				a.revealSlot(c, "reveal", hover, func() {
+					a.rowActs(c, task, true)
+					if f := finishedOf(task); f != nil && do != nil {
+						a.finishedMore(c, *f) // its menu holds the remove the × would (D529)
+					} else if f != nil {
+						a.finishedActs(c, *f)
+					}
+				})
+			}
+			if do != nil {
+				do()
+			}
+		})
+	}
 	card.Children(func() {
 		ui.Box(c.Key("markline")).Size(markCol, lineH).AlignItems(ui.Center).Justify(ui.Center).Shrink(0).Children(func() { a.rowMark(c, s.mark, task) })
 		ui.Column(c.Key("tx")).Gap(3).Grow(1).Shrink(1).MinWidth(0).Children(func() {
@@ -360,10 +393,16 @@ func (a *App) taskCard(c *ui.Context, task *store.Task, w float32) {
 				if task.Acting != "" { // a merge or a draft PR under way says so where its time stood
 					when = a.L.TFamily("result.acting."+task.Acting, task.Place().BaseBranch)
 				}
+				if bare {
+					acts()
+				}
 				if when != "" {
 					uiText(c.Key("when"), when).FontSize(t.XS).TextColor(ink).FontFeatures("tnum").SingleLine().Shrink(0)
 				}
 			})
+			if bare {
+				return
+			}
 			ui.Row(c.Key("l2")).Gap(t.S3).AlignItems(ui.Start).MinWidth(0).Children(func() {
 				ui.Column(c.Key("said")).Gap(3).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 					ui.Row(c.Key("say")).Gap(t.S3).AlignItems(ui.Center).MinHeight(prChipH).MinWidth(0).Children(func() {
@@ -405,27 +444,7 @@ func (a *App) taskCard(c *ui.Context, task *store.Task, w float32) {
 						ui.Row(c.Key("facts")).Gap(t.S3).AlignItems(ui.Center).MinHeight(prChipH).MinWidth(0).Children(func() { a.rowFactsDraw(c, task, s.facts) })
 					}
 				})
-				if do != nil || reveal {
-					acts := ui.Row(c.Key("acts")).Gap(t.S1).AlignItems(ui.Center).Justify(ui.End).Shrink(0)
-					if do == nil {
-						acts.Width(hoverW).Height(prChipH)
-					}
-					acts.Children(func() {
-						if reveal {
-							a.revealSlot(c, "reveal", hover, func() {
-								a.rowActs(c, task, true)
-								if f := finishedOf(task); f != nil && do != nil {
-									a.finishedMore(c, *f) // its menu holds the remove the × would (D529)
-								} else if f != nil {
-									a.finishedActs(c, *f)
-								}
-							})
-						}
-						if do != nil {
-							do()
-						}
-					})
-				}
+				acts()
 			})
 		})
 	})

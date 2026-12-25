@@ -628,7 +628,7 @@ func (a *App) sidebarPlace(c *ui.Context, key, name string, n int, keys string, 
 func (a *App) sidebarNeeds(c *ui.Context, b store.Board, n int) {
 	t := a.T
 	ui.Row(c.Key("sb-needs")).Gap(t.S2).AlignItems(ui.Center).Padding(t.S1, t.S2, t.S1, t.S3).Radius(t.RadiusMD).Background(t.NeedsYou.Surface).Children(func() {
-		uiText(c, a.L.T("sidebar.needs", n)).FontSize(t.SM).FontWeight(600).TextColor(t.NeedsYou.Ink).SingleLine().Grow(1).MinWidth(0)
+		uiText(c, a.L.T(oneKey("sidebar.needs", n), n)).FontSize(t.SM).FontWeight(600).TextColor(t.NeedsYou.Ink).SingleLine().Grow(1).MinWidth(0)
 		if a.quietButton(c, "sb-next", a.L.T("sidebar.next"), a.L.T("sidebar.next")+" (⌘J)", true, 1) {
 			a.nextNeeds(b)
 		}

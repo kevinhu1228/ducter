@@ -213,6 +213,28 @@ func tableMatches(task *store.Task, f protocol.TaskFilter, now time.Time) bool {
 	return true
 }
 
+// rowRank is a task's place in that order. What went wrong comes first only while it is the
+// person's (waitsForYou, the count's own set); looked at, a failure stands with what finished and a
+// stop with the waits.
+func (a *App) rowRank(x *store.Task) int {
+	s := a.signOf(x)
+	switch s {
+	case signNeeds, signFailed, signStopped:
+		if a.waitsForYou(x) {
+			break
+		}
+		switch {
+		case a.onTheWay(x) && s == signFailed:
+			s = signWorking
+		case x.Attention() == protocol.Failed:
+			s = signNew
+		default:
+			s = signWaiting
+		}
+	}
+	return signRank[s]
+}
+
 // tableRows are the rows drawn: the filter, Find's words, then the order.
 func (a *App) tableRows(tasks []*store.Task, f protocol.TaskFilter, by, q, source string) []*store.Task {
 	now := a.Now()
@@ -230,7 +252,7 @@ func (a *App) tableRows(tasks []*store.Task, f protocol.TaskFilter, by, q, sourc
 		case "changed":
 			return lastChange(x).After(lastChange(y))
 		}
-		if d := signRank[a.signOf(x)] - signRank[a.signOf(y)]; d != 0 {
+		if d := a.rowRank(x) - a.rowRank(y); d != 0 {
 			return d < 0
 		}
 		return stateSince(x).Before(stateSince(y))
@@ -734,15 +756,18 @@ func (a *App) tableSections(items []tableItem, full store.Board) []tableSection 
 	if a.finding() || !a.Local.BoardByProject() && a.oh.tbl.sort != "" {
 		return []tableSection{{key: "all", items: items}}
 	}
+	// What needs the person is the count's own set (waitsForYou), so the rows under it and the number
+	// in the head and the sidebar agree: a failure looked at stands with what finished.
 	of := func(x *store.Task) (key, name string) {
-		switch a.signOf(x) {
-		case signNeeds, signFailed, signStopped:
+		switch rank := a.rowRank(x); {
+		case a.waitsForYou(x):
 			return "needs", a.L.T("lane.needs_you")
-		case signNew, signDone:
+		case rank >= signRank[signNew]:
 			return "done", a.L.T("lane.done")
 		}
 		return "inprogress", a.L.T("sidebar.way")
 	}
+	order := map[string]int{"needs": 0, "inprogress": 1, "done": 2}
 	var out []tableSection
 	if a.Local.BoardByProject() {
 		groups := a.lensGroups(full)
@@ -764,6 +789,9 @@ func (a *App) tableSections(items []tableItem, full store.Board) []tableSection 
 			out[at].items = append(out[at].items, items[i])
 		}
 	}
+	if !a.Local.BoardByProject() {
+		slices.SortStableFunc(out, func(x, y tableSection) int { return order[x.key] - order[y.key] })
+	}
 	return slices.DeleteFunc(out, func(s tableSection) bool { return len(s.items) == 0 })
 }
 
@@ -783,6 +811,29 @@ func (a *App) projectSection(groups []lensGroup, x *store.Task) (key, name strin
 	return k, firstNonEmpty(x.ProjectName(), k)
 }
 
+// looseCards draws what needs the person and belongs to no task (a partner's question, an Auto's), so
+// every arrangement shows all the count counts; nil when there is none, or the board is narrowed.
+func (a *App) looseCards(c *ui.Context, b store.Board) func() {
+	if a.oh.lens != "" && a.oh.lens != lensOther || a.oh.sb.groupLens != "" || a.oh.source != "" || a.finding() {
+		return nil
+	}
+	pds, others, loose := a.needsLoose(b)
+	if len(pds)+len(others)+len(loose) == 0 {
+		return nil
+	}
+	return func() {
+		for _, d := range pds {
+			a.partnerDecisionCard(c.Key("pd:"+d.DecisionID), d)
+		}
+		for _, x := range others {
+			a.otherAskRow(c, x)
+		}
+		for _, it := range loose {
+			a.needsItemCard(c, it)
+		}
+	}
+}
+
 // onHandProjects is All tasks by project (D1154), in the overview's cards: what needs the person and
 // belongs to no task first, then each project in the sidebar's order with what matters most first,
 // its finished ones folded.
@@ -790,22 +841,8 @@ func (a *App) onHandProjects(c *ui.Context, full, b store.Board) {
 	groups := a.lensGroups(full)
 	a.nav.rows = 0
 	a.oh.order = a.oh.order[:0]
-	pds, others, loose := a.needsLoose(b)
-	if a.oh.lens != "" && a.oh.lens != lensOther || a.oh.sb.groupLens != "" || a.oh.source != "" {
-		pds, others, loose = nil, nil, nil
-	}
-	if len(pds)+len(others)+len(loose) > 0 {
-		a.listSection(c, "needs", a.L.T("lane.needs_you"), func() {
-			for _, d := range pds {
-				a.partnerDecisionCard(c.Key("pd:"+d.DecisionID), d)
-			}
-			for _, x := range others {
-				a.otherAskRow(c, x)
-			}
-			for _, it := range loose {
-				a.needsItemCard(c, it)
-			}
-		})
+	if cards := a.looseCards(c, b); cards != nil {
+		a.listSection(c, "needs", a.L.T("lane.needs_you"), cards)
 	}
 	var secs []tableSection
 	for _, it := range a.tableItems(a.tableRows(tableTasks(b), protocol.TaskFilter{}, "", "", "")) {
@@ -903,7 +940,16 @@ func (a *App) onHandTable(c *ui.Context, full store.Board, w float32) {
 	a.sayBulk(c)
 	a.filterLine(c, all, rows, true)
 	a.oh.order = a.oh.order[:0]
-	for n, sec := range a.tableSections(items, full) {
+	secs := a.tableSections(items, full)
+	cards := a.looseCards(c, full)
+	if a.filterCount(true) > 0 {
+		cards = nil // the filter shows tasks alone
+	}
+	if cards != nil && (len(secs) == 0 || secs[0].key != "needs") {
+		a.listSection(c, "needs", a.L.T("lane.needs_you"), cards)
+		cards = nil
+	}
+	for n, sec := range secs {
 		sheet := func() {
 			a.tableSheet(c, "otable:"+sec.key, firstNonEmpty(sec.name, a.L.T("onhand.all")), func() {
 				head := sh.header && n == 0 // the columns are the same all the way down: named once
@@ -922,7 +968,12 @@ func (a *App) onHandTable(c *ui.Context, full store.Board, w float32) {
 		if sec.name == "" {
 			sheet()
 		} else {
-			a.listSection(c, sec.key, sec.name, sheet)
+			a.listSection(c, sec.key, sec.name, func() {
+				if n == 0 && cards != nil {
+					cards()
+				}
+				sheet()
+			})
 		}
 	}
 	if q := strings.TrimSpace(a.oh.find); a.finding() {

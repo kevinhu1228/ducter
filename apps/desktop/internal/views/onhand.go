@@ -27,9 +27,11 @@ func (a *App) onHand(c *ui.Context) {
 		// D535: on a Keep's page, or narrowed to a project or a group, the breadcrumb is the way back,
 		// at every width.
 		if title, ok := a.keepCrumb(); ok {
-			a.crumbDo(c, a.L.T("onhand.all"), a.goAllTasks)
+			// D1154: the Auto page stands beside All tasks in the sidebar, never under it.
 			if via, up := a.keepVia(); up != nil {
 				a.crumbDo(c, via, up)
+			} else if a.oh.keep.open != autosID {
+				a.crumbDo(c, a.L.T("onhand.all"), a.goAllTasks)
 			}
 			a.chromeTitle(c, title)
 			return

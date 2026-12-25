@@ -701,7 +701,7 @@ func (a *App) srcSummary(c *ui.Context, pv *protocol.PileView, review int) {
 			key string
 			n   int
 		}
-		facts := []fact{{"onhand.src.decide", g["decide"]}, {"onhand.src.close", g["close"]}, {"onhand.src.later", g["later"]}, {"onhand.src.unread", pv.Unread}, {"onhand.src.taken", pileTaken(pv)}}
+		facts := []fact{{oneKey("onhand.src.decide", g["decide"]), g["decide"]}, {"onhand.src.close", g["close"]}, {"onhand.src.later", g["later"]}, {"onhand.src.unread", pv.Unread}, {"onhand.src.taken", pileTaken(pv)}}
 		sorted := pv.SortedAt != "" && pv.Read > 0
 		card.Children(func() {
 			a.todoMark(c, kind, 32)

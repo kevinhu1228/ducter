@@ -374,10 +374,16 @@ func (a *App) taskHeadline(c *ui.Context, task *store.Task) {
 	}
 	// Else what the task is (D152): the agent's latest words are the
 	// transcript's, in its own language, and are never said twice.
-	if line == "" {
+	if a.columnsOn { // D1154: the tab says the title
+		if line != "" {
+			uiText(c.Key("say"), autospace(redact.Text(line))).FontSize(t.PartnerSize).FontWeight(700).LineHeight(leadingFor(line, 1.5)).TextColor(t.Ink).MaxWidth(readMeasure).Selectable()
+		}
+	} else if line == "" {
 		line = shortTitle(task.Title())
 	}
-	a.heading(c, autospace(redact.Text(line)), t.XXL).LineHeight(1.25).Balance().MaxWidth(headMeasure).Selectable()
+	if !a.columnsOn {
+		a.heading(c, autospace(redact.Text(line)), t.XXL).LineHeight(1.25).Balance().MaxWidth(headMeasure).Selectable()
+	}
 	if next := a.taskNext(task); len(next) > 0 {
 		ui.Column(c.Key("next")).MaxWidth(headMeasure).Children(func() {
 			a.facts(c, t.MD, t.InkSoft, next...)
@@ -577,7 +583,9 @@ func (a *App) outcome(c *ui.Context, task *store.Task) {
 	ui.Column(c.Key("outcome")).Gap(t.S3).Selectable().CopyData(autospaceCopy).Children(func() {
 		// D677 (lead review): the head is the task's own title; the outcome is one line under it,
 		// and its paragraph only when no result card in the transcript says it already.
-		a.heading(c, autospace(task.Title()), t.Title).LineHeight(1.18).Balance().MaxWidth(headMeasure)
+		if !a.columnsOn { // D1154: the tab says it
+			a.heading(c, autospace(task.Title()), t.Title).LineHeight(1.18).Balance().MaxWidth(headMeasure)
+		}
 		if text != "" {
 			head, rest := headline(redact.Text(text))
 			uiText(c.Key("outcome-line"), autospace(head)).FontSize(t.PartnerSize).FontWeight(700).LineHeight(leadingFor(head, 1.5)).TextColor(t.Ink).MaxWidth(readMeasure)

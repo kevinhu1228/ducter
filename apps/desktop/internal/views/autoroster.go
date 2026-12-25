@@ -24,12 +24,6 @@ import (
 // autosID is the Auto page itself, standing where a Keep's page does.
 const autosID = "autos"
 
-const (
-	autoRowMark = 24 // a row's mark, on the title's first line
-	autoRowPad  = 16
-	autoRowGap  = 12
-)
-
 // openAutos opens the Auto page.
 func (a *App) openAutos() {
 	a.oh.keep = keepState{open: autosID}
@@ -85,6 +79,9 @@ func (a *App) keepUp() {
 		do()
 		return
 	}
+	if a.oh.keep.open == autosID {
+		a.Route = RouteConversation // D1154: it stands beside All tasks, not under it
+	}
 	a.closeKeep()
 }
 
@@ -114,10 +111,8 @@ func (a *App) rosterWords(r protocol.AutoRoster) string {
 	if r.OnDuty > 0 {
 		parts[0] = a.L.T("auto.duty", r.OnDuty)
 	}
-	if r.Needs == 1 {
-		parts = append(parts, a.L.T("auto.needs.one", 1))
-	} else if r.Needs > 0 {
-		parts = append(parts, a.L.T("auto.needs", r.Needs))
+	if r.Needs > 0 {
+		parts = append(parts, a.L.T(oneKey("auto.needs", r.Needs), r.Needs))
 	}
 	if r.Bad > 0 {
 		parts = append(parts, a.L.T("auto.bad", r.Bad))
@@ -141,7 +136,7 @@ func (a *App) autoBackWords(b protocol.AutoBack) string {
 	case "":
 		return ""
 	case "next":
-		return capital(a.soon(store.ParseTime(b.At)))
+		return capital(a.backSaid("onhand.wait.next", store.ParseTime(b.At))) // as a waiting row says it
 	case "until":
 		return a.L.T("keep.beat.pausedUntil", a.soon(store.ParseTime(b.At)))
 	}
@@ -177,27 +172,16 @@ func (a *App) autoFactWords(f *protocol.AutoFact, h *protocol.OngoingHealth) str
 
 // ---------- a row ----------
 
-// autoMark is the row's one state: D1152's marks (a bang, a cross, the pebble
-// at work); between rounds the lantern, lit on duty and dim when paused.
+// autoSigns are the row's marks in D1152's one set: between rounds it is a job that comes back;
+// paused, the same mark dimmed (nothing went wrong, so never a cross).
+var autoSigns = map[string]rowSign{"needs": signNeeds, "bad": signFailed, "work": signWorking, "on": signRounds, "paused": signRounds}
+
 func (a *App) autoMark(c *ui.Context, e protocol.AutoEntry) {
-	t := a.T
-	switch e.Row.Mark {
-	case "on", "paused":
-		a.keepMark(c, "auto", e.K.Life, autoRowMark)
-		return
+	box := ui.Box(c.Key("mk"))
+	if e.Row.Mark == "paused" {
+		box.Opacity(0.5)
 	}
-	draw := drawGroupMark("failed", t.Failed.Dot, t.Surface)
-	switch e.Row.Mark {
-	case "needs":
-		draw = drawGroupMark("needs", t.NeedsYou.Dot, t.Surface)
-	case "work":
-		var beat time.Time
-		if task := a.S.Task(keepRunTask(e.K)); task != nil {
-			beat = a.beatOf(task)
-		}
-		draw = drawPebble(t.Working.Dot, beat, a.aliveResting(c))
-	}
-	ui.Box(c.Key("mark")).Size(autoRowMark, autoRowMark).Shrink(0).AccessHidden(true).Draw(draw)
+	box.Children(func() { a.rowMark(c, autoSigns[e.Row.Mark], a.S.Task(keepRunTask(e.K))) })
 }
 
 // autoCanRun: a round can be started by hand (work handed over starts its own).
@@ -266,20 +250,19 @@ func (a *App) autoRow(c *ui.Context, e protocol.AutoEntry, first bool) {
 		}
 	}
 	lineH := float32(24)
-	r := ui.Row(c.Key("auto:"+k.ID)).Gap(autoRowGap).Padding(13, autoRowPad).AlignItems(ui.Start).
+	r := ui.Row(c.Key("auto:"+k.ID)).Gap(rowGap).Padding(13, rowPad).AlignItems(ui.Start).
 		Cursor(ui.CursorPointer).Role(ui.RoleLink).Label(spoken(a.L, k.Title, back, fact, said, came)).Focusable()
 	shown := a.rowHover(c, r, groundNeutral(), false)
 	if r.Hovered() {
 		a.prefetchKeep(k.ID)
 	}
+	if !first {
+		r.BorderWidth(1, 0, 0, 0).BorderColor(t.LineSoft) // the sheets' one divider, edge to edge
+	}
 	r.Children(func() {
-		if !first {
-			// A hairline between rows, from the words' own left edge.
-			ui.Box(c.Key("hair")).Absolute().Top(0).Left(autoRowPad + autoRowMark + autoRowGap).Right(autoRowPad).Height(1).Background(t.LineSoft)
-		}
-		a.autoMark(c, e)
+		ui.Box(c.Key("markline")).Size(markCol, lineH).AlignItems(ui.Center).Justify(ui.Center).Shrink(0).Children(func() { a.autoMark(c, e) })
 		ui.Column(c.Key("tx")).Gap(3).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-			ui.Row(c.Key("l1")).Gap(autoRowGap).AlignItems(ui.Center).MinHeight(lineH).MinWidth(0).Children(func() {
+			ui.Row(c.Key("l1")).Gap(rowGap).AlignItems(ui.Center).MinHeight(lineH).MinWidth(0).Children(func() {
 				ink := t.Ink
 				if row.Mark == "paused" {
 					ink = t.InkSoft
@@ -314,7 +297,7 @@ func (a *App) autoRow(c *ui.Context, e protocol.AutoEntry, first bool) {
 				})
 			}
 		})
-		ui.Box(c.Key("more-at")).Absolute().Top(13 + (lineH-t.ControlSM)/2).Right(autoRowPad - 6).Children(func() {
+		ui.Box(c.Key("more-at")).Absolute().Top(13 + (lineH-t.ControlSM)/2).Right(rowPad - 6).Children(func() {
 			a.revealSlot(c, "more", shown, func() {
 				a.rowMore(c, a.L.T("away.more", k.Title), func(m *ui.Menu) { a.autoItems(m, k) })
 			})
@@ -374,7 +357,7 @@ func (a *App) autosPage(c *ui.Context, w float32) {
 			}
 		})
 		if none {
-			uiText(c.Key("egs"), a.L.T("auto.egs")).FontSize(t.SM).FontWeight(700).TextColor(t.InkMuted).Margin(t.S2, autoRowPad)
+			uiText(c.Key("egs"), a.L.T("auto.egs")).FontSize(t.SM).FontWeight(700).TextColor(t.InkMuted).Margin(t.S2, rowPad)
 			a.keepCard(c, "egs", w, func() {
 				for i, key := range []string{"auto.eg.clock", "auto.eg.watch", "auto.eg.hand"} {
 					a.autoExample(c, key, i == 0)
@@ -386,7 +369,7 @@ func (a *App) autosPage(c *ui.Context, w float32) {
 			sheet(r.Rows, "autos")
 		}
 		if len(r.Paused) > 0 {
-			ui.Row(c.Key("paused-fold")).Margin(t.S4, 0, t.S1, 0).Padding(0, 0, 0, autoRowPad-t.S2).Children(func() {
+			ui.Row(c.Key("paused-fold")).Margin(t.S4, 0, t.S1, 0).Padding(0, 0, 0, rowPad-t.S2).Children(func() {
 				if a.foldLine(c, "autos-paused", a.L.T("auto.paused", len(r.Paused)), a.oh.autosPaused) {
 					a.oh.autosPaused = !a.oh.autosPaused
 				}
@@ -402,13 +385,13 @@ func (a *App) autosPage(c *ui.Context, w float32) {
 func (a *App) autoExample(c *ui.Context, key string, first bool) {
 	t := a.T
 	words := a.L.T(key)
-	r := ui.Row(c.Key(key)).Gap(autoRowGap).Padding(t.S3, autoRowPad).MinHeight(52).AlignItems(ui.Center).
+	r := ui.Row(c.Key(key)).Gap(rowGap).Padding(t.S3, rowPad).MinHeight(52).AlignItems(ui.Center).
 		Cursor(ui.CursorPointer).Role(ui.RoleLink).Label(words).Focusable()
 	a.rowHover(c, r, groundNeutral(), false)
+	if !first {
+		r.BorderWidth(1, 0, 0, 0).BorderColor(t.LineSoft)
+	}
 	r.Children(func() {
-		if !first {
-			ui.Box(c.Key("hair")).Absolute().Top(0).Left(autoRowPad).Right(autoRowPad).Height(1).Background(t.LineSoft)
-		}
 		uiText(c.Key("w"), autospace(words)).FontSize(t.MD).TextColor(t.Ink).LineHeight(1.5).Grow(1).Shrink(1).MinWidth(0)
 		a.glyph(c, 12, drawChevron(t.InkMuted, false))
 	})

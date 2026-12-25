@@ -400,7 +400,13 @@ D1092's Focus and D1121's control until their turn; both read and write the same
   button, which open a list with a find field, ↑↓ ⏎ and **新任务**. With three columns up, or under 800 of room, it joins as a tab; the mark on the edge says which.
   From another place ⌘\ first opens what was open last.
 - *Said once, with Undo:* the group made, a task that joined, a task that left. Undo puts back the group it came from, its columns and the pins. Two tasks in one
-  project take its name; else the first one's words.
+  project take its name; else both names, **专注视图和配文章的图 / The Focus view and Pictures for the post**, each cut at a word where the two pass the
+  home's 40 characters. The line stands in the middle of the room beside the sidebar.
+- *A column says its task's name once,* on the tab. Under it stands one quiet line (state, agent, model), at one height in every column, then the words. Anywhere,
+  the brief is left out when it is only the title again.
+- *One needs-you set* (`waitsForYou`): the number in the sidebar and the sentence, the section in both arrangements and in Compact. A failure is in it only until it is
+  looked at, and never where the home says who needs the person; then it stands with what ended, in its own mark.
+- *Autos have no cards here.* They are on the Auto page (`standing-work.md` §0); one that asks still stands under 待你处理. The Auto row is there with none, too.
 - *A carried row* stays faint in its place while its name follows under the pointer; Esc puts it back and closes nothing.
 - *Keys:* ⌃1…⌃9 the first nine pinned things, ⌃Tab the tabs in a column, ⌘2 全部任务, ⌘1 the conversation. ⌘W on a task goes one step back; on 全部任务 it closes the window.
 - *After the update:* nothing moves and nothing is said. A kept 列表 is Compact; a kept 专注 opens once on the layout last in front, and ⌘2 is All tasks from then on.
@@ -450,7 +456,10 @@ empty circle in the List, "20:19" at the left and "back at 20:34" on the right.
 - Waiting wears one mark, a small clock. Its time is **back at 20:49** when a return is known, else none: when it last changed is not when it is back.
 - A task whose round is done and is still going (D1099) wears a ring with its centre lit, never the tick.
 - Where the sentence is already the PR's own state (who it waits for, what failed), the chip is the number alone; else it says the state too.
-- With nothing better to say than the mark does, a row at work has no sentence, only its facts.
+- With nothing better to say than the mark does, a row at work has no sentence, only its facts; with no facts either it is one line. A tool step
+  ("Ran a command") is never the sentence: only the task's own words are.
+- A failed task never says "done": its report counts only when the report itself is of a failure, else the row says it stopped on an error.
+- A return on another day is **back tomorrow 9:00**, without "at"; today it is **back at 15:04**.
 - What a stopped task said last is its sentence, as it is, with no quotation marks.
 - What the person can do stands on the sentence's line, the one to press last, ending on the times' edge; the time stays on the title's line, clear of it.
 - Another partner's face stands at the title's end, so every title starts on one edge.

@@ -997,7 +997,7 @@ func (a *App) waitNext(w *protocol.Waiter) (string, float32) {
 		if !last.IsZero() && next.After(last) {
 			f = float32(a.Now().Sub(last)) / float32(next.Sub(last))
 		}
-		return a.tp("onhand.wait.next", a.soon(next)), f
+		return a.backSaid("onhand.wait.next", next), f
 	}
 	if at := store.ParseTime(w.At); !at.IsZero() && at.After(a.Now()) {
 		from := store.ParseTime(w.ArmedAt)
@@ -1005,7 +1005,7 @@ func (a *App) waitNext(w *protocol.Waiter) (string, float32) {
 		if !from.IsZero() && at.After(from) {
 			f = float32(a.Now().Sub(from)) / float32(at.Sub(from))
 		}
-		return a.tp("onhand.wait.at", a.soon(at)), f
+		return a.backSaid("onhand.wait.at", at), f
 	}
 	return "", 0
 }
@@ -1016,6 +1016,14 @@ func (a *App) soon(at time.Time) string {
 		return i18n.Clock(at)
 	}
 	return a.when(at)
+}
+
+// backSaid is when something is back: "back at 15:04" today, "back tomorrow 9:00" on another day.
+func (a *App) backSaid(key string, at time.Time) string {
+	if !onDay(at, a.Now()) {
+		key = "onhand.wait.day"
+	}
+	return a.tp(key, a.soon(at))
 }
 
 // arriving rings a project just added from the sheet (D457): an accent

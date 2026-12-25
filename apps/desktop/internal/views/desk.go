@@ -426,7 +426,11 @@ func (a *App) deskPut(with, id string, to tabTo) {
 	a.deskSay("desk-in:"+g.ID+":"+id, a.L.T("desk.joined", name, g.Name), func() { a.deskBack(was, "") })
 }
 
-// pairName names a group of two after what they share: their project, else the first one's words.
+// deskNameMax is the longest name the home keeps for a group (GROUP_NAME_MAX).
+const deskNameMax = 40
+
+// pairName names a group of two after the project they share, else after both of them, so its name
+// is never one of the two rows under it.
 func (a *App) pairName(x, y string) string {
 	first, second := a.S.Task(x), a.S.Task(y)
 	if first == nil {
@@ -435,7 +439,25 @@ func (a *App) pairName(x, y string) string {
 	if p := first.ProjectName(); p != "" && second != nil && second.ProjectName() == p {
 		return p
 	}
-	return firstNonEmpty(cutAtWord(shortTitle(first.Title()), 40), a.L.T("task.unknown"))
+	one, two := shortTitle(first.Title()), ""
+	if second != nil {
+		two = shortTitle(second.Title())
+	}
+	if one == "" || two == "" {
+		return firstNonEmpty(cutAtWord(one+two, deskNameMax), a.L.T("task.unknown"))
+	}
+	// Both are always there: a long one gives way, never below half the room.
+	n := func(s string) int { return len([]rune(s)) }
+	room := deskNameMax - n(a.L.T("desk.pair", "x", "x")) + 2
+	cut := func(s string, to int) string {
+		if n(s) <= to {
+			return s
+		}
+		return cutAtWord(s, to-1) + "…"
+	}
+	left := max(room/2, room-n(two))
+	one = cut(one, left)
+	return a.L.T("desk.pair", one, cut(two, room-n(one)))
 }
 
 // GoTasks is View › All Tasks.
@@ -572,6 +594,7 @@ func (a *App) deskView(c *ui.Context, d *desk) {
 		a.sidebarBeside(c, rail)
 		row := ui.Row(c.Key("deskrow")).Grow(1).MinWidth(0).MinHeight(0).AlignItems(ui.Stretch)
 		a.dsk.row = row.Bounds()
+		a.toastsOver(row) // what is said stands in the room beside the sidebar
 		row.Children(func() {
 			for i, s := range cols {
 				task := a.S.Task(s.front)
@@ -586,6 +609,7 @@ func (a *App) deskView(c *ui.Context, d *desk) {
 				focused := s.front == a.TaskID
 				col.Children(func() {
 					a.deskTabs(c, d, i, s, to)
+					a.deskStanding(c, task, len(cols) == 1)
 					a.deskActs(c, task, len(cols) == 1)
 					ui.Column(c.Key("body:" + task.ID)).Grow(1).MinHeight(0).Children(func() { a.taskBody(c, task) })
 					if focused && a.benchShown(task) {
@@ -664,6 +688,24 @@ func drawBeside(col ui.Color) func(p *ui.Painter, r ui.Rect) {
 			p.Stroke(ui.Rect{X: cx + x, Y: cy - 6, W: 6, H: 12}, col, 2, 1.7)
 		}
 	}
+}
+
+// deskStanding is the one quiet line under a column's tabs: its state, its clock, who does it and
+// where. The tab is the task's name, so nothing under it says it again, and the line stands at the
+// same height in every column.
+func (a *App) deskStanding(c *ui.Context, task *store.Task, solo bool) {
+	if _, ok := a.agentJobFor(task); ok {
+		return // a subagent's own conversation has its own head
+	}
+	t := a.T
+	ui.Row(c.Key("standing")).Justify(ui.Center).Shrink(0).Padding(t.S4, t.S4, 0, t.S4).Children(func() {
+		col := ui.Column(c.Key("in")).Grow(1).MinWidth(0)
+		if solo {
+			col.MaxWidth(readMeasure)
+		}
+		a.tpage.headAt = col.Bounds()
+		col.Children(func() { a.taskStanding(c, task) })
+	})
 }
 
 // deskActs is what the task in front asks for (its PR or branch, one verb), on the page's edge.
