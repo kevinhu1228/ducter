@@ -1105,8 +1105,10 @@ export function createHandsets(o: HandsetsOptions): Handsets {
       // D331: 不借了 / Not now on a Go that waited for the unlock (said in its hello when its link was down).
       const en = state.ended;
       if (en?.why === "taken" && bound.get(en.session) === deviceId && (toStart.has(en.session) || granted.has(en.session)) && !loanOf(en.session)) endLoan(en.session, "taken", false);
-      // A Go given while it was locked or away starts now (a phone still locked answers so, and keeps waiting).
-      for (const taskId of [...toStart]) if (bound.get(taskId) === deviceId) void lend(taskId);
+      // A Go given while it was locked or away starts now. A phone that already waits for its unlock with this
+      // very Go is left alone: asked again it would say the same, and saying so is itself a state (D331).
+      const waits = (state.locked || state.awake === false) && state.waiting;
+      for (const taskId of [...toStart]) if (bound.get(taskId) === deviceId && waits !== taskId) void lend(taskId);
       // D253: a task whose loan was lost hears the phone is back (a new loan is a new card). D255: only
       // on a later hello than the loss, and only once the phone has answered a call: on hel "lost" and
       // "back" came 3 ms apart from one hello, and the phone didn't work.

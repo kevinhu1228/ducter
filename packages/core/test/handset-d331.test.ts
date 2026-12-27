@@ -24,6 +24,7 @@ function fakeApp() {
   let paused: "locked" | "asking" | undefined;
   let waiting: string | undefined;
   let quiet = false;
+  let starts = 0;
   const state = (): HandsetState => ({
     bridge: 4,
     sdk: 36,
@@ -42,6 +43,7 @@ function fakeApp() {
   const run = (m: string, a: any): { ok: boolean; result?: unknown; error?: string } => {
     if (m === "state") return { ok: true, result: state() };
     if (m === "start") {
+      starts++;
       if (session && session !== a.session) return { ok: false, error: "this phone is lent to another task right now" };
       // D331: a Go on a locked phone waits for the unlock (and says so in a notification).
       if (locked && session !== a.session) return (waiting = a.session), { ok: false, error: "locked: this phone is locked; the loan starts when the person unlocks it" };
@@ -74,6 +76,7 @@ function fakeApp() {
     state,
     session: () => session,
     waiting: () => waiting,
+    starts: () => starts,
     setQuiet: (q: boolean) => void (quiet = q),
     quiet: () => quiet,
     lock() {
@@ -115,6 +118,8 @@ async function native() {
     frames.push(f);
     if (f.t !== "handset_req" || app.quiet()) return;
     ws.send(JSON.stringify({ t: "handset_res", id: f.id, ...app.run(f.m, f.a) }));
+    // As Handset.kt does: a Go that begins to wait for the unlock is said in a fresh state (every time it is told to start).
+    if (f.m === "start" && app.waiting()) ws.send(JSON.stringify({ t: "handset_hello", state: app.state() }));
   };
   await new Promise<void>((res, rej) => ((ws.onopen = () => res()), (ws.onerror = rej)));
   ws.send(JSON.stringify({ t: "hello", client: "handset" }));
@@ -227,6 +232,10 @@ describe("Use this phone with Ducter closed or the phone locked (D331)", () => {
     expect(await until(() => onHand("u1")?.wait === "unlock")).toBe(true);
     expect(await rejection(call("u1", "phone_look"))).toBe(HANDSET_WAIT_UNLOCK("Pixel Fold"));
     expect(app.session()).toBeUndefined(); // never through the lock
+    // Asked once, then left to wait: the phone's own word that it waits is no reason to ask it again (hel, 2026-12-27: once a second).
+    const asked = app.starts();
+    await Bun.sleep(150);
+    expect(app.starts()).toBe(asked);
     app.unlock();
     p.hello(); // ACTION_USER_PRESENT: the app says so over its own link
     expect(await until(() => toldTo("u1").some((s) => MAY.test(s)))).toBe(true);
