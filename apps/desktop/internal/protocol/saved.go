@@ -93,6 +93,7 @@ type SavedUse struct {
 // code goes with the Go.
 type PayAsk struct {
 	Site      string `json:"site"`
+	Frame     string `json:"frame,omitempty"` // D1186: the card form is another site's, in a frame on that page
 	Amount    string `json:"amount"`
 	Currency  string `json:"currency"`
 	What      string `json:"what,omitempty"`
@@ -120,6 +121,7 @@ type CheckoutAsk struct {
 // FillAsk is the first use of a saved sign-in or private detail on a site.
 type FillAsk struct {
 	Site   string `json:"site"`
+	Page   string `json:"page,omitempty"` // D1186: that site's form is in a frame on this page
 	Handle string `json:"handle"`
 	Label  string `json:"label"`
 	Kind   string `json:"kind"`             // signin | detail

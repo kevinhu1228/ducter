@@ -15,13 +15,18 @@ const CVC = "737";
 let core: Core;
 let td: ReturnType<typeof tempDir>;
 let page = { url: "https://github.com/login", host: "github.com" };
+/** Another site's frame on the page: the fields numbered 40 and up are in it; `card`: it asks for a card. */
+let frame: { url: string; host: string; card?: boolean } | undefined;
+/** The page itself asks for a card. */
+let ownCard = false;
 const typed: { ref: number; value: string }[] = [];
 const ctx = { role: "task" as const, taskId: "t1" };
 const call = (name: string, args: object = {}) => core.mcp.call(ctx, name, args) as Promise<string>;
 const answers: string[] = [];
 
 const seam: FillSeam = {
-  where: async () => page,
+  where: async (_t, ref) => ({ ...page, ...(frame && ref !== undefined && ref >= 40 ? { frame: { url: frame.url, host: frame.host } } : {}) }),
+  cardForms: async () => [...(ownCard ? [page] : []), ...(frame?.card ? [{ url: frame.url, host: frame.host }] : [])],
   fill: async (_t, ref, value) => void typed.push({ ref, value }),
 };
 
@@ -49,6 +54,8 @@ beforeEach(() => {
   td = tempDir();
   typed.length = 0;
   answers.length = 0;
+  frame = undefined;
+  ownCard = false;
   core = startCore({ dataDir: td.dir, port: 0, push: false, browser: false });
   core.autofill.attachBrowser({ task: (id: string) => (id === "t1" ? ({} as never) : undefined) } as never, seam);
   core.log.append({ stream: "task:t1", origin: "partner", kind: "task_open", body: { taskId: "t1", title: "Book the Kyoto hotel", project: "", place: { kind: "browser", device: "local", profile: "default" }, harness: "codex", brief: "Book it." } });
@@ -192,6 +199,121 @@ describe("cards", () => {
   test("never on a page that isn't https", async () => {
     page = { url: "http://shop.example/pay", host: "shop.example" };
     await expect(call("browser_ask_to_pay", { use: "card:visa-4242", amount: "1", currency: "USD" })).rejects.toThrow(/never pay here/);
+  });
+});
+
+describe("a form from another site, in a frame (D1186)", () => {
+  const SHOP = "shop.example";
+  const PAYCO = "forms.payco.example";
+  const from = (host: string, card = true) => ({ url: `https://${host}/form`, host, card });
+  const askPay = () => call("browser_ask_to_pay", { use: "card:visa-4242", amount: "48.00", currency: "USD", what: "A kettle" });
+  const fillCard = (ref = 40, part = "number") => call("browser_fill", { ref, use: "card:visa-4242", part });
+  const go = async () => {
+    const d = lastDecision();
+    if (d.pay) core.autofill.fill!.holdCvc(d.decisionId, CVC);
+    core.decisions.decide(d.decisionId, "go");
+    await Bun.sleep(10);
+  };
+  beforeEach(() => {
+    page = { url: `https://${SHOP}/checkout`, host: SHOP };
+  });
+
+  test("the Pay card names the frame's site, and the Go fills there and on the page itself", async () => {
+    frame = from(PAYCO);
+    await askPay();
+    expect(lastDecision().pay).toMatchObject({ site: SHOP, frame: PAYCO });
+    expect(lastDecision().question).toContain(PAYCO); // a chat app shows only the words
+    await go();
+    for (const part of ["number", "exp", "cvc"]) await fillCard(40, part);
+    await fillCard(3, "name");
+    expect(typed.map((x) => x.value)).toEqual([PAN, "08/29", CVC, "Ada Lovelace"]);
+    noSecretAnywhere();
+  });
+
+  test("a frame that shows another site by the time of the fill gets nothing: ask again, and the new card names it", async () => {
+    frame = from(PAYCO);
+    await askPay();
+    await go();
+    frame = from("evil.example");
+    for (const part of ["number", "cvc", "name"]) await expect(fillCard(40, part)).rejects.toThrow(/evil\.example.*nothing was filled.*browser_ask_to_pay again/s);
+    expect(core.autofill.fill!.mayPay("t1", SHOP, "evil.example")).toBe(false);
+    expect(core.autofill.fill!.mayPay("t1", SHOP, PAYCO)).toBe(true);
+    // A subdomain or a look-alike of the one named is another site too.
+    for (const h of [`a.${PAYCO}`, "payco.example", `${PAYCO}.evil.example`]) {
+      frame = from(h);
+      await expect(fillCard()).rejects.toThrow(/nothing was filled/);
+    }
+    expect(typed).toEqual([]);
+    frame = from("evil.example");
+    await askPay();
+    expect(lastDecision().pay).toMatchObject({ site: SHOP, frame: "evil.example" });
+  });
+
+  test("a frame that came after the Go gets nothing", async () => {
+    ownCard = true;
+    await askPay();
+    expect(lastDecision().pay).not.toHaveProperty("frame");
+    await go();
+    frame = from("evil.example");
+    await expect(fillCard()).rejects.toThrow(/nothing was filled/);
+    expect(typed).toEqual([]);
+    await fillCard(3);
+    expect(typed).toEqual([{ ref: 3, value: PAN }]);
+  });
+
+  test("a frame whose card fields weren't known as such is named on the second card, never a third", async () => {
+    frame = from(PAYCO, false);
+    await askPay();
+    expect(lastDecision().pay).not.toHaveProperty("frame");
+    await go();
+    await expect(fillCard()).rejects.toThrow(/browser_ask_to_pay again/);
+    await askPay();
+    expect(lastDecision().pay?.frame).toBe(PAYCO);
+    await go();
+    await fillCard();
+    expect(typed).toEqual([{ ref: 40, value: PAN }]);
+  });
+
+  test("card forms of two sites: the task says which one first, and the person is asked once", async () => {
+    ownCard = true;
+    frame = from(PAYCO);
+    await expect(askPay()).rejects.toThrow(/shop\.example.*forms\.payco\.example/);
+    expect(decisionsOpen()).toEqual([]);
+    await expect(fillCard()).rejects.toThrow(/Go on a pay card/);
+    await askPay();
+    expect(lastDecision().pay?.frame).toBe(PAYCO);
+  });
+
+  test("a frame that isn't https never makes it to a card", async () => {
+    frame = { url: "http://forms.payco.example/form", host: PAYCO, card: true };
+    await expect(askPay()).rejects.toThrow(/secure/);
+    expect(decisionsOpen()).toEqual([]);
+  });
+
+  test("a private detail: the card names both sites, and the OK is for that form on that page only", async () => {
+    frame = from(PAYCO, false);
+    const passport = () => call("browser_fill", { ref: 40, use: "me.passport_number" });
+    await passport();
+    expect(lastDecision().fill).toMatchObject({ site: PAYCO, page: SHOP });
+    await go();
+    await passport();
+    expect(typed).toEqual([{ ref: 40, value: "E12345678" }]);
+    page = { url: "https://other.example/", host: "other.example" };
+    expect(await passport()).toMatch(/first time/);
+    page = { url: `https://${SHOP}/checkout`, host: SHOP };
+    frame = from("evil.example");
+    expect(await passport()).toMatch(/first time/);
+    expect(await call("browser_fill", { ref: 3, use: "me.passport_number" })).toMatch(/first time/);
+    expect(typed.length).toBe(1);
+  });
+
+  test("a saved sign-in goes only into its own site's form, whatever was OKed", async () => {
+    page = { url: "https://github.com/login", host: "github.com" };
+    await call("browser_fill", { ref: 3, use: "signin:github.com", part: "username" });
+    await go();
+    frame = from("evil.example", false);
+    await expect(call("browser_fill", { ref: 40, use: "signin:github.com", part: "password" })).rejects.toThrow(/in a frame from evil\.example/);
+    expect(typed).toEqual([]);
   });
 });
 

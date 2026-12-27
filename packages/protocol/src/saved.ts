@@ -244,6 +244,7 @@ export type SavedErrorCode =
 /** D191: 付款 / Pay: a Go card for one payment (set by Ducter's browser_ask_to_pay, never by a task's words). */
 export interface PayAsk {
   site: string; // the merchant's host, read from the page by code
+  frame?: string; // D1186: the card form is another site's, in a frame on that page: its host, read by code
   amount: string; // "128.00"
   currency: string; // "USD"
   what?: string; // "1 night, Hotel Okura, Nov 20" (the task's words)
@@ -256,7 +257,8 @@ export interface PayAsk {
 
 /** D191: 第一次在 {site} 用 / First use on a site: a saved sign-in or a private detail. */
 export interface FillAsk {
-  site: string;
+  site: string; // whose form it is: who gets it
+  page?: string; // D1186: that form is in a frame on another site's page: the page's host
   handle: string;
   label: string; // "GitHub (wey@…)", "Passport number"
   kind: "signin" | "detail";

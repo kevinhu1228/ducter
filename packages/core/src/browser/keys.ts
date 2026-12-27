@@ -23,7 +23,9 @@ export const isKey = (k: unknown): k is LiveKey => typeof k === "string" && Obje
 /** keyDown then keyUp for one key on a page session. */
 export async function pressKey(send: (m: string, p: object) => Promise<unknown>, k: LiveKey, shift = false): Promise<void> {
   const d = KEYS[k];
-  const base = { key: d.key, code: d.code, windowsVirtualKeyCode: d.keyCode, nativeVirtualKeyCode: d.keyCode, modifiers: shift ? 8 : 0 };
+  // No nativeVirtualKeyCode: these are Windows' codes, and on a Mac Chrome took them for its own
+  // (Escape as another key), and a page that leaves a few such keys alone froze (research/330).
+  const base = { key: d.key, code: d.code, windowsVirtualKeyCode: d.keyCode, modifiers: shift ? 8 : 0 };
   await send("Input.dispatchKeyEvent", { type: d.text ? "keyDown" : "rawKeyDown", ...base, ...(d.text ? { text: d.text, unmodifiedText: d.text } : {}) });
   await send("Input.dispatchKeyEvent", { type: "keyUp", ...base });
 }

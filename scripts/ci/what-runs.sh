@@ -28,3 +28,4 @@ job() { # <name> <pattern>
 }
 job android '^apps/android/|^\.github/workflows/ci\.yml$'
 job link '^packages/cli/(package\.json|src/(worker|hold)\.ts|test/link-faults)|^packages/(core/src/(workers|log|mcp)|runner/src/(runner|remote|session-|tools-door|worker-host|holder|home-sessions)|protocol/src/(link-store|internal))'
+job browser '^packages/cli/package\.json$|^packages/core/(src/(browser|saved)/|test/browser-frames-chrome)|^\.github/workflows/ci\.yml$'

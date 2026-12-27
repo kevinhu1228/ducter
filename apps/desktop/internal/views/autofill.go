@@ -920,6 +920,15 @@ func (a *App) afUse(c *ui.Context, i int, u protocol.SavedUse) {
 	})
 }
 
+// payFact is one line of a Pay card's facts: its name, then what it is.
+func (a *App) payFact(c *ui.Context, key, v string) {
+	t := a.T
+	ui.Row(c).Gap(t.S3).Children(func() {
+		uiText(c, a.L.T(key)).FontSize(t.SM).TextColor(t.InkMuted).Width(72)
+		uiText(c, v).FontSize(t.SM).FontWeight(700).Grow(1).MinWidth(0)
+	})
+}
+
 // payButtons is 付款 / Pay on a decision: merchant, amount, card, the
 // security code, then 先不付 / Not now and 付 {amount}. No default.
 func (a *App) payButtons(c *ui.Context, d *store.DecisionState, st decisionStyle) {
@@ -927,12 +936,7 @@ func (a *App) payButtons(c *ui.Context, d *store.DecisionState, st decisionStyle
 	p := d.Pay
 	amount := p.Currency + " " + p.Amount
 	ui.Column(c.Key("pay:" + d.DecisionID)).Gap(t.S2).Padding(t.S3).Radius(t.RadiusSM).Background(t.SurfaceSunken).Children(func() {
-		fact := func(k, v string) {
-			ui.Row(c).Gap(t.S3).Children(func() {
-				uiText(c, a.L.T(k)).FontSize(t.SM).TextColor(t.InkMuted).Width(72)
-				uiText(c, v).FontSize(t.SM).FontWeight(700).Grow(1).MinWidth(0)
-			})
-		}
+		fact := func(k, v string) { a.payFact(c, k, v) }
 		uiText(c, amount).FontSize(t.XL).FontWeight(800)
 		if p.What != "" {
 			fact("pay.what", p.What)
@@ -946,6 +950,9 @@ func (a *App) payButtons(c *ui.Context, d *store.DecisionState, st decisionStyle
 			})
 		}
 		fact("pay.card", p.Card)
+		if p.Frame != "" { // D1186: whose form takes the card, when it isn't the merchant's own
+			fact("pay.frame", p.Frame)
+		}
 	})
 	if d.Resolved != nil || d.Pending != "" {
 		msg := a.L.T("pay.resolved.hold")
@@ -988,6 +995,13 @@ func (a *App) fillButtons(c *ui.Context, d *store.DecisionState, st decisionStyl
 	why := "fill.why.detail"
 	if f.Kind == "signin" {
 		why = "fill.why.signin"
+	}
+	if f.Page != "" { // D1186: the form is another site's, on this page; the OK is for the two
+		why = "fill.why.page"
+		ui.Column(c.Key("fill-page:" + d.DecisionID)).Gap(t.S2).Padding(t.S3).Radius(t.RadiusSM).Background(t.SurfaceSunken).Children(func() {
+			a.payFact(c, "pay.frame", f.Site)
+			a.payFact(c, "fill.page", f.Page)
+		})
 	}
 	uiText(c, a.L.T(why)).FontSize(t.SM).TextColor(t.InkMuted)
 	if d.Resolved != nil || d.Pending != "" {

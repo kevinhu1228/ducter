@@ -96,6 +96,10 @@ Type your card's security code and tap **Pay**, or tap **Not now** and nothing i
 shop's name comes from the page itself, not from the AI. After you tap Pay, the card is filled
 only on that site, for that one task, within 15 minutes. If the total changes, you're asked again.
 
+Many shops take cards through a payment company's form shown on their page. The card then has one more
+line, **Entered on**, with that company's site. If the form turns out to be from any other site, nothing
+is filled and you're asked again.
+
 If nothing is saved, the task stops at the checkout or sign-in page and you finish it yourself.
 
 ## What nobody sees
