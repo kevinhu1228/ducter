@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.1.305 - 2026-12-27
+
+<!-- whats-new
+zh: 借手机更快更准，借的时候那张卡片也重新做过
+en: Borrowing your phone is quicker and more exact, with a clearer card
+-->
+
+**Borrowing your phone**
+- A task on your phone now sees the screen after every step, so it no longer spends a second
+  turn looking, and taps by position land where it means them to.
+- The card that asks for your phone is one tidy card: what lending it means, then Lend it and Not now. On the Mac it now
+  says what lending means too.
+- When a second partner asks, the card tells that partner's story, not the first one's.
+
+**Cards in the conversation**
+- Signing in, paying, giving a key and a step that's yours all use the same card, and your answer reads as your own message.
+- The small marks beside a question line up with its words, in Chinese and English.
+
+**Answering in your own words**
+- When you answer a question card yourself, the field is now one neat box with its round send inside, on the phone, the
+  web and the Mac. Before, on a phone, it was pushed against the card's left edge with Send hanging below.
+- Changing a plan, and answering a question about a call, use the same box.
+
 ## 0.1.304 - 2026-12-27
 
 <!-- whats-new

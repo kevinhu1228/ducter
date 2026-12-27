@@ -481,17 +481,17 @@ export function HandsetAskBody({ d, compact }: { d: DecisionState; compact?: boo
   const k = h.kind === "setup" ? "handset.setup" : "handset.ask";
   return (
     <>
-      {!compact && <div class="q">{d.question}</div>}
+      {!compact && <div class="q">{handsetAskLine(d)}</div>}
       {open && <div class="dl">{t(`${k}.what`, name)}</div>}
       {open && cl?.handset && !cl.handset.linked && <div class="dl">{t(`${k}.away`, name)}</div>}
       {open ? (
-        <div class={compact ? "tray" : "btns decide"}>
+        <div class={compact ? "ask-acts" : "btns decide"}>
           <Btn kind="primary" size={compact ? "sm" : undefined} label={t(`${k}.go`)} onClick={() => A.decide(d.decisionId, "go")} />
-          <Btn kind="secondary" size={compact ? "sm" : undefined} label={t(`${k}.hold`)} onClick={() => A.decide(d.decisionId, "hold")} />
+          <Btn kind={compact ? "text" : "secondary"} size={compact ? "sm" : undefined} label={t(`${k}.hold`)} onClick={() => A.decide(d.decisionId, "hold")} />
         </div>
-      ) : (
-        <div class={compact ? "said" : "resolved"} role="status">
-          {d.resolved?.option === "go" ? (k === "handset.ask" && d.taskId && A.S.onHand?.tasks.find((x) => x.taskId === d.taskId)?.handset?.wait ? t("handset.ask.waiting") : t(`${k}.done`, name)) : t(`${k}.held`)}
+      ) : compact ? null : (
+        <div class="resolved" role="status">
+          {handsetAskEnd(d)}
         </div>
       )}
     </>
@@ -521,13 +521,12 @@ function HandsetRecordBody({ d, compact }: { d: DecisionState; compact?: boolean
     return () => clearInterval(iv);
   }, [open]);
   const left = open ? recordLeft(h.until) : "";
-  const done = d.resolved?.option === "go" ? "handset.record.on" : d.resolved?.by === "default" ? "handset.record.gave_up" : "handset.record.skipped";
   return (
     <>
       {!compact && <div class="q">{handsetAskTitle(d)}</div>}
       {open && <div class="dl">{t("handset.record.what")}</div>}
       {open ? (
-        <div class={compact ? "tray" : "btns decide"}>
+        <div class={compact ? "ask-acts" : "btns decide"}>
           {left && (
             <span class="small sub" role="timer">
               {t("handset.record.left", left)}
@@ -536,13 +535,28 @@ function HandsetRecordBody({ d, compact }: { d: DecisionState; compact?: boolean
           <span class="grow" />
           <Btn kind="secondary" size={compact ? "sm" : undefined} label={t("handset.record.hold")} onClick={() => A.decide(d.decisionId, "hold")} />
         </div>
-      ) : (
-        <div class={compact ? "said" : "resolved"} role="status">
-          {t(done)}
+      ) : compact ? null : (
+        <div class="resolved" role="status">
+          {handsetAskEnd(d)}
         </div>
       )}
     </>
   );
+}
+
+/** What the ask came to: the answer in its button's own words, or how Android's prompt ended. */
+export function handsetAskEnd(d: DecisionState): string {
+  const h = d.handset!;
+  const go = (d.resolved?.option ?? d.pending) === "go";
+  if (h.kind === "record") return t(go ? "handset.record.on" : d.resolved?.by === "default" ? "handset.record.gave_up" : "handset.record.skipped");
+  return t(`${h.kind === "setup" ? "handset.setup" : "handset.ask"}.${go ? "go" : "hold"}`);
+}
+
+/** The ask under its task's own title: the title is never said again. */
+export function handsetAskLine(d: DecisionState): string {
+  const h = d.handset!;
+  const name = shownDeviceName(A.reach?.clients.find((c) => c.id === h.device)?.name ?? h.name ?? "");
+  return h.kind === "record" ? handsetAskTitle(d) : t(h.kind === "setup" ? "handset.setup.line" : "handset.ask.line", name);
 }
 
 /** The card's title line for the ask. */

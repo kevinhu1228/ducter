@@ -4,7 +4,7 @@
 // step that's the person's on a page (a CAPTCHA, a code by text): the same live view, 去处理 / Do it.
 import { A } from "./app.ts";
 import { Btn } from "./controls.tsx";
-import { EyeShut, liveSize } from "./live.tsx";
+import { EyeNote, liveSize } from "./live.tsx";
 import { mediaUrl } from "./media-fresh.ts";
 import type { DecisionState } from "./store.ts";
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
@@ -56,14 +56,14 @@ export function CheckoutBody({ d, compact }: { d: DecisionState; compact?: boole
       {open ? (
         <>
           <div class="small sub co-why">{t("co.why")}</div>
-          <div class={compact ? "tray" : "btns decide"}>
+          <div class={compact ? "ask-acts" : "btns decide"}>
             <Btn kind="primary" size={compact ? "sm" : undefined} label={t("co.go")} about={c.site} onClick={go} />
             <Btn kind={compact ? "text" : "secondary"} size={compact ? "sm" : undefined} label={t("co.hold")} about={c.site} onClick={() => A.decide(d.decisionId, "hold")} />
           </div>
         </>
-      ) : (
-        <div class={compact ? "said" : "resolved"} role="status">
-          {d.resolved?.option === "go" || d.pending === "go" ? t("co.resolved") : t("co.resolved.hold")}
+      ) : compact ? null : (
+        <div class="resolved" role="status">
+          {checkoutEnd(d)}
         </div>
       )}
     </>
@@ -82,18 +82,15 @@ export function StepBody({ d, compact }: { d: DecisionState; compact?: boolean }
           {s.step}
         </div>
       )}
-      <div class="signin-why">
-        <EyeShut />
-        <span>{t("step.why")}</span>
-      </div>
+      {(open || !compact) && <EyeNote words={t("step.why")} />}
       {open ? (
-        <div class={compact ? "tray" : "btns decide"}>
+        <div class={compact ? "ask-acts" : "btns decide"}>
           <Btn kind="primary" size={compact ? "sm" : undefined} label={t("step.open")} about={s.site} onClick={() => A.openLive(d.decisionId, s.site, liveSize())} />
           <Btn kind={compact ? "text" : "secondary"} size={compact ? "sm" : undefined} label={t("step.later")} about={s.site} onClick={() => A.decide(d.decisionId, "hold")} />
         </div>
-      ) : (
-        <div class={compact ? "said" : "resolved"} role="status">
-          {d.resolved?.option === "hold" ? t("step.resolved.hold") : t("step.resolved")}
+      ) : compact ? null : (
+        <div class="resolved" role="status">
+          {stepEnd(d)}
         </div>
       )}
     </>
@@ -107,3 +104,6 @@ export function liveCard(decisionId: string): { title: string; band?: string; ho
   if (d?.signIn?.step) return { title: t("step.title", d.signIn.site), hold: t("step.later"), done: t("step.live.done") };
   return undefined;
 }
+
+export const checkoutEnd = (d: DecisionState): string => ((d.resolved?.option ?? d.pending) === "go" ? t("co.resolved") : t("co.resolved.hold"));
+export const stepEnd = (d: DecisionState): string => ((d.resolved?.option ?? d.pending) === "hold" ? t("step.resolved.hold") : t("step.resolved"));

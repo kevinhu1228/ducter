@@ -129,6 +129,7 @@ test("a new version opens its sessions in its own holder; the old holder leaves 
   await until(() => left.length);
   expect(left).toEqual(["1.0.0: nothing left to hold"]);
   expect(existsSync(join(root(), "1.0.0", "holder.json"))).toBe(false);
+  await until(() => two.holders.sessions().length === 1); // the list hears the old one end a moment later
   expect(two.holders.sessions().map((s) => s.key)).toEqual(["new"]);
 });
 

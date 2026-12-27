@@ -15,6 +15,7 @@ import type { LogStore, TaskRegistry } from "@ducter/protocol/src/internal.ts";
 import type { CoreMcpHub } from "../mcp.ts";
 import type { PhoneDevice } from "./device.ts";
 import { blockedApp, consentDialog, effectOf, matches, systemSurface, toggleOf, type Allowed, type Effect } from "./gate.ts";
+import { jpegSize, placeOnScreen, type Size } from "./picture.ts";
 import { nodeAt, screenText, type Screen } from "./screen.ts";
 
 export const PHONE_TOOL_NAMES = ["phone_look", "phone_tap", "phone_type", "phone_swipe", "phone_key", "phone_apps", "phone_open_app", "phone_screenshot", "phone_ask_go", "phone_ask_user", "phone_record_start", "phone_record_stop", "phone_give_back"] as const;
@@ -23,6 +24,9 @@ export const PHONE_BLIND =
   "It's the user's turn on Ducter's phone: they're using it themselves right now (signing in, or they took it over). You can't see or use the phone until they're done. End your turn now; a message arrives when they hand it back.";
 
 const GO_MS = 15 * 60_000;
+
+/** On every step: the picture beside the words it answers with. */
+const PICTURE = { type: "boolean", description: "Also get a picture of the screen after this step." };
 
 /** What the watcher's line says the task is doing (D190's calm line, for the phone). */
 export type PhoneDoing = { kind: "look" | "tap" | "type" | "swipe" | "key" | "open" | "shot" | "waiting"; label?: string; app?: string; x?: number; y?: number };
@@ -67,6 +71,8 @@ export interface PhoneToolsDeps {
   recordStop?(taskId: string): Promise<string>;
   /** D280: the task gives the user's own phone back (the loan ends now). */
   giveBack?(taskId: string): Promise<string>;
+  /** D1187: how long between two reads of a screen that may still be moving after a step. */
+  settleMs?: number;
   /** D255: how long phone_open_app waits for the app to be in front. */
   openWaitMs?: number;
 }
@@ -97,7 +103,10 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
   const dev = (taskId: string): PhoneDevice => d.deviceFor?.(taskId) ?? d.device!;
   const now = d.now ?? Date.now;
   const openWaitMs = d.openWaitMs ?? 3_000;
+  const settleMs = d.settleMs ?? 250;
   const screens = new Map<string, Screen>();
+  /** The size of the last picture each task got: what its x,y mean. */
+  const pictures = new Map<string, Size>();
   const allowed = new Map<string, Allowed>();
   const visible = (ctx: { taskId?: string }) => !!ctx.taskId && (d.wants ? d.wants(ctx.taskId) : d.attached(ctx.taskId));
   const note = (taskId: string, x: PhoneDoing) => d.note?.(taskId, x);
@@ -131,7 +140,45 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
     return { s, text: screenText(s) };
   };
 
-  const picture = async (taskId: string) => ({ type: "image", data: Buffer.from(await dev(taskId).jpeg()).toString("base64"), mimeType: "image/jpeg" });
+  const jpeg = async (taskId: string) => {
+    const b = await dev(taskId).jpeg();
+    const size = jpegSize(b);
+    if (size) pictures.set(taskId, size);
+    else pictures.delete(taskId);
+    return b;
+  };
+  /** What was read, and the picture after it with what its pixels are. */
+  const withPicture = async (taskId: string, text: string) => {
+    const data = Buffer.from(await jpeg(taskId)).toString("base64");
+    const size = pictures.get(taskId);
+    return { content: [{ type: "text", text: size ? `${text}\n(The picture is ${size.width}×${size.height}: x and y in phone_tap are its pixels.)` : text }, { type: "image", data, mimeType: "image/jpeg" }] };
+  };
+
+  /** Two reads the same: it stopped moving. Bounded: a screen that never rests (a video) is read as it is. */
+  const settled = async (taskId: string) => {
+    let was = await look(taskId);
+    for (let i = 0; i < 4 && !was.blocked; i++) {
+      await Bun.sleep(settleMs);
+      const r = await look(taskId);
+      if (r.s && r.text === was.text) return r;
+      was = r;
+    }
+    return was;
+  };
+
+  /**
+   * D1187: a step answers with the screen it led to, so the next step can follow at once (each
+   * look of its own was a whole turn of the model). The step is done whatever happens to the read.
+   */
+  const after = async (taskId: string, did: string, wantsPicture?: boolean) => {
+    try {
+      const r = await settled(taskId);
+      const text = `${did} The screen now:\n${r.text}`;
+      return wantsPicture && !r.blocked ? await withPicture(taskId, text) : text;
+    } catch (err) {
+      return `${did} The screen couldn't be read after it: ${(err as Error).message}`;
+    }
+  };
 
   const reg = (name: string, description: string, schema: object, fn: (args: any, taskId: string) => Promise<unknown>) =>
     mcp.registerWhen(
@@ -170,14 +217,14 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
       const text = which ? `${which}\n${r.text}` : r.text;
       // An app that holds the person's money or keys is never pictured either (D238 found this).
       if (r.blocked || (!args.picture && r.s)) return text;
-      return { content: [{ type: "text", text }, await picture(taskId)] };
+      return withPicture(taskId, text);
     },
   );
 
   reg(
     "phone_tap",
-    "Tap something on the phone by its [number] from the last phone_look (or at x,y in screen pixels when it has no number). A tap that pays, buys, sends, posts, deletes, installs, calls, confirms or signs out needs the user's Go first: the tool says so, and you call phone_ask_go.",
-    { type: "object", properties: { ref: { type: "number" }, x: { type: "number" }, y: { type: "number" }, long: { type: "boolean", description: "A long press instead of a tap." } } },
+    "Tap something on the phone by its [number] from the last phone_look (or, when it has no number, at x,y: pixels of the last picture you got). A tap that pays, buys, sends, posts, deletes, installs, calls, confirms or signs out needs the user's Go first: the tool says so, and you call phone_ask_go.",
+    { type: "object", properties: { ref: { type: "number" }, x: { type: "number" }, y: { type: "number" }, long: { type: "boolean", description: "A long press instead of a tap." }, picture: PICTURE } },
     async (args, taskId) => {
       const device = dev(taskId);
       const s = screens.get(taskId);
@@ -195,7 +242,8 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
         pkg = n.pkg;
       } else {
         if (typeof args.x !== "number" || typeof args.y !== "number") throw new Error("pass ref (a [number] from phone_look), or x and y");
-        ({ x, y } = args);
+        const pic = pictures.get(taskId);
+        ({ x, y } = pic ? placeOnScreen(args, pic, await device.size()) : args);
         const near = s?.nodes.find((m) => x >= m.bounds[0] && x <= m.bounds[2] && y >= m.bounds[1] && y <= m.bounds[3]);
         label = near?.label ?? "";
         sw = near?.checked !== undefined && !!near;
@@ -218,15 +266,15 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
       note(taskId, { kind: "tap", ...(label ? { label } : {}), x: x / width, y: y / height });
       if (args.long) await device.swipe(x, y, x, y, 700);
       else await device.tap(x, y);
-      await Bun.sleep(600);
-      return `Tapped${label ? ` "${label}"` : ` at ${Math.round(x)},${Math.round(y)}`}${on(taskId)}. Look again before the next step (phone_look).`;
+      await Bun.sleep(400);
+      return after(taskId, `Tapped${label ? ` "${label}"` : ` at ${Math.round(args.x)},${Math.round(args.y)}`}${on(taskId)}.`, args.picture);
     },
   );
 
   reg(
     "phone_type",
     "Type text into the field in focus, or into a field by its [number] (tapped first). submit presses Enter after. Never passwords or codes: those are the user's (phone_ask_user).",
-    { type: "object", properties: { ref: { type: "number" }, text: { type: "string" }, submit: { type: "boolean" } }, required: ["text"] },
+    { type: "object", properties: { ref: { type: "number" }, text: { type: "string" }, submit: { type: "boolean" }, picture: PICTURE }, required: ["text"] },
     async (args, taskId) => {
       const device = dev(taskId);
       const s = screens.get(taskId);
@@ -244,14 +292,14 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
       await device.text(String(args.text ?? ""));
       if (args.submit) await device.key("KEYCODE_ENTER");
       await Bun.sleep(300);
-      return `Typed${args.submit ? " and pressed Enter" : ""}${on(taskId)}. phone_look to check.`;
+      return after(taskId, `Typed${args.submit ? " and pressed Enter" : ""}${on(taskId)}.`, args.picture);
     },
   );
 
   reg(
     "phone_swipe",
     "Scroll or swipe: direction up (see what's below), down (see what's above), left or right, by about one screen.",
-    { type: "object", properties: { direction: { type: "string", enum: ["up", "down", "left", "right"] } }, required: ["direction"] },
+    { type: "object", properties: { direction: { type: "string", enum: ["up", "down", "left", "right"] }, picture: PICTURE }, required: ["direction"] },
     async (args, taskId) => {
       const device = dev(taskId);
       const { width: w, height: h } = await device.size();
@@ -260,7 +308,7 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
       note(taskId, { kind: "swipe" });
       await device.swipe(x1, y1, x2, y2, 350);
       await Bun.sleep(500);
-      return `Swiped ${dir}${on(taskId)}. phone_look to read it.`;
+      return after(taskId, `Swiped ${dir}${on(taskId)}.`, args.picture);
     },
   );
 
@@ -268,14 +316,14 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
   reg(
     "phone_key",
     "Press one of the phone's keys: back, home, recents, enter or delete.",
-    { type: "object", properties: { key: { type: "string", enum: Object.keys(KEYS) } }, required: ["key"] },
+    { type: "object", properties: { key: { type: "string", enum: Object.keys(KEYS) }, picture: PICTURE }, required: ["key"] },
     async (args, taskId) => {
       const k = KEYS[String(args.key)];
       if (!k) throw new Error(`unknown key ${args.key}`);
       note(taskId, { kind: "key", label: String(args.key) });
       await dev(taskId).key(k);
       await Bun.sleep(400);
-      return `Pressed ${args.key}${on(taskId)}.`;
+      return after(taskId, `Pressed ${args.key}${on(taskId)}.`, args.picture);
     },
   );
 
@@ -287,7 +335,7 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
   reg(
     "phone_open_app",
     "Open an app on the phone by its id (from phone_apps), e.g. com.android.settings or com.android.vending (Google Play).",
-    { type: "object", properties: { app: { type: "string" } }, required: ["app"] },
+    { type: "object", properties: { app: { type: "string" }, picture: PICTURE }, required: ["app"] },
     async (args, taskId) => {
       const pkg = String(args.app ?? "").trim();
       if (blockedApp(pkg)) throw new Error("That app holds the user's money or keys: it's theirs alone, and stays closed to tasks.");
@@ -301,7 +349,7 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
       do {
         await Bun.sleep(400);
         front = await device.front().catch(() => "");
-        if (front === pkg) return `Opened ${pkg}; it is in front${on(taskId)}. phone_look to read it.`;
+        if (front === pkg) return after(taskId, `Opened ${pkg}; it is in front${on(taskId)}.`, args.picture);
       } while (now() < until);
       throw new Error(`Asked the phone to open ${pkg}, but ${front ? `${front} is in front` : "no app is in front"} after ${Math.round(openWaitMs / 1000)} s${on(taskId)}. It may still be opening, or something took the front (a dialog, a recorder's preview, the home screen). phone_look to see what is there; don't take it as opened.`);
     },
@@ -359,7 +407,7 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
       mkdirSync(dir, { recursive: true });
       const name = String(args.name ?? "phone").replace(/[^A-Za-z0-9_-]+/g, "-").slice(0, 40) || "phone";
       const path = join(dir, `${name}-${now()}.jpg`);
-      writeFileSync(path, await device.jpeg());
+      writeFileSync(path, await jpeg(taskId));
       return path;
     },
   );

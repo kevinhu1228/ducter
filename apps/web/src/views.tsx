@@ -5,17 +5,17 @@ import { MergeLines, MergePrBtn, PrNext } from "./refusal.tsx";
 import { PinTabs, pinTabsShown, useTabSwipe } from "./desk.tsx";
 import { answersInRow, defaultable, goOnAllDefaults } from "./ask-row.ts";
 import { PicksBlock } from "./picks.tsx";
-import { openPhone, PhoneAskBody } from "./phone-use.tsx";
+import { openPhone, PhoneAskBody, phoneAskEnd } from "./phone-use.tsx";
 import { seeDraft } from "./finds.tsx";
 import { PartnerDraftBody } from "./partner-draft.tsx";
 import { MoveInBody, MoveInLine } from "./move-in.tsx";
 import { AppUpdateRow } from "./app-update.tsx";
 import { ComputerLine } from "./computer-use.tsx";
-import { AutoText, ComposerBox, ComposerHints, WordsWithRefs } from "./composer.tsx";
+import { AnswerBox, ComposerBox, ComposerHints, WordsWithRefs } from "./composer.tsx";
 import { BgTray } from "./bg-tray.tsx";
 import { AgentFoot, AgentPage } from "./agent-view.tsx";
 import { scaledRow } from "./text-scale.ts";
-import { HandsetAskBody, HandsetLine, handsetAskTitle } from "./handset.tsx";
+import { HandsetAskBody, HandsetLine, handsetAskEnd, handsetAskTitle } from "./handset.tsx";
 import type { AgentUpdate, Attention, BgJob, Bodies, Candidate, CantStart, DeviceHarness, DeviceUpdate, DeviceView, EvidenceRef, FolderChange, FolderSummary, LivingItem, OoDetect, Reach } from "@ducter/protocol";
 import { Fragment, type ComponentChildren } from "preact";
 import { PARTNER_RESERVE } from "@ducter/protocol/src/loadout.ts";
@@ -47,7 +47,7 @@ import { markdown } from "./markdown.ts";
 import { SetLines, setLinesFor } from "./set-said.tsx";
 import { mermaidRef } from "./mermaid-view.tsx";
 import { Coin } from "./coin.tsx";
-import { EyeShut, liveSize } from "./live.tsx";
+import { EyeNote, liveSize } from "./live.tsx";
 import { AddRow, AppsMark, BackstoryLine, BackstoryStep, Btn, Chev, ChipButton, Choice, CountDoor, DevicesMark, Facts, Gear, KindMark, NavBtn, NeedsDoor, OnHandMark, PlaceSeg, PlacesMenu, PlusMark, RailTab, Seg, TextLink, Toggle, UpdatePebble } from "./controls.tsx";
 import { deviceArt, deviceCardShown, DevicesSection } from "./devcard.tsx";
 import { BrowserSignIn, CallsSection, LibraryTiles, ProactiveChips, QuietDay, SourceCards } from "./accounts.tsx";
@@ -109,8 +109,8 @@ import { pointCount } from "@ducter/protocol/src/ask-words.ts";
 import { appPush, disablePush, enablePush } from "./push-client.ts";
 import { inApp, unsupportedKey } from "./native.ts";
 import { upFrom, useSplit, useWide } from "./wide.ts";
-import { AutofillSettings, CopyKeyBody, copyKeyTitle, FillBody, fillTitle, KeyBody, keyTask, PayBody } from "./autofill.tsx";
-import { CheckoutBody, StepBody } from "./errand.tsx";
+import { AutofillSettings, CopyKeyBody, copyKeyAnswer, copyKeyEnd, copyKeyTitle, FillBody, fillEnd, fillTitle, KeyBody, keyEnd, keyTask, PayBody, payEnd } from "./autofill.tsx";
+import { CheckoutBody, checkoutEnd, StepBody, stepEnd } from "./errand.tsx";
 
 import { ChatAppsSettings } from "./channels.tsx";
 import { SourceCardBody, TodoSourcesSettings, TS } from "./todos.tsx";
@@ -420,8 +420,8 @@ function holdWords(d: DecisionState): string {
  * sheet, the opened task), on every client: the one action that says exactly what happens leads;
  * the other ways follow it as quiet text, each meaning one thing (先不用 / Not now declines, 回复… /
  * Reply… says something else, 晚点再问我 / Ask me later brings it back at a time); then the default,
- * once, as a sentence. Reply… opens its field in place of the row, with its own 发送 / Send where Go
- * stood and 取消 / Cancel (Enter sends, Esc closes): nothing else sends while it is open.
+ * once, as a sentence. Reply… opens its field in place of the row: the composer pressed into the card
+ * (D1184), 取消 / Cancel under it (Enter sends, Esc closes): nothing else sends while it is open.
  */
 export function DecideRow({ d, about, sm, foot, dflt = true, lead }: { d: DecisionState; about: string; sm?: boolean; foot?: ComponentChildren; dflt?: boolean; lead?: ComponentChildren }) {
   const id = d.decisionId;
@@ -455,25 +455,11 @@ export function DecideRow({ d, about, sm, foot, dflt = true, lead }: { d: Decisi
     toggleReply();
   };
   return (
-    <div class={`dk${replying ? " replying" : ""}`}>
+    <div class="dk">
       {/* D601 (D61 GQ4): said go to this kind twice here: the offer leads, in one line. */}
       {d.always?.often && !replying && <div class="dl dk-often">{t("always.often")}</div>}
       {replying ? (
-        <div class="dk-reply">
-          <AutoText
-            value={draft}
-            autoFocus
-            label={t("decision.reply.placeholder")}
-            placeholder={t("decision.reply.placeholder")}
-            onInput={(v) => (A.replyDraft.set(id, v), A.changed())}
-            onEnter={send}
-            onEscape={close}
-          />
-          <div class="dk-acts">
-            <Btn kind="primary" size={size} label={t("decision.reply.send")} about={about} disabled={!draft.trim()} onClick={send} />
-            <Btn kind="text" size={size} label={t("decision.reply.cancel")} about={about} onClick={close} />
-          </div>
-        </div>
+        <AnswerBox value={draft} autoFocus sm={sm} label={t("decision.reply.placeholder")} about={about} onInput={(v) => (A.replyDraft.set(id, v), A.changed())} onSend={send} onCancel={close} />
       ) : (
         <div class="dk-acts" role="group" aria-describedby={lineId}>
           {/* D599: a card whose lead is not a Go (Open {service} on a one-time-code sign-in). */}
@@ -654,10 +640,12 @@ function answerLast(d: DecisionState): boolean {
  * whole; what they tapped is a short turn in the same shape, soft; what they did not say (a default
  * that went, Ducter's word for them) is the partner's, on its side. No caption says whose it is.
  */
-export function SaidTurn({ d }: { d: DecisionState }) {
+export function SaidTurn({ d, words: own, after = "" }: { d: DecisionState; words?: string; after?: string }) {
   // D236: answered by a reply: its words are that bubble already.
   if (d.resolved?.msgSeq) return null;
-  const { words, typed, line } = saidTurn(d);
+  const said = saidTurn(d);
+  // D1187: an ask with its own words for the answer: theirs when they gave it, else the partner's line.
+  const { words, typed, line } = own === undefined ? said : said.words ? { words: own, typed: false, line: after } : { words: "", typed: false, line: after || own };
   const task = d.taskId ? A.S.tasks.get(d.taskId) : undefined;
   // While the answer is the last thing said and its task is working, one quiet line says it landed.
   const onIt = !!task && d.resolved?.by === "user" && d.resolved.option !== "hold" && attention(task) === "working" && answerLast(d);
@@ -971,6 +959,12 @@ export function DecisionCard({ d, taskId, inTask }: { d: DecisionState; taskId?:
 /** D1156: what is mended in Settings (a new token, op installed), so the card leads there. */
 const OP_MEND: ReadonlySet<string> = new Set(["token", "not_installed", "unsafe_op", "old", "moved_op", "failed"]);
 
+/** What a sign-in ask came to, in one line. */
+const signInEnd = (d: DecisionState) => {
+  const opt = d.resolved?.option ?? d.pending;
+  return opt === "hold" ? t("signin.resolved.hold") : d.signIn!.onePassword && opt === "reply" ? t("signin.op.again.done") : t("signin.resolved");
+};
+
 /** 需要你登录一下 {site} / Sign in to {site}: what it is, who does it, and the way in. */
 export function SignInBody({ d, compact }: { d: DecisionState; compact?: boolean }) {
   const site = d.signIn!.site;
@@ -985,24 +979,19 @@ export function SignInBody({ d, compact }: { d: DecisionState; compact?: boolean
           <span>{t(`signin.op.${op}`)}</span> {OP_MEND.has(op) && <TextLink label={t("exit.password.open")} onClick={() => A.openSettings("autofill")} />}
         </div>
       )}
-      <div class="signin-why">
-        <EyeShut />
-        <span>{t("signin.why")}</span>
-      </div>
+      {(open || !compact) && <EyeNote words={t("signin.why")} />}
       {open ? (
-        <div class={compact ? "tray" : "btns decide"}>
+        <div class={compact ? "ask-acts" : "btns decide"}>
           <Btn kind="primary" size={compact ? "sm" : undefined} label={t("signin.open")} about={site} onClick={() => A.openLive(d.decisionId, site, liveSize())} />
           {op && <Btn kind={compact ? "text" : "secondary"} size={compact ? "sm" : undefined} label={t("signin.op.again")} about={site} onClick={() => A.decide(d.decisionId, "reply", t("signin.op.again"))} />}
           <Btn kind={compact ? "text" : "secondary"} size={compact ? "sm" : undefined} label={t("signin.later")} about={site} onClick={() => A.decide(d.decisionId, "hold")} />
         </div>
-      ) : (
-        <div class={compact ? "said" : "resolved"} role="status">
-          {!compact && (
-            <span class="tick">
+      ) : compact ? null : (
+        <div class="resolved" role="status">
+          <span class="tick">
               <Check />
             </span>
-          )}
-          {(d.resolved?.option ?? d.pending) === "hold" ? t("signin.resolved.hold") : op && (d.resolved?.option ?? d.pending) === "reply" ? t("signin.op.again.done") : t("signin.resolved")}
+          {signInEnd(d)}
         </div>
       )}
     </>
@@ -1637,6 +1626,33 @@ function AskHeadMark({ d }: { d: DecisionState }) {
   const kind = askKind(d);
   return kind ? <KindMark kind={kind} size={16} /> : null;
 }
+/** What the person answered on an ask with a card of its own: the words of the button they tapped. */
+function askEnd(d: DecisionState): string {
+  if (d.handset) return handsetAskEnd(d);
+  if (d.phone) return phoneAskEnd(d);
+  if (d.checkout) return checkoutEnd(d);
+  if (d.signIn) return d.signIn.step ? stepEnd(d) : signInEnd(d);
+  if (d.pay) return payEnd(d);
+  if (d.fill) return fillEnd(d);
+  if (d.key) return keyEnd(d);
+  return d.copyKey ? copyKeyAnswer(d) : "";
+}
+
+/**
+ * D1187: an ask with a card of its own, under the partner's words: what they should know and the
+ * buttons on one card, as every other ask has them; answered, its facts stay and the answer is the
+ * person's turn (D1167). Nothing of an ask ever stands loose between the bubble and the card.
+ */
+function AskCard({ d, show, body }: { d: DecisionState; show: boolean; body: ComponentChildren }) {
+  if (!show) return null;
+  const over = !!(d.resolved || d.pending);
+  return (
+    <>
+      <div class="tray dk-card ask-card">{body}</div>
+      {over && <SaidTurn d={d} words={askEnd(d)} after={d.copyKey ? copyKeyEnd(d) : ""} />}
+    </>
+  );
+}
 const askLine = (d: DecisionState) => `bubble ask-line${askKind(d) ? " has-kind" : ""}${hanClass(d.said || d.question)}`;
 
 export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq }: { d: DecisionState; taskId?: string; buttons?: boolean; rk?: string; seq?: number; prevSeq?: number }) {
@@ -1715,7 +1731,7 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq }: { d: Decisi
           <span class="ask-words">{d.said || handsetAskTitle(d)}</span>
           <HoverReply k={rk} />
         </div>
-        {(buttons || !open) && <HandsetAskBody d={d} compact />}
+        <AskCard d={d} show={buttons || !open} body={<HandsetAskBody d={d} compact />} />
       </div>
     );
   if (d.phone)
@@ -1726,7 +1742,7 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq }: { d: Decisi
           <span class="ask-words">{d.said || d.question}</span>
           <HoverReply k={rk} />
         </div>
-        {(buttons || !open) && <PhoneAskBody d={d} compact />}
+        <AskCard d={d} show={buttons || !open} body={<PhoneAskBody d={d} compact />} />
       </div>
     );
   // D436: 去付款 / Go to checkout, receipt-like, its picture on the card; a step that's theirs.
@@ -1738,7 +1754,7 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq }: { d: Decisi
           <span class="ask-words">{d.said || t("co.title", d.checkout.site)}</span>
           <HoverReply k={rk} />
         </div>
-        {(buttons || !open) && <CheckoutBody d={d} compact />}
+        <AskCard d={d} show={buttons || !open} body={<CheckoutBody d={d} compact />} />
       </div>
     );
   if (d.signIn?.step)
@@ -1749,7 +1765,7 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq }: { d: Decisi
           <span class="ask-words">{d.said || t("step.title", d.signIn.site)}</span>
           <HoverReply k={rk} />
         </div>
-        {(buttons || !open) && <StepBody d={d} compact />}
+        <AskCard d={d} show={buttons || !open} body={<StepBody d={d} compact />} />
       </div>
     );
   if (d.signIn)
@@ -1760,7 +1776,7 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq }: { d: Decisi
           <span class="ask-words">{d.said || t("signin.title", d.signIn.site)}</span>
           <HoverReply k={rk} />
         </div>
-        {(buttons || !open) && <SignInBody d={d} compact />}
+        <AskCard d={d} show={buttons || !open} body={<SignInBody d={d} compact />} />
       </div>
     );
   // D191: 付款 / Pay and a first use: the facts and the code on the card itself, never in prose.
@@ -1772,7 +1788,7 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq }: { d: Decisi
           <span class="ask-words">{d.said || (d.pay ? t("pay.title", d.pay.site) : fillTitle(d.fill!))}</span>
           <HoverReply k={rk} />
         </div>
-        {(buttons || !open) && (d.pay ? <PayBody d={d} compact /> : <FillBody d={d} compact />)}
+        <AskCard d={d} show={buttons || !open} body={d.pay ? <PayBody d={d} compact /> : <FillBody d={d} compact />} />
       </div>
     );
   // D233: {task} 需要一个密钥 / {task} needs a key, receipt-like, the field on the card.
@@ -1783,7 +1799,7 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq }: { d: Decisi
           <AskHeadMark d={d} />
           <span class="ask-words">{t("key.title", keyTask(d))}</span>
         </div>
-        {(buttons || !open) && <KeyBody d={d} compact />}
+        <AskCard d={d} show={buttons || !open} body={<KeyBody d={d} compact />} />
       </div>
     );
   // D539: 复制密钥 / Copy a key, receipt-like: the facts and the two buttons on the card itself.
@@ -1794,7 +1810,7 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq }: { d: Decisi
           <AskHeadMark d={d} />
           <span class="ask-words">{copyKeyTitle(d)}</span>
         </div>
-        {(buttons || !open) && <CopyKeyBody d={d} compact />}
+        <AskCard d={d} show={buttons || !open} body={<CopyKeyBody d={d} compact />} />
       </div>
     );
   // D599: 登录 {service} with a one-time code: the partner's word, then the card (Open, the code, the wait).

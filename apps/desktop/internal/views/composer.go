@@ -57,6 +57,10 @@ type composerOpts struct {
 	// tiered (D547): the words take their own line, the whole measure, and the buttons the line
 	// under them inside the card (an opened task, whose row carries the chip and the meter).
 	tiered bool
+	// inset (D1184): pressed into a card that asks (answerBox): a well with a rim, no ledge of its
+	// own, one step tighter, concentric with its send.
+	inset bool
+	on    ui.Color // the card's ground under an inset composer
 	// tight: a narrow column's row of buttons stands 6 apart, as the web's narrow composer.
 	tight bool
 	keys  func(k ui.TextKey) bool
@@ -81,7 +85,16 @@ func (a *App) composerBox(c *ui.Context, o composerOpts) ui.Element {
 		left = t.S5
 	}
 	box := ui.Column(c.Key(o.key+"-box")).Grow(1).MinWidth(0).Padding(t.S2, t.S2, t.S2, left).
-		Radius(t.RadiusXL).Background(t.Surface).Shadow(0, t.Raised.Y, t.Raised.Blur, 0, t.Raised.Color)
+		Radius(t.RadiusXL).Background(t.Surface)
+	if !o.inset {
+		box.Shadow(0, t.Raised.Y, t.Raised.Blur, 0, t.Raised.Color)
+	} else {
+		// 6 round its send, so the send's ledge lands inside the well.
+		box.Padding(6, 6, 6, t.S3+2).Radius(t.ControlSM/2+6).Background(a.wellOn(o.on)).Border(1, t.Line)
+		if box.FocusWithin() {
+			box.Border(1, t.Accent)
+		}
+	}
 	if o.box != nil {
 		o.box(box)
 	}
@@ -94,8 +107,15 @@ func (a *App) composerBox(c *ui.Context, o composerOpts) ui.Element {
 		fs = t.Bubble
 	}
 	size := o.sendSize
+	if o.inset {
+		size = t.ControlSM
+	}
 	if size == 0 {
 		size = composerButton(t)
+	}
+	pad := t.S3
+	if o.inset { // one line of words is as tall as its send, so they share a centre line
+		pad = max(t.S1, (size-fs*1.45)/2)
 	}
 	ready := len(strings.TrimSpace(*o.draft)) > 0
 	if o.canSend != nil {
@@ -125,7 +145,7 @@ func (a *App) composerBox(c *ui.Context, o composerOpts) ui.Element {
 				ink = t.InkMuted
 			}
 			ta := ui.TextArea(c.Key(o.key), o.draft).Lines(1, lines).MinHeight(0).Placeholder(o.placeholder).Label(o.label).
-				Background(ui.Transparent).Border(0, ui.Transparent).Padding(t.S3, 0).Grow(1).FontSize(fs).TextColor(ink).
+				Background(ui.Transparent).Border(0, ui.Transparent).Padding(pad, 0).Grow(1).FontSize(fs).TextColor(ink).
 				OnPaste(func(text string) bool { return a.pasteFiles(o.tray, text) }).
 				OnTextKey(func(k ui.TextKey) bool {
 					before := k.Text()
@@ -184,7 +204,7 @@ func (a *App) composerBox(c *ui.Context, o composerOpts) ui.Element {
 				o.end()
 				ui.Box(c).Size(t.S1, 1).Shrink(0) // Stop kept apart from Send (the row's gaps and this: 20)
 			}
-			if a.sendButton(c, label, size, state, o.sendMenu) && send(*o.draft) {
+			if a.sendButtonOn(c, label, size, state, a.restOn(o), o.sendMenu) && send(*o.draft) {
 				*o.draft = ""
 			}
 		}
@@ -218,12 +238,86 @@ func (a *App) composerBox(c *ui.Context, o composerOpts) ui.Element {
 	return box
 }
 
+// wellOn is an inset composer's fill: sunken into a plain card, the plain surface on a tinted one
+// (the sunken tint over the needs-you peach is mud).
+func (a *App) wellOn(ground ui.Color) ui.Color {
+	if ground == a.T.NeedsYou.Surface {
+		return a.T.Surface
+	}
+	return a.T.Sunken
+}
+
+// restOn is the fill of a composer's empty send: always the other of the two, so it never vanishes.
+func (a *App) restOn(o composerOpts) ui.Color {
+	if o.inset && a.wellOn(o.on) == a.T.Sunken {
+		return a.T.Surface
+	}
+	return a.T.Sunken
+}
+
+// answerOpts are answerBox's: key and draft its field's, label its hint and its spoken name, about
+// what it answers; onSend takes the trimmed words; onCancel nil draws no 取消 / Cancel.
+type answerOpts struct {
+	key, label, about string
+	draft             *string
+	height            float32 // its send's and Cancel's (ControlSM in a row, ControlMD on a card)
+	bg                ui.Color
+	autoFocus         bool
+	onSend            func(text string)
+	onCancel          func()
+}
+
+// answerBox (D1184) is an answer in the person's own words, where a card asks: the composer itself,
+// pressed into the card with its round send, and 取消 / Cancel under it as the quiet way back. Enter
+// sends, Esc goes back. Every card's reply is this one box; a view never builds its own field and
+// button. The web's AnswerBox.
+func (a *App) answerBox(c *ui.Context, o answerOpts) {
+	t := a.T
+	ui.Column(c.Key("answer:" + o.key)).Gap(t.S2).AlignItems(ui.Stretch).MinWidth(0).Children(func() {
+		ui.Row(c).MinWidth(0).Children(func() {
+			a.composerBox(c, composerOpts{
+				key: o.key, draft: o.draft, placeholder: o.label, label: o.label, lines: 5, fontSize: t.MD,
+				inset: true, on: o.bg, autoFocus: o.autoFocus,
+				sendLabel: spoken(a.L, a.L.T("decision.reply.send"), o.about),
+				keys: func(k ui.TextKey) bool {
+					if k.Key == ui.KeyEscape && o.onCancel != nil {
+						o.onCancel()
+						return true
+					}
+					return false
+				},
+				onSend: func(text string) bool {
+					text = strings.TrimSpace(text)
+					if text == "" {
+						return false
+					}
+					o.onSend(text)
+					return true
+				},
+			})
+		})
+		if o.onCancel != nil {
+			// Its letters start at the card's edge, as the quiet ways do in the row it replaced.
+			a.textRow(c, o.height).Children(func() {
+				if a.buttonFor(c, a.L.T("decision.reply.cancel"), o.about, btnText, o.height, o.bg) {
+					o.onCancel()
+				}
+			})
+		}
+	})
+}
+
 // sendButton is the composer's send: the round accent button with the drawn
 // arrow. empty: sunken and flat, not pressable (D547); sending: pressed into its
 // ledge and still, until the home has the words. It reports a click when ready.
 // menu, when given, holds the send's alternates (the one clay menu, D421) on
 // a right-click or Control-click while there is something to send.
 func (a *App) sendButton(c *ui.Context, label string, size float32, state sendState, menu ...func(m *ui.Menu)) bool {
+	return a.sendButtonOn(c, label, size, state, a.T.Sunken, menu...)
+}
+
+// sendButtonOn is sendButton at rest on rest: in a well of the sunken tint an empty one wears the surface.
+func (a *App) sendButtonOn(c *ui.Context, label string, size float32, state sendState, rest ui.Color, menu ...func(m *ui.Menu)) bool {
 	t := a.T
 	b := ui.Box(c.Key("send:"+label)).Size(size, size).Radius(size / 2).Label(label).
 		Role(ui.RoleButton).Shrink(0)
@@ -250,7 +344,7 @@ func (a *App) sendButton(c *ui.Context, label string, size float32, state sendSt
 		b.Draw(drawSend(t.OnAccent.Alpha(0.55))) // the arrow waits, muted
 	default:
 		// D547: empty, sunken and flat with a muted arrow: plainly not pressable, never a faded accent.
-		b.Background(t.Sunken).Border(1, t.Line)
+		b.Background(rest).Border(1, t.Line)
 		b.Draw(drawSend(t.InkMuted.Alpha(0.6)))
 	}
 	return false

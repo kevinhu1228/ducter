@@ -12,6 +12,7 @@ import { downloadBytes, installPhone, licenseFromXml, MAC_ARM64, packagesFor, ph
 import { createPhoneDevice, inputText } from "../src/android/device.ts";
 import { clipFrame, findGrpc } from "../src/android/clipboard.ts";
 import type { PhoneDevice } from "../src/android/device.ts";
+import { jpegSize, placeOnScreen } from "../src/android/picture.ts";
 import { registerPhoneTools, PHONE_BLIND } from "../src/android/tools.ts";
 import { createPhoneLive } from "../src/android/live.ts";
 import { createMcpHub } from "../src/mcp.ts";
@@ -139,6 +140,9 @@ describe("installing", () => {
   });
 });
 
+/** The start of a JPEG of this size: an APP0 segment, then the frame header. */
+const jpegOf = (w: number, h: number) => new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 17, 8, h >> 8, h & 255, w >> 8, w & 255, 3, 0, 0, 0]);
+
 /** A phone that records what it's asked to do and shows a fixed screen. */
 function fakePhone(xml: string) {
   const did: string[] = [];
@@ -162,7 +166,7 @@ function fakePhone(xml: string) {
     launch: async (p) => void did.push(`launch ${p}`),
     size: async () => ({ width: 720, height: 1600 }),
   };
-  return { dev, did, set: (x: string) => (screen = parseDump(x)) };
+  return { dev, did, set: (x: string) => (screen = parseDump(x)), picture: (w: number, h: number) => (dev.jpeg = async () => jpegOf(w, h)) };
 }
 
 const chatXml = `<?xml version='1.0' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" package="com.chat" clickable="false" bounds="[0,0][720,1600]"><node index="0" text="周六见" class="android.widget.EditText" package="com.chat" clickable="true" password="false" bounds="[0,1400][600,1500]" /><node index="1" text="" content-desc="发送" class="android.widget.ImageButton" package="com.chat" clickable="true" bounds="[600,1400][720,1500]" /></node></hierarchy>`;
@@ -183,6 +187,7 @@ function toolsRig() {
     blind: () => blind,
     tried: (id) => tried.push(id),
     evidenceDir: () => join(td.dir, "ev"),
+    settleMs: 1,
   });
   const call = (name: string, args: object = {}, taskId = "t1") => mcp.call({ role: "task", taskId }, name, args);
   return { mcp, phone, reports, tools, call, tried, setBlind: (b: boolean) => (blind = b) };
@@ -225,6 +230,50 @@ describe("the phone tools", () => {
     const { call } = toolsRig();
     const out = (await call("phone_look", { picture: true })) as any;
     expect(out.content[1]).toMatchObject({ type: "image", mimeType: "image/jpeg" });
+  });
+  // On a Pixel Fold every tap at a place landed at half of it: the picture is scaled down, the screen isn't.
+  test("D1187: x,y are the last picture's pixels, wherever the screen is bigger; the gate reads the place it really taps", async () => {
+    const { call, phone } = toolsRig();
+    phone.picture(360, 800); // the screen is 720×1600
+    const out = (await call("phone_look", { picture: true })) as any;
+    expect(out.content[0].text).toContain("The picture is 360×800");
+    await call("phone_tap", { x: 100, y: 200 });
+    expect(phone.did.at(-1)).toBe("tap 200,400");
+    await expect(call("phone_tap", { x: 330, y: 725 })).rejects.toThrow(/"发送" sends.*Go first/); // 660,1450 on the screen
+    await expect(call("phone_tap", { x: 500, y: 200 })).rejects.toThrow(/outside the last picture \(360×800\)/);
+    phone.picture(800, 800);
+    await call("phone_look", { picture: true });
+    await expect(call("phone_tap", { x: 10, y: 10 })).rejects.toThrow(/changed its shape/);
+  });
+  test("a JPEG's size from its header; a phone on its side", () => {
+    expect(jpegSize(jpegOf(1080, 1257))).toEqual({ width: 1080, height: 1257 });
+    expect(jpegSize(new Uint8Array([1, 2, 3]))).toBeUndefined();
+    expect(placeOnScreen({ x: 800, y: 360 }, { width: 1600, height: 720 }, { width: 720, height: 1600 })).toEqual({ x: 800, y: 360 });
+  });
+  test("D1187: a step answers with the screen it led to, and its numbers are good for the next step", async () => {
+    const { call, phone } = toolsRig();
+    await call("phone_look");
+    const tap = phone.dev.tap;
+    phone.dev.tap = async (x, y) => (await tap(x, y), void phone.set(settingsXml));
+    const said = String(await call("phone_tap", { ref: 1 }));
+    expect(said).toMatch(/^Tapped .* The screen now:\n/);
+    expect(said).toContain("[1] item \"Search Settings\"");
+    phone.dev.tap = tap;
+    await call("phone_tap", { ref: 1 }); // the new screen's 1, with no look between
+    expect(phone.did.filter((d) => d.startsWith("tap"))).toHaveLength(2);
+  });
+  test("D1187: what a step led to is held like any look: a payment app is never read or pictured", async () => {
+    const { call, phone } = toolsRig();
+    phone.dev.key = async () => void phone.set(chatXml.replaceAll("com.chat", "com.paypal.android.p2pmobile"));
+    const said = await call("phone_key", { key: "back", picture: true });
+    expect(typeof said).toBe("string");
+    expect(said).toContain("holds the user's money or keys");
+    expect(said).not.toContain("发送");
+  });
+  test("D1187: a step that worked says so even when the screen can't be read after it", async () => {
+    const { call, phone, setBlind } = toolsRig();
+    phone.dev.key = async () => setBlind(true);
+    expect(String(await call("phone_key", { key: "back" }))).toMatch(/^Pressed back\. The screen couldn't be read after it: It's the user's turn/);
   });
   test("typing: Latin only through adb, escaped for the shell", () => {
     expect(inputText("a b&c")).toBe("a%sb\\&c");

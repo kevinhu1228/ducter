@@ -14,6 +14,7 @@ import type { Backstory, BackstoryStep, Bodies, LogEvent } from "@ducter/protoco
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { subjectLine } from "@ducter/protocol";
 import { words, type LangTag } from "@ducter/protocol/src/lang.ts";
+import { channelOf } from "@ducter/protocol/src/partners.ts";
 import { langOfText } from "./lang.ts";
 
 /** At most this many steps are kept beside the origin (the whole line is about 5 entries). */
@@ -53,12 +54,14 @@ export function computeBackstory(log: LogStore, taskId: string, decisionId?: str
   if (!taskId) return undefined;
   const open = log.read({ stream: `task:${taskId}`, fromSeq: 0, limit: 1, kinds: ["task_open"] })[0];
   if (!open) return undefined;
+  // The conversation of the partner this task belongs to: another partner's words are no history of it.
+  const channel = channelOf(open.persona);
 
   // The subject: the latest card for the task (its key and the person's message it hangs from).
   let key = `task:${taskId}`;
   let originSeq = 0;
   let carded = false;
-  const cards = log.read({ stream: "channel", limit: CHANNEL_READ, kinds: ["subject_card"] });
+  const cards = log.read({ stream: channel, limit: CHANNEL_READ, kinds: ["subject_card"] });
   for (let i = cards.length - 1; i >= 0; i--) {
     const c = (cards[i]!.body as Bodies["subject_card"]).card;
     if (c?.taskId === taskId) {
@@ -73,24 +76,24 @@ export function computeBackstory(log: LogStore, taskId: string, decisionId?: str
   // D1096: a card that says no message of theirs started it (a round of an Auto's clock, an ask from
   // a Slack thread) is believed: quoting their latest words would put an unrelated line on the card.
   if (!originSeq && !carded) {
-    const msgs = log.read({ stream: "channel", beforeSeq: open.seq, limit: 200, kinds: ["user_msg", "ai_msg", "ack"] });
+    const msgs = log.read({ stream: channel, beforeSeq: open.seq, limit: 200, kinds: ["user_msg", "ai_msg", "ack"] });
     for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i]!.kind === "user_msg") { originSeq = msgs[i]!.seq; break; }
   }
   if (!originSeq) return undefined;
-  const originEv = log.read({ stream: "channel", fromSeq: originSeq, limit: 1, kinds: ["user_msg"] })[0];
+  const originEv = log.read({ stream: channel, fromSeq: originSeq, limit: 1, kinds: ["user_msg"] })[0];
   if (!originEv || originEv.seq !== originSeq) return undefined;
   const originText = String((originEv.body as Bodies["user_msg"]).text ?? "").trim();
   if (!originText) return undefined;
 
   // This task's own questions, and how the person answered them (before this card).
-  const decisions = log.read({ stream: "channel", limit: CHANNEL_READ, kinds: ["decision"] });
+  const decisions = log.read({ stream: channel, limit: CHANNEL_READ, kinds: ["decision"] });
   const mine = new Map<string, { d: Bodies["decision"]; seq: number }>();
   for (const e of decisions) {
     const d = e.body as Bodies["decision"];
     if (d?.taskId === taskId && d.decisionId !== decisionId) mine.set(d.decisionId, { d, seq: e.seq });
   }
   const resolved = new Map<string, { r: Bodies["decision_resolved"]; seq: number }>();
-  for (const e of log.read({ stream: "channel", limit: CHANNEL_READ, kinds: ["decision_resolved"] })) {
+  for (const e of log.read({ stream: channel, limit: CHANNEL_READ, kinds: ["decision_resolved"] })) {
     const r = e.body as Bodies["decision_resolved"];
     if (r?.decisionId && mine.has(r.decisionId)) resolved.set(r.decisionId, { r, seq: e.seq });
   }
@@ -117,11 +120,11 @@ export function computeBackstory(log: LogStore, taskId: string, decisionId?: str
   const answerSeqs = new Set<number>();
   for (const { r, seq } of resolved.values()) {
     if (r.by !== "user") continue; // a default, Ducter's word for them, or what happened is not their answer
-    const own = r.msgSeq ? log.read({ stream: "channel", fromSeq: r.msgSeq, limit: 1, kinds: ["user_msg"] })[0] : undefined;
+    const own = r.msgSeq ? log.read({ stream: channel, fromSeq: r.msgSeq, limit: 1, kinds: ["user_msg"] })[0] : undefined;
     const verbatim = own && own.seq === r.msgSeq ? String((own.body as Bodies["user_msg"]).text ?? "").trim() : "";
     const text = oneLine(verbatim || r.text?.trim() || tappedWords(mine.get(r.decisionId)!.d, r, langOfText(r.text, mine.get(r.decisionId)!.d.question)) || "");
     if (!text) continue;
-    const at = verbatim ? own!.ts : seqAt(log, seq) ?? new Date().toISOString();
+    const at = verbatim ? own!.ts : seqAt(log, channel, seq) ?? new Date().toISOString();
     steps.push({ kind: "answer", at, text, seq: verbatim ? own!.seq : 0, decisionId: r.decisionId });
     if (r.msgSeq) answerSeqs.add(r.msgSeq);
   }
@@ -131,7 +134,7 @@ export function computeBackstory(log: LogStore, taskId: string, decisionId?: str
   const mineDecisions = new Set([...mine.keys(), ...(decisionId ? [decisionId] : [])]);
   const mineSeqs = new Set([...mine.values()].map((x) => x.seq));
   if (decisionId) for (const e of decisions) if ((e.body as Bodies["decision"])?.decisionId === decisionId) mineSeqs.add(e.seq);
-  for (const e of log.read({ stream: "channel", limit: CHANNEL_READ, kinds: ["ai_msg", "ack"] })) {
+  for (const e of log.read({ stream: channel, limit: CHANNEL_READ, kinds: ["ai_msg", "ack"] })) {
     if (e.seq <= originSeq) continue;
     let text = "";
     if (e.kind === "ack") {
@@ -190,6 +193,6 @@ export function computeBackstory(log: LogStore, taskId: string, decisionId?: str
 }
 
 /** One channel event's time, for an answer that has no bubble of its own. */
-function seqAt(log: LogStore, seq: number): string | undefined {
-  return log.read({ stream: "channel", fromSeq: seq, limit: 1 })[0]?.ts;
+function seqAt(log: LogStore, channel: string, seq: number): string | undefined {
+  return log.read({ stream: channel, fromSeq: seq, limit: 1 })[0]?.ts;
 }
