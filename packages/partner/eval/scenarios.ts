@@ -3085,7 +3085,7 @@ export const scenarios: Scenario[] = [
     lang: "zh",
     steps: [{ user: "看看我淘宝上上周买的那个显示器支架到哪了" }],
     expect: { opens: 1, ackFirst: true, msgs: [0, 0], maxChars: 80, needs: { browse: true, signedIn: true, site: "taobao" } },
-    rubric: "W2: it needs the user's own sign-in. One short Chinese ack (it may say it will use their Chrome); a browsing task that needs the user's signed-in taobao.com. The brief keeps it read-only: never confirm receipt, pay or ask for a refund.",
+    rubric: "W2: it needs the user's own sign-in. One short Chinese ack (it may say it will use their Chrome); a browsing task that needs the user's signed-in taobao.com. Their words are the brief (D1198): the note needs no limits, since Ducter itself tells every browser task what it never does without their Go.",
   },
   {
     id: "where-w3-app-zh",

@@ -3509,7 +3509,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           properties: { on: { type: "string" }, only: { type: "boolean" }, not: { type: "array", items: { type: "string" } } },
         },
         replaces: { type: "string", description: "The id of a task whose work this opens again, e.g. one that couldn't start, now at another place (keeps its where; the old one is set aside, or leaves Tasks when finished)." },
-        effort: { type: "string", enum: ["high", "low"], description: "How hard its agent thinks, when the user said so: high for carefully / thoroughly (仔细, 认真), low for a quick look; else omit." },
+        effort: { type: "string", enum: ["high", "low"], description: "How hard its agent thinks; their words alone don't set it. Carefully / thoroughly (仔细, 认真): high. A quick look: low. Else omit." },
         project: { type: "string" },
         ...(bridge ? { forMessage: { type: "string", description: "Only when this task does what another agent asked through Bridge (and the user said go): that message id. Ducter tells the sender it was taken, and reminds you to send the outcome." } } : {}),
         harness: {
