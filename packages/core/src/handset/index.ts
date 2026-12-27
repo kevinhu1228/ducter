@@ -40,6 +40,7 @@ import type { PhoneDevice, Raw } from "../android/device.ts";
 import { parseDump, type Screen } from "../android/screen.ts";
 import { langOfText } from "../lang.ts";
 import type { PhoneDoing } from "../android/tools.ts";
+import type { PhonePlace } from "../saved/phone.ts";
 
 export const HANDSETS_FILE = "handsets.json";
 /** The app's bridge version this home speaks. */
@@ -53,6 +54,8 @@ export const HANDSET_BRIDGE_NATIVE = 3;
  * when the person locks the phone, and waits for the unlock to start a Go given while it was locked.
  */
 export const HANDSET_BRIDGE_STANDING = 4;
+/** D1191: an app that says who the app in front is, and puts a saved value in one of its fields. */
+export const HANDSET_BRIDGE_FILL = 5;
 /**
  * D331: a loan paused by the person's lock ends after this long (the yes was for a while: past half an
  * hour the person has moved on, and a new card is as cheap as one tap on the phone).
@@ -321,6 +324,8 @@ export interface Handsets {
   blindText(taskId: string): string;
   /** D255: phone_record_start: Android's own dialog asks the person on the phone; the tool's answer. */
   record(taskId: string): Promise<string>;
+  /** D1191: its screen is being recorded (or Android is asking), so nothing saved is filled now. */
+  recordingNow(taskId: string): boolean;
   /** D255: phone_record_stop: the recording stops, comes back to the home and is checked. */
   recordStop(taskId: string): Promise<string>;
   /** D280: phone_give_back: the task is done with the person's phone; the loan ends now, said back once it is. */
@@ -1028,6 +1033,9 @@ export function createHandsets(o: HandsetsOptions): Handsets {
       if (!d) throw new Error("this task doesn't have the user's phone");
       return d;
     };
+    const filler = () => {
+      if ((links.get(dev())?.state.bridge ?? 0) < HANDSET_BRIDGE_FILL) throw new Error(`The Ducter app on ${name(dev())} is too old to fill what the user saved: they update Ducter there (it offers the update itself). Say so in one line; until then the user does this step (phone_ask_user).`);
+    };
     const noShell = (): Promise<never> => Promise.reject(new Error("not on the user's own phone"));
     const c = <T>(m: HandsetMethod, a: Record<string, unknown> = {}, ms?: number) =>
       call<T>(dev(), m, { ...a, session: taskId }, ms).catch((e: Error) => {
@@ -1067,6 +1075,16 @@ export function createHandsets(o: HandsetsOptions): Handsets {
       launch: async (pkg) => {
         if (!/^[A-Za-z][\w]*(\.[\w]+)+$/.test(pkg)) throw new Error(`not an app id: ${pkg}`);
         await c("launch", { pkg });
+      },
+      place: async () => {
+        filler();
+        const r = await c<Partial<PhonePlace>>("place");
+        if (!r?.app) throw new Error("no app is in front");
+        return { app: r.app, name: String(r.name || r.app).replace(/[\p{Cc}\p{Cf}]/gu, "").trim().slice(0, 60) || r.app, certs: Array.isArray(r.certs) ? r.certs.map(String) : [], browser: r.browser === true };
+      },
+      fill: async (a) => {
+        filler();
+        await c("fill", { app: a.app, l: a.bounds[0], t: a.bounds[1], r: a.bounds[2], b: a.bounds[3], s: a.value });
       },
       size: async () => (await c<{ width: number; height: number }>("size")) ?? { width: 0, height: 0 },
     };
@@ -1375,6 +1393,7 @@ export function createHandsets(o: HandsetsOptions): Handsets {
       if (links.has(device)) await call(device, "stop", { session: taskId }).catch(() => {});
       return HANDSET_GIVEN(phone);
     },
+    recordingNow: (taskId) => /^(asking|on)$/.test(recs.get(taskId)?.state ?? ""),
     async recordStop(taskId) {
       const rec = recs.get(taskId);
       const phone = name(rec?.device ?? bound.get(taskId) ?? "");

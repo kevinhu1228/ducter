@@ -115,7 +115,7 @@ modes; chars, estimated tokens in brackets: chars / 4, a CJK character one):
 | agents (Bridge relayed): brief section | 1.7K (0.4K) |
 | agents (Bridge relayed): agent_message tool | 0.9K (0.2K) |
 | doc (a document to send) | 1.9K (0.5K) |
-| phone | 5.5K (1.4K) |
+| phone | 6.0K (1.5K) |
 | apps (Use the computer) | 2.0K (0.5K) |
 | a picture, not the user's turn (phone or apps) | 0.7K (0.2K) |
 | frugal (free key) | 0.5K (0.1K) |

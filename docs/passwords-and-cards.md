@@ -102,6 +102,22 @@ is filled and you're asked again.
 
 If nothing is saved, the task stops at the checkout or sign-in page and you finish it yourself.
 
+## In an app on your phone
+
+When a task [uses your Android phone](phone.md), or Ducter's own one, it can fill in the same things in an app there.
+
+- **The first time in each app**, you get a card that names the app, its id and the phone. For a
+  sign-in, the card also says whether the website lists that app as its own. After your **OK** it
+  doesn't ask again in that app.
+- **Every payment** has its own Pay card, with the app where the merchant would be. Your **Pay**
+  also covers that app's pay button, for 15 minutes.
+- **A web page inside an app** hides its address, so the card says so, and your OK is only for that task.
+- **Not in a browser on the phone:** Ducter can't be sure which site it shows. A task uses the site's
+  app, Ducter's own browser, or asks you to do that step.
+- While something filled in shows on the screen, the task gets no pictures of it, and no recording runs.
+
+On your own phone this needs the latest Ducter app; an older one tells the task to ask you to update it.
+
 ## What nobody sees
 
 - After you save a password or card number, it is never shown again: not to the AI, not in your

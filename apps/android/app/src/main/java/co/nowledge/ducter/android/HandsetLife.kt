@@ -14,7 +14,7 @@ object HandsetLife {
     const val SKEW_SLACK_MS = 2_000L
 
     /** Steps that change something on the screen: refused when they arrive late. */
-    val ACTS = setOf("tap", "swipe", "key", "text", "launch")
+    val ACTS = setOf("tap", "swipe", "key", "text", "fill", "launch")
 
     /**
      * The home's clock minus this phone's, from a `start` that carries the home's `now` (0 when it

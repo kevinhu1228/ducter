@@ -4046,7 +4046,8 @@ Codex first, once OAR is near 1.0. See `research/17`.
 - [ ] **A worker Mac's phone, for real** (built with fakes, D234): the 2.3 GB install on the author's MacBook from hel's card, a real errand in an app through hel, frames over the internet. Trigger: the author updates the MacBook's Ducter.
 - [ ] **A Linux server's phone** (x86_64 image, KVM). Trigger: a home with no Mac.
 - [ ] **The user's own phones:** physical Android over adb (USB/Wi-Fi), iPhones through Pinky once it can be approved from outside its window (its M4) or a presence-proving client exists. Trigger: either lands.
-- [ ] **Autofill on the phone** (D191 by reference into app fields; the Pay card for in-app payments). Trigger: the first errand that needs a saved sign-in in an app.
+- [x] **Saved things filled on the phone** (D1191; the real app and a made-up sign-in app in an emulator).
+- [ ] **D1191 on a real phone, in real apps:** a sign-in, and a card form that is a web page inside the app. Trigger: the author's next errand on their phone.
 - [ ] **A faster screen reader** (an accessibility companion, ~70 ms vs uiautomator's ~2 s) and **video frames** (scrcpy) for games and video. Trigger: a task that waits on reading, or a moving screen.
 - [ ] **Update the pinned Android packages** (platform-tools, emulator, the image) on a schedule, with sizes and checksums together. Trigger: a security update to the image.
 

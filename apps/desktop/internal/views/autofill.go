@@ -929,6 +929,19 @@ func (a *App) payFact(c *ui.Context, key, v string) {
 	})
 }
 
+// appFacts is an app as Android names it, with its id (any app may call
+// itself anything).
+func (a *App) appFacts(c *ui.Context, app *protocol.SavedApp) {
+	t := a.T
+	a.payFact(c, "pay.app", app.Name)
+	if app.Name != app.ID {
+		ui.Row(c).Gap(t.S3).Children(func() {
+			ui.Box(c).Width(72).Shrink(0)
+			uiText(c, app.ID).FontSize(t.SM).TextColor(t.InkSoft).Grow(1).MinWidth(0)
+		})
+	}
+}
+
 // payButtons is 付款 / Pay on a decision: merchant, amount, card, the
 // security code, then 先不付 / Not now and 付 {amount}. No default.
 func (a *App) payButtons(c *ui.Context, d *store.DecisionState, st decisionStyle) {
@@ -941,7 +954,11 @@ func (a *App) payButtons(c *ui.Context, d *store.DecisionState, st decisionStyle
 		if p.What != "" {
 			fact("pay.what", p.What)
 		}
-		fact("pay.where", p.Site)
+		if p.App != nil {
+			a.appFacts(c, p.App)
+		} else {
+			fact("pay.where", p.Site)
+		}
 		if p.FirstHere {
 			// D296: its own line under the merchant, never joined to it.
 			ui.Row(c).Gap(t.S3).Children(func() {
@@ -949,9 +966,15 @@ func (a *App) payButtons(c *ui.Context, d *store.DecisionState, st decisionStyle
 				uiText(c, a.L.T("pay.first")).FontSize(t.SM).FontWeight(600).TextColor(t.InkSoft).Grow(1).MinWidth(0)
 			})
 		}
+		if p.App != nil && p.App.Phone != "" {
+			fact("pay.phone", p.App.Phone)
+		}
 		fact("pay.card", p.Card)
 		if p.Frame != "" { // D1186: whose form takes the card, when it isn't the merchant's own
 			fact("pay.frame", p.Frame)
+		}
+		if p.App != nil && p.App.Web {
+			fact("pay.frame", a.L.T("pay.app.web"))
 		}
 	})
 	if d.Resolved != nil || d.Pending != "" {
@@ -1002,6 +1025,36 @@ func (a *App) fillButtons(c *ui.Context, d *store.DecisionState, st decisionStyl
 			a.payFact(c, "pay.frame", f.Site)
 			a.payFact(c, "fill.page", f.Page)
 		})
+	}
+	if app := f.App; app != nil { // D1191: an app on a phone; the OK is for it
+		why = "fill.why.app.detail"
+		if f.Kind == "signin" {
+			why = "fill.why.app.signin"
+		}
+		if app.Web {
+			why = "fill.why.app.web"
+		}
+		ui.Column(c.Key("fill-app:" + d.DecisionID)).Gap(t.S2).Padding(t.S3).Radius(t.RadiusSM).Background(t.SurfaceSunken).Children(func() {
+			a.appFacts(c, app)
+			if app.Phone != "" {
+				a.payFact(c, "pay.phone", app.Phone)
+			}
+			if app.Of != "" {
+				a.payFact(c, "fill.of", app.Of)
+			}
+			if app.Web {
+				a.payFact(c, "pay.frame", a.L.T("pay.app.web"))
+			}
+		})
+		if app.Of != "" && !app.Web && d.Resolved == nil && d.Pending == "" {
+			known := "fill.app.unknown"
+			if app.Known != nil && *app.Known {
+				known = "fill.app.known"
+			} else if app.Known != nil {
+				known = "fill.app.unnamed"
+			}
+			uiText(c, keepClauses(a.L.T(known, app.Of))).FontSize(t.SM).TextColor(t.InkMuted).LineHeight(a.leading(1.5))
+		}
 	}
 	uiText(c, a.L.T(why)).FontSize(t.SM).TextColor(t.InkMuted)
 	if d.Resolved != nil || d.Pending != "" {

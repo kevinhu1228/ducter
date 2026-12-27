@@ -8049,6 +8049,12 @@ person would be asked for each permission once more, for a name they have never 
 |---|---|---|
 | D1190 | **Everything in the Log that isn't a task event is also kept whole, together, by kind.** `events_facts` (`log.ts`) is a covering partial index; a read by kind with no stream comes from it alone. The stall look's key joins `MARKED_KEYS`. The conversation's cards ask about each task once at a start, and find a task's one card by its id. | hel's starts went from 16 s to between 18 and 71 s with the same code, by how much of the 2.7 GB file the machine still held in memory (0.6 GB when looked at). The state is about 100 MB scattered among task events and search text, so each row was its own trip to the disk. On a private copy of hel's Log with nothing in memory: the start's reads by kind 14.6 s, from the index 1.0 s; the stall look 16 s, for twenty rows. Cost: 200 MB on hel (7 %), these rows written twice, and one slower start, about half a minute, while both indexes are made. Not chosen: reading the whole file ahead (as slow as the start), a saved picture of the state (a second truth to keep right). |
 
+## 2026-12-27: what is saved also fills in an app on a phone (D1191; amends D191, D217, D238)
+
+| # | Decision | Why |
+|---|---|---|
+| D1191 | **A task on a phone, the person's own or Ducter's, fills saved sign-ins, cards and details by handle, as the browser's do** (`autofill.md` §3b): `saved_list`, `phone_fill`, `phone_ask_to_pay`. The first use in each app asks once, by the app as the phone names it (id and signing certificate); a payment asks every time. A web page inside an app asks per task; a browser on the phone gets nothing. What was filled is hidden in reads and never pictured or recorded. An empty field says its hint. | The author: a borrowed phone couldn't use what is kept in Passwords & cards. It was so by design (D217 and D238 said no secrets on a phone) when nothing could fill without the model seeing it; the store, the cards and the scrubbing have existed since D191 and only knew websites. Certificates, because any app may call itself anything. Not chosen: Android's own autofill service (it fills when the person taps, not a task, and would replace their password manager); filling in the phone's browser by reading its address bar (a page can draw a false one in the same tree). |
+
 ## Superseded
 - **D508's and D679's "到 GitHub 合并 / Merge on GitHub" on a task's own PR, and "Ducter never merges a PR from here".** Superseded by D1159: 合并 PR / Merge PR, at the person's own tap.
 - **E3 / where.md §7: "uncommitted work never moves", and D157's move from the last checkpoint (D89's and D282's for another agent).** Superseded by D1146.
@@ -8092,3 +8098,4 @@ person would be asked for each permission once more, for a name they have never 
 - D967's quote bar and bold answer under a question the stand-in answered, and D1010's bold verdict: superseded by D1168.
 - D1021's one try per Go (a dropped link closed the card as not brought) and its refusal of a task's evidence and scratch: superseded by D1175 (2), (3).
 - D748's another site's frame as a line naming its host ("its inside can't be read yet"): superseded by D1186.
+- D217's and D238's "password fields are never typed into" and "signing in is the person's", for what is saved: superseded by D1191. A code, a CAPTCHA and anything not saved stay the person's.

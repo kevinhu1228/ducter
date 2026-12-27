@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.311 - 2026-12-27
+
+<!-- whats-new
+zh: 借你的手机做事时，也能用你存好的登录和银行卡了
+en: On your phone too, a task can use the sign-ins and cards you saved
+-->
+
+**Passwords & cards, on a phone**
+- A task that uses your Android phone, or Ducter's own one, can now sign in and fill in a card or your details from
+  Passwords & cards, without seeing them. It asks you the first time in each app, and before every payment.
+- Nothing saved is filled in a browser on the phone, where Ducter can't be sure which site is open.
+- On your own phone, update the Ducter app first.
+- A task can now tell what an empty field in an app is for, so it fills forms more surely.
+
 ## 0.1.310 - 2026-12-27
 
 <!-- whats-new

@@ -42,6 +42,12 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- D1191: which apps open any website (a browser gets nothing saved filled in it). -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="http" />
+        </intent>
         <!-- D305: the phone's speech recognizer and its voices (Android 11+ package visibility). -->
         <intent>
             <action android:name="android.speech.RecognitionService" />

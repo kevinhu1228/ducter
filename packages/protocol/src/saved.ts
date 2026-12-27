@@ -253,6 +253,22 @@ export interface PayAsk {
   last4: string;
   needsCvc: boolean; // the card asks for its security code (never kept; it goes to this one fill, never logged)
   firstHere: boolean; // never paid on this site before
+  app?: SavedApp; // D1191: paid in this app on a phone, not on a website
+}
+
+/**
+ * D1191: the app on a phone that gets it, as Android names it (read by code, never the model's word).
+ * `site` on the card is then the app's name.
+ */
+export interface SavedApp {
+  id: string; // "com.github.android"
+  name: string; // "GitHub"
+  cert?: string; // its signing certificate (SHA-256, hex): an app under the same id from someone else is another app
+  phone?: string; // "Pixel Fold"; absent: Ducter's own phone
+  web?: true; // the form is on a web page shown inside the app, whose address Android doesn't say
+  /** A sign-in: the website it is for, and whether that website itself names this app as its own. */
+  of?: string;
+  known?: boolean;
 }
 
 /** D191: 第一次在 {site} 用 / First use on a site: a saved sign-in or a private detail. */
@@ -266,6 +282,8 @@ export interface FillAsk {
   id?: string;
   /** D1156: its user name isn't in the label: 1Password has none for it, or it can't be shown as it is. */
   noUser?: true;
+  /** D1191: filled in this app on a phone. */
+  app?: SavedApp;
 }
 
 // ---------- Cards: the network, the checksum, how it shows ----------

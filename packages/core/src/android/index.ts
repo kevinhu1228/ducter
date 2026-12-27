@@ -14,6 +14,7 @@ import { createPhoneLive, type PhoneLive, type PhoneSink } from "./live.ts";
 import { remotePhoneDevice } from "./remote.ts";
 import type { Fetcher, InstallResult, License } from "./sdk.ts";
 import { registerPhoneTools, type PhoneTools } from "./tools.ts";
+import type { PhoneSaved } from "../saved/phone.ts";
 import { HANDSET_BLIND, HANDSET_MINE_NONE, type Handsets } from "../handset/index.ts";
 import { whichPhone } from "@ducter/protocol";
 
@@ -76,6 +77,8 @@ export interface DucterPhoneOptions {
   askAwakeMs?: number;
   /** D255: how long phone_open_app waits for the app to be in front (ms; 3 s). */
   openWaitMs?: number;
+  /** D1191: 密码和银行卡 / Passwords & cards, for this task's apps on a phone. */
+  saved?: (wants: (taskId: string) => boolean) => PhoneSaved;
   /** Test seams. */
   device?: Partial<PhoneDeviceOptions>;
   installer?: (accepted: { id: string; sha256: string }[], current: License[]) => Promise<InstallResult>;
@@ -215,7 +218,10 @@ export function createDucterPhone(o: DucterPhoneOptions): DucterPhone {
   const busy = new Set<string>();
   /** The task works on Ducter's phone (not the person's, and not work that is for theirs only: D251). */
   const ducters = (taskId: string) => !handsetOf(taskId) && wantsPhone(taskId) !== "mine";
+  const saved = o.saved?.((taskId) => !!wantsPhone(taskId));
   const tools = registerPhoneTools({
+    ...(saved ? { saved } : {}),
+    recording: (taskId) => !!handsetOf(taskId) && o.handsets!()!.recordingNow(taskId),
     mcp: o.mcp,
     deviceFor,
     wants: (taskId) => !!wantsPhone(taskId),

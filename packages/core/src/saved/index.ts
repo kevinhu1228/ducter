@@ -6,6 +6,7 @@ import type { CoreMcpHub, Ctx } from "../mcp.ts";
 import type { BrowserHost } from "../browser/host.ts";
 import { openSaved, SavedError, scrub, type SavedStore } from "./store.ts";
 import { hostSeam, registerFillTools, savedListText, type Fill, type FillDecisions, type FillSeam } from "./fill.ts";
+import type { PhoneSaved } from "./phone.ts";
 import type { Keys } from "./keys.ts";
 import { createOnePassword, type OnePassword } from "./onepassword.ts";
 import type { Op } from "./op.ts";
@@ -47,7 +48,7 @@ export interface AutofillOptions {
   decisions?: FillDecisions;
 }
 
-export function createAutofill(o: AutofillOptions): Autofill & { attachBrowser(host: BrowserHost, seam?: FillSeam): void } {
+export function createAutofill(o: AutofillOptions): Autofill & { attachBrowser(host: BrowserHost, seam?: FillSeam): void; attachPhone(wants: (taskId: string) => boolean, fetcher?: typeof fetch): PhoneSaved } {
   const store = o.store ?? openSaved({ dataDir: o.dataDir, persona: o.persona, ...(o.platform ? { platform: o.platform } : {}) });
   const onePassword = createOnePassword({ store, ...(o.op ? { op: o.op } : {}), ...(o.avoid ? { avoid: o.avoid } : {}), ...(o.version ? { version: o.version } : {}), ...(o.platform ? { platform: o.platform } : {}), ...o.opLimits });
   let list: string[] | undefined;
@@ -60,6 +61,7 @@ export function createAutofill(o: AutofillOptions): Autofill & { attachBrowser(h
       return false;
     }
   };
+  let onPhone: ((taskId: string) => boolean) | undefined;
   let browserHost: BrowserHost | undefined;
   const hasBrowser = (taskId: string) => !!browserHost?.task(taskId);
 
@@ -75,13 +77,20 @@ export function createAutofill(o: AutofillOptions): Autofill & { attachBrowser(h
   o.mcp.registerWhen(
     "task",
     "saved_list",
-    "What the user saved for filling in (sign-ins, cards, their details): handles for browser_fill, never the values.",
+    "What the user saved for filling in (sign-ins, cards, their details): handles for browser_fill (phone_fill on a phone), never the values.",
     { type: "object", properties: {} },
-    async () => (await onePassword.fresh(), savedListText(store, "task", onePassword.view().problem)),
-    (ctx: Ctx) => !!ctx.taskId && hasBrowser(ctx.taskId) && any(),
+    async (_a, ctx) => (await onePassword.fresh(), savedListText(store, "task", onePassword.view().problem, onPhone?.(ctx.taskId!) ? "phone" : "browser")),
+    (ctx: Ctx) => !!ctx.taskId && (hasBrowser(ctx.taskId) || !!onPhone?.(ctx.taskId)) && any(),
   );
 
-  const api: Autofill & { attachBrowser(host: BrowserHost, seam?: FillSeam): void } = {
+  const noBrowser = (): Promise<never> => Promise.reject(new Error("this task has no browser of Ducter's"));
+  let ask: typeof fetch = fetch;
+  const open = (seam: FillSeam) => {
+    api.fill?.stop();
+    api.fill = registerFillTools({ mcp: o.mcp, saved: store, log: o.log, seam, tasks: o.tasks, hasBrowser, onePassword, scrub: (t) => api.scrub(t), fetcher: ((u: any, i?: any) => ask(u, i)) as typeof fetch, ...(o.decisions ? { decisions: o.decisions } : {}) });
+  };
+
+  const api: Autofill & { attachBrowser(host: BrowserHost, seam?: FillSeam): void; attachPhone(wants: (taskId: string) => boolean, fetcher?: typeof fetch): PhoneSaved } = {
     store,
     onePassword,
     frame(extra = {}) {
@@ -114,7 +123,16 @@ export function createAutofill(o: AutofillOptions): Autofill & { attachBrowser(h
     },
     attachBrowser(host, seam) {
       browserHost = host;
-      api.fill = registerFillTools({ mcp: o.mcp, saved: store, log: o.log, seam: seam ?? hostSeam(host), tasks: o.tasks, hasBrowser, onePassword, ...(o.decisions ? { decisions: o.decisions } : {}) });
+      open(seam ?? hostSeam(host));
+    },
+    attachPhone(wants, fetcher) {
+      onPhone = wants;
+      if (fetcher) ask = fetcher;
+      // No browser here: the browser's tools stay unlisted (hasBrowser says no), the cards' answers are heard.
+      if (!api.fill) open({ where: noBrowser, cardForms: noBrowser, fill: noBrowser });
+      // Asked for each time: a browser attached later opens the fill anew.
+      const now = () => api.fill!.phone;
+      return { any: () => now().any(), value: (t, a) => now().value(t, a), askToPay: (t, a) => now().askToPay(t, a), mayPay: (t, a) => now().mayPay(t, a), hide: (t, s) => now().hide(t, s), filledAny: (t) => now().filledAny(t), scrub: (t) => now().scrub(t) };
     },
     stop() {
       api.fill?.stop();

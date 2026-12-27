@@ -306,9 +306,12 @@ While it's lent:
 - A small pill sits at the top of the screen over every app: **Ducter is using this phone**, what
   it's doing right now, and **Stop**. Each tap shows as a soft ring where it lands.
 - Anything that sends, pays, deletes or confirms waits for your Go on a card, every time.
-- Banking, wallet, payment, password and authenticator apps stay out of reach, and password fields
-  are never read or typed. Signing in is yours: the card asks you to do it on the phone, and the
-  task sees nothing until you tap **Done**.
+- Banking, wallet, payment, password and authenticator apps stay out of reach, and what is in a
+  password field is never read.
+- **It can sign in and pay with what you saved** in [Passwords & cards](passwords-and-cards.md#in-an-app-on-your-phone),
+  without seeing it: it asks you the first time in each app, and before every payment. For a sign-in
+  you haven't saved, or a code, the card asks you to do it on the phone, and the task sees nothing
+  until you tap **Done**.
 - Tap **Stop** on the pill, or **Stop** on the task from any of your devices, and the phone is
   yours again at once. The task won't ask for it again by itself; if you write to the task later
   ("go on with the phone"), it asks you once more with a new card.

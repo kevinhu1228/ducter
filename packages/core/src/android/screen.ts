@@ -18,6 +18,10 @@ export interface Node {
   password: boolean;
   checked?: boolean;
   scrollable: boolean;
+  /** What the app says a field is for (its hint), told whatever it holds (D1191). */
+  asks?: string;
+  /** Part of a web page shown inside the app (D1191). */
+  web?: true;
 }
 
 export interface Screen {
@@ -84,10 +88,11 @@ export function parseDump(xml: string): Screen {
     }
     return out;
   };
-  const visit = (r: Raw, claimed: boolean) => {
+  const visit = (r: Raw, claimed: boolean, inWeb: boolean) => {
     const tag = r.tag;
+    const web = inWeb || /WebView/.test(attr(tag, "class"));
     const b = attr(tag, "bounds").match(/\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/);
-    if (!b) return r.kids.forEach((k) => visit(k, claimed));
+    if (!b) return r.kids.forEach((k) => visit(k, claimed, web));
     const bounds = [Number(b[1]), Number(b[2]), Number(b[3]), Number(b[4])] as [number, number, number, number];
     width = Math.max(width, bounds[2]);
     height = Math.max(height, bounds[3]);
@@ -119,19 +124,21 @@ export function parseDump(xml: string): Screen {
         password,
         ...(t.checkable ? { checked: attr(tag, "checked") === "true" } : {}),
         scrollable: t.scrollable,
+        ...(t.editable && attr(tag, "hint").trim() ? { asks: attr(tag, "hint").trim().slice(0, 120) } : {}),
+        ...(web ? { web: true as const } : {}),
       });
       if (words) seen.add(words);
       for (const w of sub) seen.add(w);
-      r.kids.forEach((k) => visit(k, !words));
+      r.kids.forEach((k) => visit(k, !words, web));
       return;
     }
     if (visible && words && !claimed && !seen.has(words)) {
       seen.add(words);
       lines.push(words);
     }
-    r.kids.forEach((k) => visit(k, claimed));
+    r.kids.forEach((k) => visit(k, claimed, web));
   };
-  root.kids.forEach((k) => visit(k, false));
+  root.kids.forEach((k) => visit(k, false, false));
   // A node whose words were claimed by the row around it may be listed before we knew: drop it.
   return { app, nodes, lines: lines.filter((l) => !nodes.some((n) => n.label.includes(l) && n.label !== l)), width, height };
 }
@@ -141,7 +148,7 @@ export function screenText(s: Screen, appName?: string, max = 160): string {
   const rows = s.nodes.slice(0, max).map((n) => {
     const state = n.checked === undefined ? "" : n.checked ? " (on)" : " (off)";
     const kind = n.password ? "password field" : n.role;
-    return `[${n.ref}] ${kind} "${n.label}"${state}`;
+    return `[${n.ref}] ${kind} "${n.label}"${n.asks && n.asks !== n.label ? ` (its hint: "${n.asks}")` : ""}${state}`;
   });
   const text = s.lines.slice(0, 120).map((l) => `  ${l}`);
   return [

@@ -8101,6 +8101,13 @@ button.bcard:active {
   font-size: var(--xs);
   font-weight: 700;
 }
+.pay-first.pay-id {
+  padding: 0;
+  background: none;
+  color: var(--ink-muted);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
 .pay-cvc input {
   max-width: 9em;
   letter-spacing: 4px;

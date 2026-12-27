@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { adbBin, androidEnv, AVD_NAME, CONSOLE_PORT, emulatorBin, phoneDirs, type PhoneDirs } from "./sdk.ts";
 import { parseDump, type Screen } from "./screen.ts";
 import { findGrpc, setClipboard } from "./clipboard.ts";
+import type { PhonePlace } from "../saved/phone.ts";
 
 export type RunState = "stopped" | "starting" | "running" | "stopping";
 
@@ -17,11 +18,11 @@ export interface Raw {
 }
 
 /** Runs one Android tool; tests replace it. */
-export type Run = (argv: string[], o?: { timeoutMs?: number; env?: Record<string, string> }) => Promise<Raw>;
+export type Run = (argv: string[], o?: { timeoutMs?: number; env?: Record<string, string>; /** Given to it on its input, never on its command line. */ input?: string }) => Promise<Raw>;
 
 export const defaultRun: Run = async (argv, o = {}) => {
   try {
-    const p = Bun.spawn(argv, { stdout: "pipe", stderr: "pipe", stdin: "ignore", env: { ...process.env, ...(o.env ?? {}) } });
+    const p = Bun.spawn(argv, { stdout: "pipe", stderr: "pipe", stdin: o.input === undefined ? "ignore" : new Blob([o.input]), env: { ...process.env, ...(o.env ?? {}) } });
     const timer = setTimeout(() => p.kill(), o.timeoutMs ?? 30_000);
     const [out, err, code] = await Promise.all([new Response(p.stdout).arrayBuffer(), new Response(p.stderr).text(), p.exited]);
     clearTimeout(timer);
@@ -73,6 +74,10 @@ export interface PhoneDevice {
   text(s: string): Promise<void>;
   /** The package in front. */
   front(): Promise<string>;
+  /** D1191: the app in front as a person knows it, who signed it, and whether it opens any website. */
+  place?(): Promise<PhonePlace>;
+  /** D1191: puts a saved value in the field at these bounds, only while `app` is in front; it replaces what is there. */
+  fill?(a: { app: string; bounds: [number, number, number, number]; value: string }): Promise<void>;
   /** Launchable apps: package and its label when known. */
   apps(): Promise<{ pkg: string; label?: string }[]>;
   launch(pkg: string): Promise<void>;
@@ -234,6 +239,30 @@ export function createPhoneDevice(o: PhoneDeviceOptions): PhoneDevice {
       const out = await shell(["dumpsys", "window"], 10_000);
       const m = out.match(/mCurrentFocus=Window\{[^ ]+ [^ ]+ ([^/ }]+)/);
       return m?.[1] ?? "";
+    },
+    async place() {
+      const app = await api.front();
+      if (!/^[a-z][\w.]+$/i.test(app)) throw new Error("no app is in front");
+      const links = await shell(["pm", "get-app-links", app], 10_000).catch(() => "");
+      const certs = [...links.matchAll(/\b(?:[0-9A-F]{2}:){31}[0-9A-F]{2}\b/gi)].map((m) => m[0].replaceAll(":", "").toLowerCase());
+      const web = await shell(["cmd", "package", "query-activities", "--brief", "-a", "android.intent.action.VIEW", "-c", "android.intent.category.BROWSABLE", "-d", "http://example.com"], 15_000).catch(() => "");
+      // adb can't say an app's own name: its id is what is sure.
+      return { app, name: app, certs, browser: web.split("\n").some((l) => l.trim().startsWith(`${app}/`)) };
+    },
+    async fill({ app, bounds, value }) {
+      if (!isAscii(value)) throw new Error("this phone can only be filled with plain letters, figures and signs");
+      await api.tap((bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2);
+      await Bun.sleep(300);
+      const s = await api.screen();
+      const n = s?.nodes.find((m) => m.editable && m.bounds.every((b, i) => Math.abs(b - bounds[i]!) < 24));
+      // The keyboard may move the page up under the field: then nothing is typed.
+      if (!s || s.app !== app || !n) throw new Error("the screen changed under that field, so nothing was filled: phone_look and use its new number");
+      // On the shell's input, so the value is on no command line on this computer.
+      const clear = "input keycombination 113 29\ninput keyevent 67\n";
+      // `input text` reads %s as a space: a value's own % and s are typed apart.
+      const typed = value.split(/(?<=%)(?=s)/).flatMap((x) => x.match(/.{1,80}/g) ?? []);
+      const r = await run([adbBin(d), "-s", serialOf(), "shell"], { timeoutMs: 30_000, env, input: `${clear}${typed.map((x) => `input text ${inputText(x)}\n`).join("")}exit\n` });
+      if (r.code !== 0) throw new Error("the phone didn't take it");
     },
     async apps() {
       const out = await shell(["cmd", "package", "query-activities", "--brief", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER"], 15_000);
