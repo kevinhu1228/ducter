@@ -85,7 +85,7 @@ import { AI_TOOLS, memSource } from "../../protocol/src/mem-source.ts";
 import { buildSystemPrompt } from "./persona.ts";
 import { realFs, resolvePlace, type PlaceFs } from "./place.ts";
 import { ducterDataRefusal, isDucterData } from "../../protocol/src/ducter-folder.ts";
-import { FILE_INLINE_CHARS, refsLine, renderHistoryLine, renderProjection, renderPromises, renderTime, renderTrigger, renderYourWords, reportMakesCard, setRenderZone, type RenderCtx } from "./render.ts";
+import { FILE_INLINE_CHARS, refsLine, renderHistoryLine, renderProjection, renderPromises, renderTime, renderAside, renderTrigger, renderYourWords, reportMakesCard, setRenderZone, type RenderCtx } from "./render.ts";
 import { namesAgent, relayAnswer, relayHead, relayLocal, relayNotSent, relayQuestion, relayWaiting, whoForTask } from "./bridge-relay.ts";
 import { destructiveChoice } from "../../protocol/src/destructive.ts";
 import { outwardChoice } from "../../protocol/src/outward-ask.ts";
@@ -2498,6 +2498,12 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   core.log.subscribe((e) => {
     if (e.stream === "channel" && e.kind === "job_status" && e.origin === "user") userActions.push(e);
   });
+  // D1194: what the person said straight to a task since this session's last turn, and what it answered.
+  const aside: LogEvent[] = [];
+  core.log.subscribe((e) => {
+    if (e.stream !== "channel") return;
+    if ((e.kind === "straight" && !(e.body as Bodies["straight"]).answered) || (e.kind === "ai_msg" && (e.body as Bodies["ai_msg"]).by)) aside.push(e), aside.length > 60 && aside.shift();
+  });
 
   /**
    * D733: every user message of this conversation before `beforeSeq`, redacted and in order.
@@ -2527,7 +2533,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     const noted = fresh ? [] : userActions.splice(0);
     // D539 (D528): the person's zone, so every time this turn reads (and says) is theirs, never UTC.
     setRenderZone(core.zone?.());
-    const deltas = [...noted.map((e) => renderTrigger(e, ctx)), ...batch.map((e) => renderTrigger(e, ctx))];
+    const heard = renderAside(aside.splice(0), (seq) => core.log.read({ fromSeq: seq, limit: 1 })[0], ctx, new Set(batch.map((e) => e.seq)), fresh);
+    const deltas = [...noted.map((e) => renderTrigger(e, ctx)), ...(heard ? [heard] : []), ...batch.map((e) => renderTrigger(e, ctx))];
     // Spike (J-Q7): a task opened for another agent's request owes that agent its outcome.
     for (const e of batch) {
       if (e.kind !== "report") continue;
@@ -8605,6 +8612,11 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         .read({ stream: "channel", fromSeq: from, limit: 5000, kinds: ["ai_msg", "ack"] })
         .map((e) => (e.body as { replyTo?: number }).replyTo),
     );
+    // D1194: a message that went straight to a task is that task's to answer, unless it came back here.
+    for (const e of core.log.read({ stream: "channel", fromSeq: from, limit: 5000, kinds: ["straight"] })) {
+      const b = e.body as Bodies["straight"];
+      b.taskId ? replied.add(b.msgSeq) : replied.delete(b.msgSeq);
+    }
     // The cut-off turn's own triggers run again, whatever it managed to say first.
     const cut = new Set(inflight?.seqs ?? []);
     const todo = triggers.filter((e) => cut.has(e.seq) || !(e.kind === "user_msg" && replied.has(e.seq)));

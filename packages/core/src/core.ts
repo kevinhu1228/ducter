@@ -126,6 +126,7 @@ import { createDecide, DECIDE_TIMEOUT_MS, geminiDecisionBackend, jevBackend, mod
 import { createGeminiDecision, GEMINI_DECISION_TIMEOUT_MS } from "./gemini-decision.ts";
 import { createJev, JEV_TIMEOUT_MS } from "./jev.ts";
 import { createMentionRead } from "./mention-read.ts";
+import { createStraight } from "./straight.ts";
 import { createRouteRead } from "./route-read.ts";
 import { createHoldings, HOLDINGS_EVERY_MS, type Holdings } from "./holdings.ts";
 import { createCloseLoopRepair } from "./close-loop-repair.ts";
@@ -1856,6 +1857,27 @@ export function startCore(opts: CoreOptions = {}): Core {
   const asks = createAsks({ log, tasks, release: (evs) => evs.forEach((e) => wake(e)) });
   asksRef = asks;
   log.subscribe((e) => asks.onEvent(e));
+  // D1194: the person's words in the conversation, straight to the task that does that work.
+  const straight = createStraight({
+    log,
+    tasks,
+    asks,
+    decide,
+    send: async (taskId, text, clientId, media) => {
+      if (!runner) throw new Error("runner is not available");
+      return runner.send(taskId, text, "steer", "user", clientId, media, { conversation: true });
+    },
+    note: async (taskId, text) => runner?.send(taskId, text, "steer", "ducter"),
+    conversationOf: conversationOfTask,
+    reachable: (t) => {
+      if (process.env.DUCTER_STRAIGHT === "off" || work.routines.ofTask(t.taskId) || keepsRef?.ofTask(t.taskId)) return false;
+      const dev = t.place.kind === "none" ? undefined : t.place.device;
+      return !dev || dev === "local" || !!workersRef?.link(dev)?.online();
+    },
+    pass: (e) => wake(e),
+    now: () => clock.now(),
+  });
+  log.subscribe((e) => straight.onEvent(e));
   // D653 (research/244 rules 1 and 8): one living card per subject, and who speaks. The card
   // is kept before the wake below decides, so a repeated done/progress only revises it.
   let handoffsForSubjects: ReturnType<typeof createHandoffs> | undefined;
@@ -1885,6 +1907,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   });
   const unsubscribePartner = log.subscribe((e) => {
     if (!triggersPartner(e, (id) => decisions.get(id)) || !moveIn.wakes(e) || (e.kind === "report" && !subjects.shouldWake(e)) || !asks.wakes(e) || !work.wakes(e) || (proactiveRef && !proactiveRef.wakes(e)) || (calendarRef && !calendarRef.wakes(e)) || (taskSourcesRef && !taskSourcesRef.wakes(e)) || (kindRetryRef && !kindRetryRef.wakes(e)) || !appFill.wakes(e) || channelDoorRef?.wakes(e) === false) return;
+    if (!straight.wakes(e)) return; // last: what it holds here goes on to the partner by itself
     wake(e);
   });
   // D832 (research/271 §4.1): a send in the person's own words cut off by a restart inside its
@@ -3702,6 +3725,9 @@ export function startCore(opts: CoreOptions = {}): Core {
   api.inRounds = (taskId) => keeps.standingFor(taskId) !== undefined;
   // D1192: any task, in rounds or not, hears what the person has said since its brief.
   api.saidNow = (taskId) => keeps.saidFor(taskId);
+  api.taskSaid = (taskId, text, end) => straight.said(taskId, text, end);
+  api.straightMove = (msgSeq, taskId) => straight.move(msgSeq, taskId);
+  api.taskShown = (taskId) => straight.shown(taskId);
   // D511: the partner's keep_list and keep_change (keep_make is the partner's own, with its receipt card).
   // D631 (#243): the caller (the hub sets it with actAs), never the captured default, so each
   // partner lists and changes its own Keeps, and another partner's is a plain refusal.

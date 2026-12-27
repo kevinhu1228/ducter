@@ -1,0 +1,275 @@
+// D1194 (design/one-work.md §3): the person's words in the conversation go straight to the task that does
+// that work, whole and as they said them, and that task answers them there. Ducter's partner hears of it
+// and says nothing. Before this every sentence was read twice: the partner's turn took 29 s to reach the
+// task and wrapped it in a median of 6 limits nobody had given (research/333).
+//
+// Which work it is about is read once (straight-read.ts). What never goes straight, by facts and not by
+// meaning: words that aren't the person's own (forwarded, shared, from a thread, passed on, the CLI's), a
+// command, an answer to a question, what was typed about an Auto or an app, and any task with a question
+// open, in an Auto's round, on a computer that is away or never started. Those are the partner's turn, as before.
+//
+// The Log holds all of it: `straight` says who has the message, the task's own stream says whether it has
+// read it, and `ai_msg.by` is its answer. A restart in the middle reads them again; a message with no
+// `straight` yet is simply the partner's.
+import type { Attention, Bodies, LogEvent, MediaRef, TaskCard } from "@ducter/protocol";
+import type { LogStore } from "@ducter/protocol/src/internal.ts";
+import type { Asks } from "./asks.ts";
+import type { Decide } from "./decide.ts";
+import { DUCTER, workQuestion, type WorkTalk } from "./straight-read.ts";
+
+export interface StraightDeps {
+  log: LogStore;
+  tasks: { get(id: string): TaskCard | undefined; list(): TaskCard[] };
+  asks: Pick<Asks, "straight">;
+  decide: Decide;
+  /** The words to the task as the person's own (runner.send, from "user"). */
+  send: (taskId: string, text: string, clientId: string, media?: MediaRef[]) => Promise<unknown>;
+  /** Ducter's own note to a task. */
+  note: (taskId: string, text: string) => Promise<unknown>;
+  /** The conversation a task belongs to. */
+  conversationOf: (taskId: string) => string;
+  /** False: this task's words are never the person's to give this way now (an Auto's round, a computer that is away). */
+  reachable: (task: TaskCard) => boolean;
+  /** The partner takes the message, as it always did. */
+  pass: (e: LogEvent) => void;
+  now: () => number;
+}
+
+export interface Straight {
+  /** Whether this event is the partner's now. A message that may go straight is held here until it is read. */
+  wakes(e: LogEvent): boolean;
+  onEvent(e: LogEvent): void;
+  /** The task said something: a whole piece of its own words. `end`: its turn is over, one the person's
+   *  words opened ("theirs") or one it was in already ("own"). */
+  said(taskId: string, text: string, end?: "theirs" | "own"): void;
+  /** What the task should know of the conversation before it reads their words. */
+  shown(taskId: string): string | undefined;
+  /** The person says it was meant for other work, or for Ducter. */
+  move(msgSeq: number, taskId?: string): Promise<void>;
+  idle(): Promise<void>;
+}
+
+const RECENT_MS = 3 * 86_400_000;
+const WORKS = 12;
+const LOOKBACK = 300;
+const ANSWER_MAX = 6_000;
+const LIVE = new Set<Attention>(["working", "needs_you", "blocked", "done_claimed", "done"]);
+export const straightId = (msgSeq: number) => `straight:${msgSeq}`;
+const seqOf = (clientId: string | undefined) => (clientId?.startsWith("straight:") ? Number(clientId.slice(9)) : undefined);
+const flat = (s: string) => s.replace(/\s+/g, " ").trim();
+/** What a task adds after its report ("Reported.") is no answer to anyone. */
+const THIN = 24;
+
+/** Facts only: the person's own plain words, typed or said in their conversation. */
+export function mayGoStraight(b: Bodies["user_msg"]): boolean {
+  if (b.forwarded || b.shared || b.thread || b.passed || b.relayed || b.app || b.keep || b.corrects || b.spoken || b.externalQuote || b.routed) return false;
+  if (b.points?.length || b.quotes?.length || b.refs?.some((r) => r.kind !== "task")) return false;
+  if (b.reply?.answers || b.reply?.findId) return false;
+  return !!b.text.trim() && !b.text.trimStart().startsWith("/");
+}
+
+export function createStraight(d: StraightDeps): Straight {
+  // Who has each message now; the newest word on it wins.
+  const holds = new Map<number, Bodies["straight"] & { stream: string }>();
+  const learn = (e: LogEvent) => {
+    const b = e.body as Bodies["straight"];
+    holds.set(b.msgSeq, { ...b, stream: e.stream });
+  };
+  for (const e of d.log.read({ kinds: ["straight"], fromSeq: 0, limit: Number.MAX_SAFE_INTEGER })) learn(e);
+
+  const write = (stream: string, body: Bodies["straight"]) => void d.log.append({ stream, origin: "system", kind: "straight", body });
+  const openOf = (taskId: string) => [...holds.values()].filter((h) => h.taskId === taskId && !h.answered);
+
+  /** Where the words are in the task's stream, and whether its agent has read them. */
+  function readOf(taskId: string, msgSeq: number): { seq: number; read: boolean } | undefined {
+    const stream = `task:${taskId}`;
+    const said = d.log.read({ stream, kinds: ["task_event"], text: JSON.stringify(straightId(msgSeq)), limit: 5 }).find((e) => (e.body as Bodies["task_event"]).clientId === straightId(msgSeq));
+    if (!said) return undefined;
+    const has = (key: "settled" | "read") =>
+      d.log.read({ stream, kinds: ["task_event"], fromSeq: said.seq, text: `"${key}"`, limit: 500 }).some((e) => ((e.body as Bodies["task_event"]).raw as Record<string, unknown[]> | undefined)?.[key]?.includes?.(said.seq));
+    return { seq: said.seq, read: has("settled") || has("read") };
+  }
+
+  function works(stream: string): TaskCard[] {
+    const at = d.now();
+    return d.tasks
+      .list()
+      .filter((t) => LIVE.has(t.attention) && at - Date.parse(t.updatedAt) <= RECENT_MS && d.conversationOf(t.taskId) === stream)
+      .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+      .slice(0, WORKS);
+  }
+  const free = (t: TaskCard | undefined): t is TaskCard => !!t && LIVE.has(t.attention) && !t.pendingDecisionId && !t.imported && !t.untrusted && d.reachable(t);
+
+  /** The talk around a message, as the reader needs it. */
+  function talkOf(e: LogEvent, list: TaskCard[]): WorkTalk {
+    const b = e.body as Bodies["user_msg"];
+    const key = new Map(list.map((t, i) => [t.taskId, String.fromCharCode(65 + i)]));
+    const before = d.log.read({ stream: e.stream, beforeSeq: e.seq, limit: LOOKBACK, kinds: ["user_msg", "ai_msg", "decision", "job_status"] });
+    const msgs = before.filter((x) => x.kind === "user_msg").slice(-4);
+    // Who had each: what reached a task between it and the next message (the partner's own sends too).
+    const from = msgs[0]?.seq ?? e.seq;
+    const reached = d.log
+      .read({ fromSeq: from, beforeSeq: e.seq, limit: 5_000, kinds: ["task_event", "task_open"], text: '"taskId"' })
+      .filter((x) => x.kind === "task_open" || ((x.body as Bodies["task_event"]).role === "user" && !!(x.body as Bodies["task_event"]).conversation));
+    const whoHad = (i: number): string => {
+      const m = msgs[i]!;
+      const own = holds.get(m.seq);
+      const ids = own ? [own.taskId] : reached.filter((x) => x.seq > m.seq && x.seq < (msgs[i + 1]?.seq ?? e.seq)).map((x) => (x.body as { taskId?: string }).taskId);
+      const keys = [...new Set(ids.map((id) => (id ? key.get(id) : undefined)).filter(Boolean))];
+      return keys.length ? keys.join(" and ") : "Ducter";
+    };
+    const toldLast = (id: string) => {
+      const x = d.log.read({ stream: `task:${id}`, beforeSeq: e.seq, kinds: ["task_event"], text: '"role":"user"', limit: 40 }).findLast((y) => ["user", "partner"].includes((y.body as Bodies["task_event"]).from ?? "") && ((y.body as Bodies["task_event"]).from === "user" || (y.body as Bodies["task_event"]).conversation));
+      return (x?.body as Bodies["task_event"] | undefined)?.text;
+    };
+    const about = (x: LogEvent) => {
+      const a = x.body as { aboutTask?: string; by?: { taskId: string }; taskId?: string };
+      const id = a.by?.taskId ?? a.aboutTask ?? a.taskId;
+      return id ? (key.get(id) ?? d.tasks.get(id)?.title) : undefined;
+    };
+    return {
+      works: list.map((t) => {
+        const told = toldLast(t.taskId);
+        const now = t.lastReport?.summary ?? (t.attention === "working" ? "at work" : undefined);
+        return { key: key.get(t.taskId)!, title: t.title, ...(now ? { now } : {}), ...(told ? { told } : {}) };
+      }),
+      said: msgs.map((m, i) => ({ text: (m.body as Bodies["user_msg"]).text, to: whoHad(i) })),
+      shown: before
+        .filter((x) => x.kind === "ai_msg" || x.kind === "decision")
+        .slice(-5)
+        .map((x) => ({ text: x.kind === "decision" ? (x.body as Bodies["decision"]).question : (x.body as Bodies["ai_msg"]).text, ...(about(x) ? { about: about(x)! } : {}) })),
+      ...(b.reply ? { reply: b.reply.quote } : {}),
+      text: b.text,
+      ...(b.media?.length ? { files: b.media.map((m) => m.name ?? m.type) } : {}),
+    };
+  }
+
+  /** Their words, with the part of an earlier message they answered to when they pressed Reply. */
+  const wordsOf = (b: Bodies["user_msg"]) => (b.reply?.quote ? `${b.reply.quote.split("\n").map((l) => `> ${l}`).join("\n")}\n\n${b.text}` : b.text);
+
+  async function give(e: LogEvent, task: TaskCard, by: "read" | "you") {
+    const b = e.body as Bodies["user_msg"];
+    write(e.stream, { msgSeq: e.seq, taskId: task.taskId, title: task.title, by });
+    try {
+      // The id says which asking it is: moved back to a task that had them once, they are said again.
+      await d.send(task.taskId, wordsOf(b), straightId(e.seq), b.media);
+    } catch (err) {
+      console.warn(`[straight] ${task.taskId} didn't take message ${e.seq}:`, (err as Error).message);
+      if (holds.get(e.seq)?.taskId !== task.taskId) return;
+      write(e.stream, { msgSeq: e.seq, by: "read" });
+      d.pass(e);
+    }
+  }
+
+  /** One line per conversation: what they said next never overtakes what is still being read. */
+  const lines = new Map<string, Promise<void>>();
+  const inLine = (stream: string, go: () => Promise<void> | void) => {
+    const next = (lines.get(stream) ?? Promise.resolve()).then(go).catch((err) => console.warn("[straight]", (err as Error).message));
+    lines.set(stream, next);
+    void next.then(() => lines.get(stream) === next && lines.delete(stream));
+  };
+
+  async function take(e: LogEvent) {
+    const list = works(e.stream);
+    if (!list.some(free)) return d.pass(e);
+    let pick = DUCTER;
+    try {
+      pick = (await d.decide(workQuestion(talkOf(e, list)))).pick;
+    } catch (err) {
+      console.warn("[straight] reading:", (err as Error).message);
+    }
+    const task = pick === DUCTER ? undefined : list[pick.charCodeAt(0) - 65];
+    // As it is now, not as it was before the read: a question may have opened meanwhile.
+    const now = task && d.tasks.get(task.taskId);
+    if (!free(now)) return d.pass(e);
+    void give(e, now, "read"); // the next message waits for the read, never for the task to be reached
+  }
+
+  return {
+    wakes(e) {
+      if (e.kind !== "user_msg" || e.origin !== "user") return true;
+      const straight = mayGoStraight(e.body as Bodies["user_msg"]) && works(e.stream).some(free);
+      if (!straight && !lines.has(e.stream)) return true;
+      inLine(e.stream, () => (straight ? take(e) : d.pass(e)));
+      return false;
+    },
+
+    onEvent(e) {
+      if (e.kind === "straight") {
+        learn(e);
+        const b = e.body as Bodies["straight"];
+        const phase = b.answered ? "answered" : b.taskId && readOf(b.taskId, b.msgSeq)?.read ? "read" : "sent";
+        d.asks.straight(b.msgSeq, b.taskId ? { taskId: b.taskId, title: b.title ?? "", phase } : undefined);
+        return;
+      }
+      if (e.kind !== "task_event") return;
+      const b = e.body as Bodies["task_event"];
+      const raw = b.raw as { settled?: unknown; read?: unknown } | undefined;
+      if (!raw || (!raw.settled && !raw.read)) return;
+      for (const h of openOf(b.taskId)) if (readOf(b.taskId, h.msgSeq)?.read) d.asks.straight(h.msgSeq, { taskId: b.taskId, title: h.title ?? "", phase: "read" });
+    },
+
+    said(taskId, text, end) {
+      const words = text.trim().slice(0, ANSWER_MAX);
+      const mine = [...holds.values()].filter((h) => h.taskId === taskId).sort((a, b) => a.msgSeq - b.msgSeq);
+      const last = mine.at(-1);
+      if (!last) return;
+      const open = mine.filter((h) => !h.answered).map((h) => ({ h, at: readOf(taskId, h.msgSeq) })).filter((x) => x.at?.read);
+      const at = readOf(taskId, last.msgSeq);
+      if (!at) return;
+      const stream = `task:${taskId}`;
+      const since = d.log.read({ stream, fromSeq: at.seq + 1, limit: 200, kinds: ["report"] }).map((e) => e.body as Bodies["report"]);
+      // What it asks, or that it failed, is said by its own card and the partner.
+      if (end && since.some((r) => r.state !== "done" && r.state !== "progress")) return;
+      const answered = () => {
+        for (const { h } of open) write(h.stream, { msgSeq: h.msgSeq, taskId, ...(h.title ? { title: h.title } : {}), by: h.by, answered: true });
+      };
+      // Its own work came to its end in the same breath: the partner tells that, once.
+      if (end && since.some((r) => r.state === "done" && !r.direct)) return answered();
+      const done = since.findLast((r) => r.state === "done" && r.direct);
+      const say = (answer: string, media?: MediaRef[]) => {
+        d.log.append({ stream: last.stream, origin: "partner", kind: "ai_msg", body: { text: answer, replyTo: (open.at(-1)?.h ?? last).msgSeq, by: { taskId }, ...(media?.length ? { media } : {}) } });
+        answered();
+      };
+      if (end !== "theirs") return void (open.length && words && say(words));
+      // The end of a turn their words opened: what came of it, unless that was already said.
+      const opened = d.log.read({ stream, beforeSeq: d.log.head() + 1, limit: 60, kinds: ["task_event"], text: '"role":"user"' }).findLast((e) => ["user", "partner"].includes((e.body as Bodies["task_event"]).from ?? ""));
+      if (seqOf((opened?.body as Bodies["task_event"] | undefined)?.clientId) === undefined) return void (open.length && words && say(words)); // they went on in its own box
+      const result = done && words.length < THIN ? done.summary : words || done?.summary || "";
+      if (!result && !done?.media?.length) return;
+      const had = d.log.read({ stream: last.stream, fromSeq: last.msgSeq + 1, limit: 500, kinds: ["ai_msg"] }).map((e) => e.body as Bodies["ai_msg"]).filter((m) => m.by?.taskId === taskId);
+      if (had.some((m) => flat(m.text) === flat(result)) && !done?.media?.length) return;
+      say(result, done?.media);
+    },
+
+    shown(taskId) {
+      const stream = d.conversationOf(taskId);
+      const m = d.log
+        .read({ stream, beforeSeq: d.log.head() + 1, limit: 60, kinds: ["ai_msg", "job_status"] })
+        .findLast((e) => e.kind === "ai_msg" && (e.body as Bodies["ai_msg"]).aboutTask === taskId);
+      const text = (m?.body as Bodies["ai_msg"] | undefined)?.text;
+      return text ? flat(text).slice(0, 500) : undefined;
+    },
+
+    async move(msgSeq, taskId) {
+      const e = d.log.read({ fromSeq: msgSeq, limit: 1 })[0];
+      const had = holds.get(msgSeq);
+      if (!e || e.seq !== msgSeq || e.kind !== "user_msg" || !had) throw new Error("That message can't be moved.");
+      if (had.taskId === taskId) return;
+      const to = taskId ? d.tasks.get(taskId) : undefined;
+      if (taskId && (!to || !LIVE.has(to.attention) || d.conversationOf(taskId) !== e.stream)) throw new Error("That task can't take it now.");
+      if (had.taskId) {
+        const words = flat((e.body as Bodies["user_msg"]).text).slice(0, 200);
+        d.log.append({ stream: `task:${had.taskId}`, origin: "system", kind: "task_event", body: { taskId: had.taskId, role: "system", from: "ducter", raw: { notHere: straightId(msgSeq) } } });
+        void d.note(had.taskId, `The user says this message was meant for other work, not for you: "${words}". Leave it out. If you already changed something because of it, put that back; then go on as you were. Nothing to report.`).catch((err) => console.warn("[straight] taking back:", (err as Error).message));
+      }
+      if (to) return give(e, to, "you");
+      write(e.stream, { msgSeq, by: "you" });
+      d.pass(e);
+    },
+
+    async idle() {
+      while (lines.size) await Promise.all(lines.values());
+    },
+  };
+}

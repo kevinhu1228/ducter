@@ -22,6 +22,8 @@ import type { LogStore, TaskRegistry } from "@ducter/protocol/src/internal.ts";
 export interface Asks {
   /** The partner named these lines for this task, under the person's message (task_open / task_send). Returns the lines added. */
   add(msgSeq: number, taskId: string, words: string[], held?: string): AskLine[];
+  /** D1194: the whole message went to this task, which answers it; undefined: it didn't after all. */
+  straight(msgSeq: number, line: { taskId: string; title: string; phase: NonNullable<AskLine["straight"]> } | undefined): void;
   /** D360: a member held in a group's line opened as this task. */
   heldOpened(key: string, taskId: string): void;
   /** The lines under a message. */
@@ -79,10 +81,10 @@ export function createAsks(d: AsksDeps): Asks {
     d.log.append({ stream: m.stream, origin: "system", kind: "asks", body });
   }
 
-  /** The newest message whose lines include this task. */
+  /** The newest message whose lines include this task (never one that went to it whole: nothing there is counted). */
   function msgOf(taskId: string): number | undefined {
     let best: number | undefined;
-    for (const [seq, m] of byMsg) if (m.lines.some((l) => l.taskId === taskId) && (best === undefined || seq > best)) best = seq;
+    for (const [seq, m] of byMsg) if (m.lines.some((l) => l.taskId === taskId && !l.straight) && (best === undefined || seq > best)) best = seq;
     return best;
   }
 
@@ -165,6 +167,7 @@ export function createAsks(d: AsksDeps): Asks {
       if (!clean.length) return [];
       let m = byMsg.get(msgSeq);
       if (!m) byMsg.set(msgSeq, (m = { stream: streamOf(msgSeq), lines: [] }));
+      m.lines = m.lines.filter((l) => !l.straight); // Ducter took it up after all
       const added: AskLine[] = [];
       for (const w of clean) {
         if (m.lines.length >= ASKS_MAX) break;
@@ -182,6 +185,20 @@ export function createAsks(d: AsksDeps): Asks {
       log(msgSeq);
       return added;
     },
+    straight(msgSeq, line) {
+      const had = byMsg.get(msgSeq);
+      if (line) {
+        const l: AskLine = { words: cutWords(line.title), taskId: line.taskId, state: line.phase === "answered" ? "done" : "working", straight: line.phase };
+        if (had?.lines.length === 1 && JSON.stringify(had.lines[0]) === JSON.stringify(l)) return;
+        byMsg.set(msgSeq, { stream: had?.stream ?? streamOf(msgSeq), lines: [l] });
+        trim();
+        return log(msgSeq);
+      }
+      if (!had?.lines.some((l) => l.straight)) return;
+      had.lines = had.lines.filter((l) => !l.straight);
+      log(msgSeq);
+      if (!had.lines.length) byMsg.delete(msgSeq);
+    },
     heldOpened(key, taskId) {
       for (const [seq, m] of byMsg) {
         const ls = m.lines.filter((l) => l.held === key);
@@ -197,6 +214,7 @@ export function createAsks(d: AsksDeps): Asks {
     },
     recent(limit = 5) {
       return [...byMsg.entries()]
+        .filter(([, m]) => !m.lines.some((l) => l.straight))
         .sort((a, b) => b[0] - a[0])
         .slice(0, limit)
         .map(([msgSeq, m]) => ({ msgSeq, lines: m.lines.map((l) => ({ ...l })) }));

@@ -1585,6 +1585,12 @@ export function createWsHandler(deps: WsDeps) {
           if (key) taskSending.delete(key);
         }
       }
+      case "straight_move": {
+        // D1194: the message under their words went to the wrong work.
+        if (!deps.core.straightMove || !Number.isInteger(f.msgSeq)) throw new Error("unknown message");
+        await deps.core.straightMove(f.msgSeq, typeof f.taskId === "string" && f.taskId ? f.taskId : undefined);
+        return;
+      }
       case "task_held": {
         // D325: one of the person's held messages: changed, taken back, or said now. The card's
         // next on_hand shows it; said now, the words are acked like a task_send.

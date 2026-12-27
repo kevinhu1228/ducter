@@ -1059,6 +1059,28 @@ function renderRound(m: Bodies["mend"], name: string): string {
 /** Finds rendered per note line (a note holds at most 5; a long fold-in chain is clipped too). */
 const FINDS_SHOWN = 6;
 
+/**
+ * D1194: what went between the person and their tasks in this conversation without a turn of the
+ * partner's: their words as they said them, who had them, and the answer. Background, never a wake.
+ */
+export function renderAside(events: LogEvent[], at: (seq: number) => LogEvent | undefined, ctx: RenderCtx, now: ReadonlySet<number>, fresh: boolean): string {
+  const lines: string[] = [];
+  for (const e of events) {
+    if (e.kind === "straight") {
+      const b = e.body as Bodies["straight"];
+      if (!b.taskId || now.has(b.msgSeq)) continue;
+      const m = fresh ? undefined : at(b.msgSeq); // a fresh session has the words in its window
+      const said = m?.seq === b.msgSeq ? `: "${clip((m.body as Bodies["user_msg"]).text, 600)}"` : ` (their message #${b.msgSeq})`;
+      lines.push(`[${hhmm(e.ts)}] the user's words went to task ${b.taskId} "${clip(b.title ?? "", 80)}"${said}`);
+    } else if (!fresh) {
+      const b = e.body as Bodies["ai_msg"];
+      lines.push(`[${hhmm(e.ts)}] task ${b.by!.taskId} answered them: "${clip(b.text, 500)}"`);
+    }
+  }
+  if (!lines.length) return "";
+  return `[said straight to a task] While you weren't asked, the user spoke with the task that does the work and it answered them here, on their screen. For you to know: don't answer these, pass them on or say them again.\n${lines.join("\n")}`;
+}
+
 /** Compact one-line rendering of a channel event for the background block, or null to skip. */
 export function renderHistoryLine(e: LogEvent, ctx: RenderCtx): string | null {
   const t = hhmm(e.ts);
@@ -1089,6 +1111,7 @@ export function renderHistoryLine(e: LogEvent, ctx: RenderCtx): string | null {
           ? ` [your first words to the user; offered: ${shown.map((s) => `“${clip(s.draft, 160)}”`).join("; ")}]`
           : "";
       // D303: the blocks it drew (their plain text is in the words).
+      if (b.by) return `[${t} task ${b.by.taskId}, answering the user itself] ${clip(b.text, 800)}`;
       return `[${t} you] ${clip(b.text, 800)}${card}${offered}${richShownWords(b.ui, b.uiDropped)}`.replace("] [", "] ");
     }
     case "ack":

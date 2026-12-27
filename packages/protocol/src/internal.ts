@@ -263,6 +263,12 @@ export interface CoreApi {
   inRounds?(taskId: string): boolean;
   /** D1192: what the person has said about a task that still holds, newest first, for any task: said again before its brief after a compaction, in a new session and on another computer; absent when nothing was said since the brief. */
   saidNow?(taskId: string): string | undefined;
+  /** D1194: a task's own words as it says them, a whole piece at a time, for a message of the person's that went straight to it (core/src/straight.ts). */
+  taskSaid?(taskId: string, text: string, end?: "theirs" | "own"): void;
+  /** D1194: a message of theirs was meant for other work (or, with no task, for Ducter). */
+  straightMove?(msgSeq: number, taskId?: string): Promise<void>;
+  /** D1194: what the person was last shown about this task in the conversation, which its agent never saw. */
+  taskShown?(taskId: string): string | undefined;
   /** D522: one short, tool-less question on the cheapest model of the agent the partner thinks with, for a new task's branch words (runner/src/branch-name.ts); absent in tests and stubs (then: the fallback name). */
   branchAsk?(prompt: string): Promise<string>;
   /** D654 (private research, 2026-11-27 §3.2): a place's project identity, read once in core: the
