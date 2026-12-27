@@ -364,6 +364,7 @@ func main() {
 			}
 			e.PreventDefault()
 			win.Hide()
+			app.PausePlaying() // a video in the viewer doesn't talk on from a window put away
 			if onPC {
 				if title, body := app.CloseNote(); title != "" {
 					go func() {

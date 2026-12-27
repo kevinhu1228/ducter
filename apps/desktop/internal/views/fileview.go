@@ -6,7 +6,7 @@ package views
 // and the file is read in the view that suits it: a Markdown report laid
 // out as a document, a table file as a table, text and source in the
 // editor with its colours and line numbers (read only); a kind the Mac
-// can't draw here (a PDF, a deck, a video) says so plainly and opens in
+// can't draw here (a deck, an archive of an odd kind) says so plainly and opens in
 // its Mac app from a copy on this Mac. The bytes come through this app's
 // own fetch from the home (the first FileViewBytes of a text, cut at a
 // whole line), never by sending the person to the home's address. Save a
@@ -80,6 +80,14 @@ type fileViewState struct {
 	pageW     map[int]int
 	drawing   int // the page being drawn (0: none)
 
+	// D1195: a video or a sound playing, its speed, and whether it goes on
+	// once its place is let go of.
+	play                filePlay
+	playFailed          bool
+	playSeen            bool // shown once: the keys are its
+	rate                float64
+	scrubbing, scrubWas bool
+
 	// Find (D242): the field in the head, its matches in fv.text.
 	finding  bool
 	query    string
@@ -139,14 +147,13 @@ func (a *App) openingWords(fv *fileViewState) string {
 }
 
 // fileKind is the view a file opens in on the Mac: an SVG is its source
-// here (the Mac draws no SVG), a video or a sound can't play here (D286:
-// 在 Mac 上打开 plays it).
+// here (the Mac draws no SVG); a video or a sound plays (D1195).
 func fileKind(ref protocol.MediaRef) string {
 	k := ref.FileView()
 	if k == protocol.FilePicture && !ref.IsImage() {
 		return protocol.FileText
 	}
-	if k == protocol.FileVideo || k == protocol.FileAudio || k == protocol.FilePicture {
+	if k == protocol.FilePicture {
 		return protocol.FileNone
 	}
 	return k // a PDF is drawn here (D242)
@@ -360,6 +367,10 @@ func (a *App) loadFile(fv *fileViewState) {
 	}
 	if fileKind(fv.ref) == protocol.FilePDF {
 		a.loadPDF(fv)
+		return
+	}
+	if playKind(fileKind(fv.ref)) {
+		a.loadPlay(fv)
 		return
 	}
 	if a.Media == nil {
@@ -597,7 +608,7 @@ func (fv *fileViewState) pageShown() bool {
 	return fileKind(fv.ref) == protocol.FilePage && fv.letWeb != nil && !fv.source
 }
 
-// closeFile lets the open file's PDF go.
+// closeFile lets the open file's PDF, page or player go.
 func (fv *fileViewState) closeFile() {
 	if fv.letWeb != nil { // #395: the page's web view goes with the sheet
 		fv.letWeb()
@@ -606,6 +617,10 @@ func (fv *fileViewState) closeFile() {
 	if fv.pdf != nil {
 		fv.pdf.Close()
 		fv.pdf, fv.pages = nil, nil
+	}
+	if fv.play != nil {
+		fv.play.Close()
+		fv.play = nil
 	}
 }
 
@@ -670,6 +685,9 @@ func (a *App) fileViewer(c *ui.Context) {
 	findKeys := func() {
 		if c.Shortcut(ui.Cmd, ui.KeyEnter) { // D567: 铺满 / Fill the window
 			a.toggleFill(fv)
+		}
+		if fv.play != nil && !fv.finding && c.Shortcut(0, ui.KeySpace) {
+			fv.togglePlay()
 		}
 		if !fileFindable(fv) {
 			return
@@ -774,6 +792,9 @@ func (a *App) fileHead(c *ui.Context, fv *fileViewState, kind, name string) {
 			if fv.text != "" && kind != protocol.FileTable {
 				meta = append(meta, a.L.T("file.lines", strings.Count(fv.text, "\n")+1))
 			}
+			if fv.play != nil && fv.play.Duration() > 0 {
+				meta = append(meta, protocol.DurationWords(fv.play.Duration().Seconds()))
+			}
 			if fv.pdf != nil {
 				if n := fv.pdf.Pages(); n == 1 {
 					meta = append(meta, a.L.T("file.pages.one"))
@@ -870,6 +891,14 @@ func (a *App) fileBody(c *ui.Context, fv *fileViewState, kind string) {
 			}
 			uiText(c.Key("fv-cut"), msg).FontSize(t.SM).TextColor(t.InkSoft).Padding(t.S2+2, t.S4).Radius(t.RadiusSM).Background(t.Sunken).TextAlign(ui.Center)
 		}
+	}
+	if playKind(kind) {
+		if fv.playFailed {
+			a.fileNone(c, fv)
+		} else if fv.play != nil {
+			a.playBody(c, fv, kind)
+		}
+		return
 	}
 	if kind == protocol.FilePDF {
 		if fv.pdfFailed {
@@ -1019,6 +1048,9 @@ func (a *App) fileNone(c *ui.Context, fv *fileViewState) {
 		if fv.pdfFailed {
 			said = a.L.T("file.pdfFailed.mac")
 		}
+		if fv.playFailed {
+			said = a.L.T("media.playFailed.mac")
+		}
 		uiText(c, said).FontSize(t.MD).TextColor(t.InkSoft).MaxWidth(380).TextAlign(ui.Center)
 		ui.Row(c).Gap(t.S3).Children(func() {
 			if !inert && a.button(c, a.L.T("file.openMac"), btnPrimary, t.ControlMD, t.Bg) {
@@ -1100,7 +1132,7 @@ func (a *App) fileBarRow(c *ui.Context, fv *fileViewState, kind string) {
 			if a.button(c, a.L.T("file.save"), btnSecondary, t.ControlSM, t.Surface) {
 				a.saveFileCopy(*fv.office)
 			}
-		} else if (kind != protocol.FileNone || a.inside(fv) != nil) && !fv.pdfFailed {
+		} else if (kind != protocol.FileNone || a.inside(fv) != nil) && !fv.pdfFailed && !fv.playFailed {
 			if a.button(c, a.L.T("file.save"), btnSecondary, t.ControlSM, t.Surface) {
 				a.saveFileCopy(fv.ref)
 			}
@@ -1136,6 +1168,8 @@ func drawFileKind(col ui.Color, kind string) func(p *ui.Painter, r ui.Rect) {
 		case protocol.FileTable:
 			in.MoveTo(pt(8.6, 11.2)).LineTo(pt(15.4, 11.2)).LineTo(pt(15.4, 17.8)).LineTo(pt(8.6, 17.8)).Close()
 			in.MoveTo(pt(8.6, 14.5)).LineTo(pt(15.4, 14.5)).MoveTo(pt(12, 11.2)).LineTo(pt(12, 17.8))
+		case protocol.FileVideo, protocol.FileAudio:
+			in.MoveTo(pt(10.2, 11.2)).LineTo(pt(10.2, 17.4)).LineTo(pt(15, 14.3)).Close()
 		default:
 			return
 		}

@@ -268,6 +268,8 @@ export interface CoreApi {
   /** D1194: a message of theirs was meant for other work (or, with no task, for Ducter). */
   straightMove?(msgSeq: number, taskId?: string): Promise<void>;
   /** D1194: what the person was last shown about this task in the conversation, which its agent never saw. */
+  /** D1194: this message is being read whose it is right now; it reaches the partner by itself if it is Ducter's. */
+  straightHeld?(msgSeq: number): boolean;
   taskShown?(taskId: string): string | undefined;
   /** D522: one short, tool-less question on the cheapest model of the agent the partner thinks with, for a new task's branch words (runner/src/branch-name.ts); absent in tests and stubs (then: the fallback name). */
   branchAsk?(prompt: string): Promise<string>;

@@ -3082,9 +3082,12 @@ note and a `Dn`) before it is built.
 
 ## Pictures and files, phases 2 and 3 (D206, `design/media.md`)
 
-- [ ] **D286 on the Mac: a video's frame and a sound's waveform in their cards** (AVFoundation
-      through purego, as Core Graphics is reached for PDFs), and playing a sound inside the app.
-      Trigger: the author sends a voice memo or a clip from the Mac.
+- [ ] **D286 on the Mac: a video's frame and a sound's waveform in their cards** (they play in the viewer
+      since D1195). Trigger: the author misses them in the conversation. The Windows app's player
+      (Media Foundation) is untried on a real computer.
+- [ ] **D1194: a message queued behind a running turn when Ducter restarts, whose agent then can't start,**
+      stays under "Not seen yet" beside the task's failure card: nobody can say whether the agent had it.
+      Trigger: seen once in the Log.
 - [ ] **D286 on real devices:** the strip, pinch and drag-down on the author's iPhone and Pixel
       Fold; a light haptic when a picture lands (`haptic("light")` exists). Trigger: the next
       phone build.

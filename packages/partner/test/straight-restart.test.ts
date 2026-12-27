@@ -57,7 +57,17 @@ test("a restart while it was being read, or waiting its turn behind newer things
   expect(heard.sort()).toEqual(["and the weather", "how is it all going"]);
   await q.close();
   heard.length = 0;
-  await boot().idle();
+  // Said as Ducter starts, and still being read whose it is: it comes from there, not from the Log as well.
+  const now = say("just now");
+  who(now.seq, { reading: true });
+  fc.core.straightHeld = (seq) => seq === now.seq;
+  const r = boot();
+  await r.idle();
   expect(heard).toEqual([]);
+  fc.core.straightHeld = undefined;
+  who(now.seq, {});
+  r.onTrigger(now);
+  await r.idle();
+  expect(heard).toEqual(["just now"]);
   release();
 });

@@ -57,10 +57,10 @@ sharing uses that connection.
 Any file goes the same way as a picture: a PDF, a Word document, a spreadsheet, a log, some code,
 a zip. It shows in your message as a card with its name and size and a small page marked with
 what kind it is (PDF, DOCX, ZIP…). Where it can, the card shows a glimpse: a PDF's first page and
-how many pages it has, the first lines of code or text, the first rows of a table. On your phone and in a browser, a video
-also shows its first frame and length, and a voice memo or a song plays right in its card (in the
-Mac app, coming soon). Tap the card to read the file
-right there, like a file a task made (below).
+how many pages it has, the first lines of code or text, the first rows of a table. On your
+phone and in a browser, a video also shows its first frame and length, and a voice memo or a song
+plays right in its card. Tap the card to read the file, or play the video or sound, right there,
+like a file a task made (below).
 
 - **Your partner reads it.** Ask about it in the same message ("summarise this", "what's wrong
   in this log?"). A short text it reads at once; a long one or a PDF it reads as it needs to.

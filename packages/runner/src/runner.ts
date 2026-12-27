@@ -1715,7 +1715,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
    */
   function notSent(t: TaskRt, batch: readonly Owed[], err: unknown, o: { text?: string; raw?: object; all?: boolean } = {}) {
     // D1194: what they said in the conversation has another way to go too: the partner's, who hears it from `letGo`.
-    const elsewhere = (x: Owed) => x.from === "user" && !!x.conversation && !x.answer && !x.maybe;
+    const elsewhere = (x: Owed) => x.from === "user" && !!x.conversation && !x.answer && !x.maybe && !x.reasked;
     const back = batch.filter((x) => t.owed.includes(x) && (o.all ? !x.answer : !x.keep || elsewhere(x)));
     t.owed = t.owed.filter((x) => !back.includes(x));
     for (const x of back) x.err = err;

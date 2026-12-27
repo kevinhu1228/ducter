@@ -49,6 +49,8 @@ export interface Straight {
   /** The person says it was meant for other work, or for Ducter. */
   move(msgSeq: number, taskId?: string): Promise<void>;
   idle(): Promise<void>;
+  /** Held here now: read whose it is, or waiting for that. The partner gets it from `pass`, never also from the Log. */
+  held(msgSeq: number): boolean;
 }
 
 const RECENT_MS = 3 * 86_400_000;
@@ -62,6 +64,8 @@ const isStraight = (clientId: string | undefined) => !!clientId?.startsWith("str
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
 /** What a task adds after its report ("Reported.") is no answer to anyone. */
 const THIN = 24;
+/** Too little to be an answer (a Chinese character says about what two letters do). */
+const short = (s: string) => s.length + (s.match(/[\u3400-\u9fff\uf900-\ufaff]/g)?.length ?? 0) < THIN;
 
 /** Facts only: the person's own plain words, typed or said in their conversation. */
 export function mayGoStraight(b: Bodies["user_msg"]): boolean {
@@ -188,8 +192,13 @@ export function createStraight(d: StraightDeps): Straight {
 
   /** One line per conversation: what they said next never overtakes what is still being read. */
   const lines = new Map<string, Promise<void>>();
-  const inLine = (stream: string, go: () => Promise<void> | void) => {
-    const next = (lines.get(stream) ?? Promise.resolve()).then(go).catch((err) => console.warn("[straight]", (err as Error).message));
+  const held = new Set<number>();
+  const inLine = (stream: string, msgSeq: number, go: () => Promise<void> | void) => {
+    held.add(msgSeq);
+    const next = (lines.get(stream) ?? Promise.resolve())
+      .then(go)
+      .catch((err) => console.warn("[straight]", (err as Error).message))
+      .finally(() => held.delete(msgSeq));
     lines.set(stream, next);
     void next.then(() => lines.get(stream) === next && lines.delete(stream));
   };
@@ -222,7 +231,7 @@ export function createStraight(d: StraightDeps): Straight {
       if (e.kind !== "user_msg" || e.origin !== "user") return true;
       const straight = mayGoStraight(e.body as Bodies["user_msg"]) && works(e.stream).some(free);
       if (!straight && !lines.has(e.stream)) return true;
-      inLine(e.stream, () => (straight ? take(e) : d.pass(e)));
+      inLine(e.stream, e.seq, () => (straight ? take(e) : d.pass(e)));
       return false;
     },
 
@@ -291,10 +300,10 @@ export function createStraight(d: StraightDeps): Straight {
       };
       // Its own work came to its end in the same breath: the partner tells that, once. What they said meanwhile
       // still gets its own answer: the task's last words, or the partner's.
-      if (end && told.some((r) => r.state === "done" && !r.direct)) return words.length < THIN ? open.forEach(back) : first();
+      if (end && told.some((r) => r.state === "done" && !r.direct)) return short(words) ? open.forEach(back) : first();
       if (!opened) return first();
       // The end of a turn their words opened: what came of it, unless that was already said.
-      const result = done && words.length < THIN ? done.summary : words || done?.summary || "";
+      const result = done && short(words) ? done.summary : words || done?.summary || "";
       if (!result && !done?.media?.length) return first();
       const had = d.log.read({ stream: newest.stream, fromSeq: newest.msgSeq + 1, limit: 500, kinds: ["ai_msg"] }).map((e) => e.body as Bodies["ai_msg"]).filter((m) => m.by?.taskId === taskId);
       if (had.some((m) => flat(m.text) === flat(result)) && !done?.media?.length) return answered();
@@ -325,6 +334,8 @@ export function createStraight(d: StraightDeps): Straight {
       if (to) return give(e, to, "you");
       toPartner(e, "you");
     },
+
+    held: (msgSeq) => held.has(msgSeq),
 
     async idle() {
       while (lines.size) await Promise.all(lines.values());

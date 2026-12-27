@@ -58,7 +58,7 @@ func TestMain(m *testing.M) {
 			}
 		}
 	}
-	code := m.Run()
+	code := runTests(m)
 	if len(missing) > 0 {
 		keys := make([]string, 0, len(missing))
 		for k := range missing {

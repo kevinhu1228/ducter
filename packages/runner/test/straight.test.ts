@@ -61,6 +61,8 @@ async function home(script: Script, pick: (q: DecideQuestion) => string = () => 
     dataDir: join(dir, "data"),
     port: 0,
     batchMs: 5,
+    // A computer with an agent on it, whatever the one running the tests has (a CI runner has none).
+    deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [{ harness: "claude-code", installed: true, loggedIn: true, canBePartner: true }], kind: async () => "laptop" },
     decide: {
       backend: () => ({
         id: "model",

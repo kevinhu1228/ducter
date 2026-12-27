@@ -17,6 +17,10 @@ en: What you say reaches the task as you said it, and it answers you itself
 **The Mac app stays open**
 - Opening a picture from a task this Mac no longer has could close the app. It opens like any other now.
 
+**Videos and sounds play in the Mac app**
+- Open a recording a task made, and it plays right there, as on your phone: drag to any moment, change the speed, mute
+  it, fill the window. Space plays and pauses.
+
 ## 0.1.313 - 2026-12-27
 
 <!-- whats-new

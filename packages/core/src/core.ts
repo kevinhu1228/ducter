@@ -3728,6 +3728,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   api.saidNow = (taskId) => keeps.saidFor(taskId);
   api.taskSaid = (taskId, text, end) => straight.said(taskId, text, end);
   api.straightMove = (msgSeq, taskId) => straight.move(msgSeq, taskId);
+  api.straightHeld = (msgSeq) => straight.held(msgSeq);
   api.taskShown = (taskId) => straight.shown(taskId);
   // D511: the partner's keep_list and keep_change (keep_make is the partner's own, with its receipt card).
   // D631 (#243): the caller (the hub sets it with actAs), never the captured default, so each

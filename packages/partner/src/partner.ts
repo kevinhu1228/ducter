@@ -8604,7 +8604,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   // Re-queue triggers that no finished turn covered (cut off by a restart, or arrived while down).
   if (persist && handledSeq !== undefined) {
     const from = handledSeq + 1;
-    const wanted = (e: LogEvent) => isTrigger(e, (id) => ctx.decision(id)) && (!core.mine || core.mine.event(e));
+    // One said just now, being read whose it is by this same start of Ducter, comes by itself.
+    const wanted = (e: LogEvent) => !core.straightHeld?.(e.seq) && isTrigger(e, (id) => ctx.decision(id)) && (!core.mine || core.mine.event(e));
     const missed = core.log
       .read({ fromSeq: from, limit: 200, kinds: ["user_msg", "chat_other", "decision_resolved", "report", "waiter", "until", "routine", "bridge_msg", "web_look", "keep_stuck"] })
       .filter(wanted);
@@ -8625,6 +8626,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     const cutReads = new Set<number>();
     for (const e of core.log.read({ stream: "channel", beforeSeq: core.log.head() + 1, limit: 500, kinds: ["straight"] })) {
       const b = e.body as Bodies["straight"];
+      if (core.straightHeld?.(b.msgSeq)) continue;
       b.reading ? cutReads.add(b.msgSeq) : cutReads.delete(b.msgSeq);
       if (b.reading) older.add(b.msgSeq);
       else if (b.taskId || !waited.has(b.msgSeq)) older.delete(b.msgSeq);
