@@ -5,7 +5,8 @@
 > (Telegram, which cards may be buttons), `(private research, 2026-11-13)` §1 (an outbox, linking), `research/235` §4 (Feishu / Lark), `research/252` (DingTalk and WeCom).
 > Status: **built 2026-11-16 (core, the web client, the Mac app), checked against fake servers
 > only.** No real Telegram bot or Slack workspace was used; see "What is not verified". Feishu /
-> Lark was built 2026-11-27 against a fake open platform and long connection only (D622, §14).
+> Lark was built 2026-11-27 against a fake open platform and long connection only (D622, §14); on
+> 2026-12-27 a contributor paired with a real Feishu app and got its answer there (#937).
 > DingTalk and WeCom were built 2026-11-29 against a fake OpenAPI/stream and a fake long connection
 > only (D687, §15–§16); no real organization, app or bot was used. The memory lines were built
 > 2026-11-30 against the fakes only (D709, §17).
@@ -566,7 +567,9 @@ and the long-connection frame codec as the Go and Rust SDKs write it (research/2
   protobuf frames encoded and decoded in `feishu.ts`.
 - **The frames.** A `Frame` is `seq_id = 1`, `log_id = 2`, `service = 3`, `method = 4`,
   `headers = 5` (each a `key = 1, value = 2` message), `payload = 8`. `method 0` is control (ping,
-  pong); `method 1` is an event. Every data frame is acked by echoing its ids, service, method and
+  pong); `method 1` is an event. Both IDs are unsigned 64-bit integers. Preserve all bits through decoding and replies.
+  A frame that can't be read to its end is said in the log, never taken for a control frame (#937).
+  Every data frame is acked by echoing its ids, service, method and
   headers plus `biz_rt`, with `{"code":200,"headers":null,"data":null}`; the ack goes out within
   3 s or Feishu sends the event again. A ping goes out every `PingInterval`. A payload split over
   several frames carries `sum`, `seq` and one `message_id`; they are joined in order.

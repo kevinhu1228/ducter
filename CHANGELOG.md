@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.304 - 2026-12-27
+
+<!-- whats-new
+zh: 飞书里发给伙伴的消息不会再石沉大海，配对也能连上
+en: Messages to your partner in Feishu or Lark no longer vanish
+-->
+
+**Feishu and Lark**
+- Pairing with Feishu or Lark, and messages you send your partner there, now get through. Before, they could be lost
+  without a word while everything looked connected. (#937, thanks @Gezi-lzq, who found it on a real account.)
+
 ## 0.1.303 - 2026-12-27
 
 <!-- whats-new

@@ -179,7 +179,7 @@ export function fakeFeishu(o: { appId?: string; appSecret?: string; name?: strin
         },
       },
     };
-    const frame = encodeFeishuFrame({ seqId: 1, logId: event, service: 7, method: 1, headers: [["type", "event"], ["message_id", id], ["sum", "1"], ["seq", "0"]], payload: new TextEncoder().encode(JSON.stringify(payload)) });
+    const frame = encodeFeishuFrame({ seqId: 1, logId: (1n << 60n) + BigInt(event), service: 7, method: 1, headers: [["type", "event"], ["message_id", id], ["sum", "1"], ["seq", "0"]], payload: new TextEncoder().encode(JSON.stringify(payload)) });
     for (const ws of sockets) ws.send(frame);
     return id;
   };

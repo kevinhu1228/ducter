@@ -211,7 +211,8 @@ describe("reads and writes", () => {
     expect(logged).toMatchObject({ op: "read", state: "done", summary: "2 pulls" });
     const all = JSON.stringify(log.read({ limit: 1000 }));
     expect(all).not.toContain(TOKEN);
-    expect(all).not.toContain("2141");
+    // The number itself, not a random id that happens to hold it (conn_12141b00, 2026-12-27).
+    expect(all).not.toMatch(/(?<![0-9a-z])2141(?![0-9a-z])/);
     expect(oc.authSeen.every((a) => a === `Bearer ${TOKEN}` || a === "Bearer wrong")).toBe(true);
   });
   test("OOMOL's renamed catalog (connector_*, q, appId, output): found from the tool list, not by name (D180)", async () => {
