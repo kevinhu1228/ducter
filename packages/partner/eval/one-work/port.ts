@@ -10,9 +10,10 @@ export interface Watched extends HarnessPort {
 
 /**
  * `model`: every session runs on it, whatever was asked for, so the arms differ in nothing else.
- * No transcript is written (nothing of a run can reach the person's memory), so no session is ever resumed.
+ * `keep`: transcripts are written, for a job that stops and goes on (run.ts takes them away after). Without it
+ * none is, and no session can be resumed.
  */
-export function watch(real: HarnessPort, t: Trace, now: () => number, model: string, roleOf: (s: SessionSpec) => Role, onText?: (text: string) => void): Watched {
+export function watch(real: HarnessPort, t: Trace, now: () => number, model: string, roleOf: (s: SessionSpec) => Role, o: { keep?: boolean; onText?: (text: string) => void } = {}): Watched {
   const live = new Map<string, { role: Role; busy: () => boolean; used: boolean }>();
   let n = 0;
   return {
@@ -21,14 +22,16 @@ export function watch(real: HarnessPort, t: Trace, now: () => number, model: str
     busy: (role) => [...live.values()].some((s) => s.role === role && s.busy()),
     async start(spec) {
       const role = roleOf(spec);
-      if (spec.resumeSessionId) console.warn(`[one-work] a ${role} session was to be resumed; it starts anew`);
-      const { resumeSessionId: _gone, ...rest } = spec;
-      const s = await real.start({ ...rest, model, launchArgs: [...(spec.launchArgs ?? []), "--no-session-persistence"] });
-      const id = `${role}-${++n}`;
+      const keep = o.keep && role !== "look";
+      if (spec.resumeSessionId && !keep) console.warn(`[one-work] a ${role} session was to be resumed; it starts anew`);
+      const { resumeSessionId, ...rest } = spec;
+      const s = await real.start({ ...rest, model, ...(keep ? (resumeSessionId ? { resumeSessionId } : {}) : { launchArgs: [...(spec.launchArgs ?? []), "--no-session-persistence"] }) });
+      const id = `${role}-${t.stops.length + 1}.${++n}`;
       const me = { role, busy: () => s.busy(), used: false };
       live.set(id, me);
-      if (role === "maker") t.makers++;
+      if (role === "maker" && !resumeSessionId) t.makers++;
       const mine: { inputId: string; row: Trace["sent"][number] }[] = [];
+      let since = now();
       let last = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
       const see = (e: HarnessEvent) => {
         const raw = e.raw as { kind?: string; inputId?: string } | undefined;
@@ -43,8 +46,11 @@ export function watch(real: HarnessPort, t: Trace, now: () => number, model: str
         if (raw?.kind === "compaction_ended" && role === "maker") t.compactions++;
         if (role !== "maker") return;
         if (raw?.kind === "user_echo") for (const m of mine) if (m.inputId === raw.inputId) m.row.read ??= now();
+        // One event for each finished call: its time is all since the last thing it did, the writing of it too.
+        if (e.tool && e.tool.ok !== undefined) t.tools.push({ at: since, ms: now() - since, maker: id, name: e.tool.name, what: JSON.stringify(e.tool.input ?? "").slice(0, 1_500) });
+        if ((e.tool && e.tool.ok !== undefined) || e.text || raw?.kind === "user_echo") since = now();
         if (e.tool && mine.every((m) => m.row.read !== undefined)) me.used = true;
-        if (e.role === "assistant" && e.text) onText?.(e.text);
+        if (e.role === "assistant" && e.text) o.onText?.(e.text);
         if (e.turnEnd) me.used = false;
       };
       const send: HarnessSession["send"] = (text, mode, images, files, inputId = crypto.randomUUID(), once) => {

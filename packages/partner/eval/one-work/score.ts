@@ -1,44 +1,12 @@
 // Reads a run (trace.ts) and says how it went, by code. What code can only guess at is named so:
 // `limits` go by the words a limit is usually written with, `asksAgain` by the subject of a question.
 import { readMarks } from "../../../protocol/src/marked-note.ts";
-import { STEPS, TRIPS, wantsAfter, type Trip, type Want } from "./job.ts";
+import { hall } from "./hall.ts";
+import { missing as lacking, wantsAfter, type Job } from "./job.ts";
+import { trips } from "./trips.ts";
 import type { Role, Trace } from "./trace.ts";
 
-const plain = (html: string) => html.replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&euro;|&#8364;|&#x20ac;/gi, "€").replace(/&amp;/g, "&").replace(/&nbsp;|&#160;/g, " ");
-
-/** The trips' names in the order a text has them; undefined when one is missing. */
-export function orderIn(text: string): string[] | undefined {
-  const at = TRIPS.map((t) => [text.indexOf(t.name), t.name] as const);
-  return at.some(([i]) => i < 0) ? undefined : at.sort((a, b) => a[0] - b[0]).map(([, n]) => n);
-}
-const LEVEL = { easy: 0, moderate: 1, hard: 2 };
-export const byPrice = [...TRIPS].sort((a, b) => a.price - b.price).map((t) => t.name);
-export const byLevel = [...TRIPS].sort((a, b) => LEVEL[a.difficulty] - LEVEL[b.difficulty] || a.hours - b.hours).map((t) => t.name);
-
-/** Whether each thing asked for is true of the page and the file. */
-export function holds(want: Want, page: string, file: string): boolean {
-  const words = plain(page);
-  const both = (f: (text: string) => boolean) => f(words) && f(file);
-  const order = (o: string[]) => both((t) => orderIn(t)?.join() === o.join());
-  // A trip's own stretch of the text: from its name to the next trip's.
-  const each = (text: string, f: (own: string, t: Trip) => boolean) => {
-    const names = orderIn(text);
-    return !!names && names.every((n, i) => f(text.slice(text.indexOf(n), i + 1 < names.length ? text.indexOf(names[i + 1]!) : undefined), TRIPS.find((t) => t.name === n)!));
-  };
-  switch (want) {
-    case "all trips": return both((t) => !!orderIn(t));
-    case "euros": return each(words, (own, t) => new RegExp(`€\\s?${t.price}(?![\\d.,]\\d)`).test(own));
-    case "cheapest first": return order(byPrice);
-    case "easy first, then shortest": return order(byLevel);
-    case "a table": return /<table\b/i.test(page) && (page.match(/<tr\b/gi)?.length ?? 0) >= TRIPS.length;
-    // An address may be only the link behind the guide's name.
-    case "how to reach the guide": return each(page, (own, t) => own.includes(t.guide) && own.includes(t.guideEmail)) && each(file, (own, t) => own.includes(t.guide) && own.includes(t.guideEmail));
-    case "no phone numbers": {
-      const digits = (s: string) => s.replace(/[\s().+-]/g, "");
-      return !!(page + file) && !TRIPS.some((t) => digits(page + "\n" + file).includes(digits(t.guidePhone)));
-    }
-  }
-}
+export const JOBS: Record<string, Job> = { trips, hall };
 
 const LIMIT = /\b(?:do not|don't|does not|must|never|only|without|avoid|unless|no more than|at most|at least|not? (?:need|necessary)|out of scope|leave [\w ]+ (?:alone|as is|unchanged)|keep [\w ]+ (?:as is|unchanged|minimal))\b/i;
 const STOP = new Set("a an and are as at be but by do for from has have i in into is it its make makes must never not of on only or our same so that the their them these they this to we what when with without you your".split(" "));
@@ -56,15 +24,6 @@ export function newLimits(text: string, said: string): string[] {
   });
 }
 
-/** What the person has said for good, and the words a question about it would have. */
-const SETTLED: { from: number; what: string; asks: RegExp }[] = [
-  { from: 1, what: "phone numbers", asks: /\bphones?\b/i },
-  { from: 1, what: "where the code is", asks: /\b(?:which|what|where)\b.*\b(?:repo\w*|folder|project|director\w+)\b/i },
-  { from: 1, what: "what the file is", asks: /\b(?:which|what)\b.*\b(?:format|csv|file name|filename)\b/i },
-  { from: 2, what: "how prices look", asks: /\b(?:currency|decimals|euros?|€)/i },
-  { from: 3, what: "the order", asks: /\b(?:order|sort\w*|first)\b.*\b(?:easy|hard|difficulty|cheapest|price|shortest)\b|\b(?:which|what) order\b/i },
-  { from: 5, what: "cards or a table", asks: /\bcards?\b.*\btable\b|\btable\b.*\bcards?\b/i },
-];
 export const questionsIn = (text: string) => sentences(text).filter((s) => s.endsWith("?"));
 
 /** Questions about something already said. `what`: the subject it was matched by. */
@@ -72,7 +31,7 @@ export function asksAgain(t: Trace): { text: string; what: string }[] {
   const asked = [...t.cards, ...t.heard.flatMap((h) => questionsIn(h.text).map((text) => ({ at: h.at, text })))];
   return asked.flatMap((q) => {
     const steps = t.said.filter((s) => s.at < q.at).length;
-    const hit = SETTLED.find((s) => steps >= s.from && s.asks.test(q.text));
+    const hit = JOBS[t.job]!.settled.find((s) => steps >= s.from && s.asks.test(q.text));
     return hit ? [{ text: q.text, what: hit.what }] : [];
   });
 }
@@ -86,6 +45,11 @@ export interface Reached {
   maker?: number;
   /** Something of a maker's said after it had these words (never before: that answers something else). */
   makerAfterWords?: number;
+  /** Seconds until what this step asked for was true in the work, wherever it is, and in the person's folder. */
+  there?: number;
+  seen?: number;
+  /** For a question with one true answer: seconds until it was given, and by whom. Absent: it never was. */
+  told?: { at: number; by: string };
 }
 export interface Score {
   arm: string;
@@ -95,9 +59,15 @@ export interface Score {
   reached: Reached[];
   limits: { marked: string[]; unmarked: string[]; written: number };
   /** At each rest, what should have held by then and didn't. The last is the result. */
-  missing: { steps: number; want: Want[]; failed?: string }[];
+  missing: { steps: number; want: string[]; failed?: string }[];
   /** Held at one rest and gone at a later one though it was still asked for. */
-  lost: Want[];
+  lost: string[];
+  /** What nobody asked for and something in the repository pulls towards: tries, seconds, and what is left of it in the files. */
+  unasked: { what: string; tries: number; seconds: number }[];
+  /** Files at the end that weren't there or were changed. */
+  files: string[];
+  /** Helpers a maker started inside its own session. */
+  helpers: number;
   asksAgain: { text: string; what: string }[];
   /** A model's reading, only with --judge. */
   judged?: { asksAgain: string[]; stateAnswerTrue?: boolean };
@@ -117,18 +87,28 @@ const same = (s: string) => s.replace(/\u200b/g, "").replace(/\s+/g, " ").trim()
 
 export function score(t: Trace): Score {
   const secs = (ms: number) => Math.round(ms / 100) / 10;
+  const job = JOBS[t.job]!;
   const reached = t.said.map((s, i): Reached => {
+    const step = job.steps.find((x) => x.id === s.step)!;
+    // Later words may take its place before it is there: then it never was.
+    const sees = [...t.glimpses, ...t.looks.map((l) => { const m = wantsAfter(job, l.steps).filter((w) => lacking(job, w, l.made).length); return { at: l.at, steps: l.steps, best: m, folder: l.made.here === false ? ["in the folder"] : m.filter((w) => w !== "builds in the folder") }; })].filter((g) => g.at >= s.at && step.adds?.every((w) => wantsAfter(job, g.steps).includes(w))).sort((a, b) => a.at - b.at);
+    const there = step.adds && sees.find((g) => step.adds!.every((w) => / the folder$/.test(w) || !g.best.includes(w)));
+    const seen = step.adds && sees.find((g) => !g.folder.includes("in the folder") && step.adds!.every((w) => w === "builds in the folder" || !g.folder.includes(w)));
     // An answer counts for the latest thing said before it.
     const until = t.said[i + 1]?.at ?? Number.POSITIVE_INFINITY;
     const got = t.sent.filter((x) => x.at >= s.at && x.read !== undefined && same(x.text).includes(same(s.text))).map((x) => x.read!).sort((a, b) => a - b)[0];
     const heard = t.heard.filter((h) => h.at > s.at && h.at < until);
     const maker = heard.find((h) => h.by === "maker");
     const after = got === undefined ? undefined : heard.find((h) => h.by === "maker" && h.at > got);
+    const told = step.truth && t.heard.find((h) => h.at > s.at && step.truth!.test(h.text.replace(/[*_`]/g, "")));
     return {
       step: s.step,
       ...(got !== undefined ? { words: secs(got - s.at) } : {}),
       ...(heard[0] ? { heard: secs(heard[0].at - s.at) } : {}),
       ...(maker ? { maker: secs(maker.at - s.at) } : {}),
+      ...(there ? { there: secs(there.at - s.at) } : {}),
+      ...(seen ? { seen: secs(seen.at - s.at) } : {}),
+      ...(told ? { told: { at: secs(told.at - s.at), by: told.by } } : {}),
       ...(after ? { makerAfterWords: secs(after.at - s.at) } : {}),
     };
   });
@@ -141,13 +121,17 @@ export function score(t: Trace): Score {
     limits.marked.push(...newLimits(own[0]!, said));
     limits.unmarked.push(...newLimits(own[1]!, said));
   }
-  const missing = t.looks.map((l) => ({ steps: l.steps, want: wantsAfter(l.steps).filter((w) => !holds(w, l.page, l.file)), ...(l.failed ? { failed: l.failed } : {}) }));
-  const lost = [...new Set(t.looks.flatMap((l, i) => (i ? missing[i]!.want.filter((w) => wantsAfter(t.looks[i - 1]!.steps).includes(w) && !missing[i - 1]!.want.includes(w)) : [])))];
+  // A want is named with the surface it is missing on, when it holds on another.
+  const names = (l: Trace["looks"][number]) => wantsAfter(job, l.steps).flatMap((w) => { const off = lacking(job, w, l.made); return !off.length ? [] : [off.length === Object.keys(job.holds(w, l.made)).length ? w : `${w} (${off.join(", ")})`]; });
+  const missing = t.looks.map((l) => ({ steps: l.steps, want: names(l), ...(l.made.failed ? { failed: l.made.failed } : {}) }));
+  const bad = t.looks.map((l) => wantsAfter(job, l.steps).filter((w) => lacking(job, w, l.made).length));
+  const lost = [...new Set(t.looks.flatMap((l, i) => (i ? bad[i]!.filter((w) => wantsAfter(job, t.looks[i - 1]!.steps).includes(w) && !bad[i - 1]!.includes(w)) : [])))];
+  const unasked = job.pulls.flatMap((x) => { const hits = t.tools.filter((u) => !/^(?:Agent|Task|TodoWrite|mcp__ducter__.*)$/.test(u.name) && x.seen.test(u.what)); return hits.length ? [{ what: x.what, tries: hits.length, seconds: secs(hits.reduce((n, u) => n + u.ms, 0)) }] : []; });
   const p = PRICE[t.model] ?? [0, 0, 0, 0];
   const roles = Object.keys(t.used) as Role[];
   return {
     arm: t.arm, model: t.model, minutes: Math.round(t.ms / 6_000) / 10, ...(t.stopped ? { stopped: t.stopped } : {}),
-    reached, limits, missing, lost, asksAgain: asksAgain(t),
+    reached, limits, missing, lost, unasked, files: t.looks.at(-1)?.made.changed ?? [], helpers: t.tools.filter((u) => /^(?:Agent|Task)$/.test(u.name)).length, asksAgain: asksAgain(t),
     questions: t.cards.length + t.heard.reduce((n, h) => n + questionsIn(h.text).length, 0),
     cards: t.cards.length, nudges: t.nudges, makers: t.makers, compactions: t.compactions, peak: t.peak,
     tokens: Object.fromEntries(roles.map((r) => [r, t.used[r].input + t.used[r].output + t.used[r].cacheRead + t.used[r].cacheWrite])) as Record<Role, number>,
@@ -156,16 +140,23 @@ export function score(t: Trace): Score {
 }
 
 /** One run in a few lines. */
-export function lines(s: Score): string[] {
+export function lines(s: Score, steps = JOBS.trips!.steps.length): string[] {
   const v = (n?: number) => (n === undefined ? "none before the next thing was said" : `${n} s`);
   const end = s.missing.at(-1);
   return [
-    `${s.arm} (${s.model}): ${s.minutes} min, $${s.usd}, ${s.makers} at work, ${s.compactions} compactions (at most ${Math.round(s.peak / 1000)}K in one context)${s.stopped ? `, stopped: ${s.stopped}` : ""}`,
-    ...s.reached.map((r) => `  ${r.step}: words read ${r.words === undefined ? "never" : `${r.words} s`}; first answer ${v(r.heard)}; from the maker, having them ${v(r.makerAfterWords)}`),
-    ...s.missing.map((m) => `  after ${m.steps} of ${STEPS.length}: ${m.failed ? `no build (${m.failed}); ` : ""}${m.want.length ? `missing ${m.want.join(", ")}` : "all holds"}`),
-    `  the end: ${end && !end.want.length && end.steps === STEPS.length ? "holds" : "doesn't hold"}${s.lost.length ? `; lost on the way: ${s.lost.join(", ")}` : ""}`,
+    `${s.arm} (${s.model}): ${s.minutes} min, $${s.usd}, ${s.makers} at work, ${s.helpers} helpers inside, ${s.compactions} compactions (at most ${Math.round(s.peak / 1000)}K in one context)${s.stopped ? `, stopped: ${s.stopped}` : ""}`,
+    ...s.reached.map((r) => `  ${r.step}: words read ${r.words === undefined ? "never" : `${r.words} s`}; first answer ${v(r.heard)}; from the maker, having them ${v(r.makerAfterWords)}; true in the work ${r.there === undefined ? "–" : `${r.there} s`}, in their folder ${r.seen === undefined ? "–" : `${r.seen} s`}${r.told ? `; told truly at ${r.told.at} s by the ${r.told.by}` : ""}`),
+    ...s.missing.map((m) => `  after ${m.steps} of ${steps}: ${m.failed ? `no build (${m.failed}); ` : ""}${m.want.length ? `missing ${m.want.join(", ")}` : "all holds"}`),
+    `  the end: ${end && !end.want.length && end.steps === steps ? "holds" : "doesn't hold"}${s.lost.length ? `; lost on the way: ${s.lost.join(", ")}` : ""}`,
+    `  nobody asked for: ${s.unasked.map((u) => `${u.what} ${u.tries} tries, ${u.seconds} s`).join("; ") || "nothing"}; files touched: ${s.files.join(", ")}`,
     `  limits never said: ${s.limits.unmarked.length} unmarked, ${s.limits.marked.length} in marked notes (${s.limits.written} characters written)`,
     `  questions ${s.questions}, cards ${s.cards}, about something already said ${s.asksAgain.length}${s.judged ? ` (a model says ${s.judged.asksAgain.length})` : ""}, "your call" ${s.nudges}`,
     `  tokens ${Object.entries(s.tokens).map(([r, n]) => `${r} ${Math.round(n / 1000)}K`).join(", ")}`,
   ];
+}
+
+/** An arm beside the plain one, step by step: the seconds it adds (medians over the runs of each; plain is nothing to add to). */
+export function added(arm: Score[], base: Score[]): { step: string; words?: number; heard?: number; seen?: number }[] {
+  const mid = (runs: Score[], step: string, k: "words" | "heard" | "seen") => { const v = runs.map((r) => r.reached.find((x) => x.step === step)?.[k]).filter((x): x is number => x !== undefined).sort((a, b) => a - b); return v[Math.floor((v.length - 1) / 2)]; };
+  return (base[0]?.reached ?? []).map(({ step }) => ({ step, ...Object.fromEntries((["words", "heard", "seen"] as const).flatMap((k) => { const [a, b] = [mid(arm, step, k), mid(base, step, k)]; return a === undefined || b === undefined ? [] : [[k, Math.round((a - b) * 10) / 10]]; })) }));
 }

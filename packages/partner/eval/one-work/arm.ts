@@ -6,6 +6,10 @@ export interface World {
   dir: string;
   repo: string;
   model: string;
+  /** The job stops and goes on: transcripts and state are kept, and an arm started again takes up where it was. */
+  sittings: boolean;
+  /** What an arm keeps from one sitting to the next. */
+  kept: { session?: string };
   trace: Trace;
   now: () => number;
 }
@@ -19,8 +23,8 @@ export interface Arm {
   resting(): boolean;
   /** Answers what is asked on cards as someone with no view would. */
   answer(): void;
-  /** Where the work is now. */
-  work(): string;
+  /** Every folder the work may be in: the person's own first, then each task's copy. */
+  places(): string[];
   stop(): Promise<void>;
 }
 export type Start = (w: World) => Promise<Arm>;

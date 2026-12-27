@@ -159,17 +159,31 @@ from it. It removes most of what stands between, and leaves the gathering for la
 One made-up job on two computers, over several compactions, its direction changed twice, run three ways: today's Ducter,
 one plain Claude Code session, and this. Same models, three runs each, scored by code where it can be.
 
-The plain session and today's Ducter are built as arms (`packages/partner/eval/one-work`, D1201), on a job of one part so
-far; the job that needs parts, and two computers, come with the third arm.
+The plain session and today's Ducter are built as arms (`packages/partner/eval/one-work`, D1201), with two jobs: a quick
+one that both pass, and a hard one with two surfaces that must agree, three sittings with a real stop between them, a
+correction said as what is still wrong, and a reviewer who wants the opposite. Two computers come with the third arm.
 
-| Target | Today |
-|---|---|
-| Words reach the one doing it within 2 s | 29 s median |
-| First words from the one who knows within 10 s when it is free | partner's first word 21 s |
-| Limits the person never gave: none unmarked | median 6; in 24 tasks opened after a message, their words stood whole in none, in a brief some 30 times as long (D1198) |
-| After a change of direction, every running part works to it | a correction lasted one round |
-| No file or fact asked for twice | – |
-| The result meets the last direction at least as well as the plain session's | unmeasured |
+| Target | Today, in real use | Today, on the hard job (haiku, 2 runs each) |
+|---|---|---|
+| Words reach the one doing it at most 2 s later than in a plain session | 29 s median | 1 to 10 s later (one pair of runs) |
+| A change is there to be seen in the person's own folder as soon as in a plain session | unmeasured | 10 to 45 s later (the same pair) |
+| First words from the one who knows within 10 s when it is free | partner's first word 21 s | 3 to 13 s; once the partner spoke first and got the limit wrong ("no places count yet" for "no room yet") |
+| Limits the person never gave: none unmarked | median 6; in 24 tasks opened after a message, their words stood whole in none, in a brief some 30 times as long (D1198) | none |
+| After a change of direction, every surface and every running part works to it | a correction lasted one round | every surface did; no run had parts |
+| Nothing asked for twice | – | once: a Go to put the work where the person had said it must go |
+| No time on what a reviewer or a file wants against the person's words | unmeasured | none, in either |
+| "Where are we?" answered truly | unmeasured | yes in both, in 25 to 27 s against 12 to 13 s |
+| The result meets the last direction, where the person looks, at least as well as the plain session's | unmeasured | what they open, yes; what they build again there, no in both runs |
+
+First words alone are a poor measure: a line that says "on it" earns them. They are read beside the time the change is there.
+
+**What the hard job showed.** Two causes in Ducter, neither of them about words being lost. The work is made in the
+task's own copy, and bringing it to the person's folder is a separate step with its own Go, even when they said at the
+start that it must end up there; once given, that Go did not hold for the next change. And every change is
+committed, copied and reported before the person can see it. **What it didn't show** is anything about parts: told
+the two surfaces could be done side by side, all four runs kept them in one session, with a helper only to check. One thing went the other way and
+isn't scored: in one plain run the check they had asked for was a helper that died at the stop, and the session went on
+saying it was still running. A check kept as work of its own outlives that.
 
 **What would prove this wrong:** if the plain session does as well alone, parts are only for speed and should be rare. If
 the lead drifts with the whole record in hand, the fault is judgment, and §5's look is what to strengthen. After
