@@ -230,6 +230,7 @@ import { createDeviceSignIn } from "./device-signin.ts";
 import { createDucterBrowser, type DucterBrowser, type DucterBrowserOptions } from "./browser/index.ts";
 import { createDucterPhone, type DucterPhone, type DucterPhoneOptions } from "./android/index.ts";
 import { createHandsets } from "./handset/index.ts";
+import { loanLines, loanPrompt, loanVerdict } from "./handset/said.ts";
 import { createComputerUse, type ComputerUse, type ComputerUseOptions } from "./computer/index.ts";
 import { readSites } from "./browser/sites.ts";
 import { createClosing, registerClosingTool } from "./closing.ts";
@@ -501,6 +502,8 @@ export interface CoreOptions {
   skillAutos?: { list?: () => Promise<string[]>; compile?: (prompt: string) => Promise<string | undefined>; everyMs?: number; me?: () => Promise<string | undefined> };
   /** D1135: the silent goal check's model turn (a fake in tests; else the partner's own model, never in a test). */
   goalAsk?: (prompt: string) => Promise<{ text: string }>;
+  /** D1189: reads whether the person's own words lend their phone (tests: a fake; else a model turn, never in a test). */
+  loanAsk?: (prompt: string) => Promise<{ text: string }>;
   /** D1120: reads whether a PR's review passed (a fake in tests). */
   readyJudge?: ReadyJudge;
   keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; movingAsk?: import("./keeps.ts").KeepMovingAsk; goOnAsk?: import("./keeps.ts").KeepGoOnAsk; overAsk?: import("./keeps.ts").KeepOverAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** D989 (#579): the cheap model that rewrites a routine's brief when the words change. */ briefAsk?: import("./keeps.ts").KeepBriefAsk; /** Experiment (research/277): the examples judge (a fake in tests). */ exampleJudge?: import("./keep-examples.ts").ExampleJudge; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D831: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D831: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined>; /** D831 (brief e §3): other Ducters this home knows of (a bare `runs-on` login is then ambiguous). */ specOtherDucters?: () => string[]; /** D854: how an Auto's check runs (a fake in tests; a checkout under the data folder otherwise). */ checkExec?: import("./auto-check.ts").CheckExec; /** D890: sweep bound Autos for a Ready check (default: on, off under test). */ readySweep?: boolean; /** D950: how the home writes a gate pin line here (a fake in tests; under test without one, nothing is written). */ pinWrite?: (line: string) => { ok: true } | { ok: false; error: string } };
@@ -1972,12 +1975,23 @@ export function startCore(opts: CoreOptions = {}): Core {
           },
         });
   // D238: 用这台手机 / Use this phone: the person's own Android phones, through the Ducter app on each.
-  let deviceAuthRef: { list(): { id: string; name: string; kind: string }[] } | undefined;
+  let loanAskRef = opts.loanAsk;
+  /** D1189: the device each of the latest messages was typed on ("": this computer); in memory, a restart forgets it. */
+  const typedOn = new Map<number, string>();
+  let deviceAuthRef: { list(): { id: string; name: string; kind: string; platform?: string }[] } | undefined;
   const handsets = createHandsets({
     dataDir,
     log,
     tasks,
     deviceName: (id) => deviceAuthRef?.list().find((d) => d.id === id && d.kind === "client")?.name,
+    phones: () => (deviceAuthRef?.list() ?? []).filter((d) => d.kind === "client" && /android|ios|iphone/i.test(d.platform ?? "") && !/^iPad\b/.test(d.name)),
+    // D1189: 用我手上这台手机 is already the yes for that one loan; anything unclear is the card.
+    said: async ({ taskId, device, phone, others, since }) => {
+      const card = tasks.get(taskId);
+      if (!loanAskRef || !card || partners.get(card.persona ?? "")?.talks === "other") return undefined;
+      const lines = loanLines({ log, goals, taskId, ...(since !== undefined ? { since } : {}), now: clock.now(), typedOn: (seq) => (typedOn.has(seq) ? (typedOn.get(seq) === device ? "this_phone" : "elsewhere") : undefined) });
+      return lines.length ? loanVerdict((await loanAskRef(loanPrompt({ task: card.title, phone, others, lines }))).text, lines) : undefined;
+    },
     interrupt: (taskId) => runner?.interrupt(taskId) ?? Promise.resolve(),
     // The pill speaks the language of the lines the home sends it (zh and en tables; ko → en).
     language: () => { const l = settings.get().language; return l === "auto" ? undefined : pickTag(l, ["zh", "en"]); },
@@ -3925,7 +3939,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     partners,
     customFigures,
     removePartner: (id: string) => removeOther(id),
-    core: api, settlePins, going: (id: string, on: boolean) => going.set(id, on), inTerminal, move, workbench, bridgeLink, helpers: { views: () => helpers.views(helperCount), stop: (id: string) => helpers.stop(id), resume: (id: string) => helpers.resume(id) }, decisions, runner: () => runner, devices: () => devicesView, lend: () => lendRef, settings, connections, phone, rules, ruleComputers: whereComputers, standing, pins, apps, appReads, loadout, models: modelCatalog, accountUsage, closing, work: workFrames, newTask, updates: () => updatesRef, sayUpdate: (o) => sayUpdateNow(o), agents: () => agentsRef, agentSetup: (device, f) => agentSetupOp(device, f), memSetup: (device, action, link) => memSetupOp(device, action, link), recordsAllow: (device, on) => recordsAllowOp(device, on), updateAll: () => updateAllRef, memPlugins: () => memPluginsRef, memHealth, anywhere: () => anywhereRef, channels, proactive: () => proactiveRef, replay: (o) => replayRef?.(o) ?? Promise.reject(new Error("not ready yet")), week: (n) => weekRef(n), keepSpecs: () => keepSpecsRef, skillAutos: () => skillAutosRef, repairs: (n) => { const weeks = Math.min(REPAIR_WEEKS_MAX, Math.max(1, Math.floor(n ?? REPAIR_WEEKS_DEFAULT))); const now = clock.now(); return repairReport(readRepairEvents(log, repairSince(now, weeks)), { now, weeks }); }, usage: (o) => usageDays(log, { ...o, now: clock.now() }), calendar: () => calendarRef, taskSources: () => taskSourcesRef, library: () => api.library?.(), taskGroups: () => taskGroups, onHandAway, sidebar, batchMs: opts.batchMs, autofill, keyCopy, bringFiles, teamHands, chatGroups, ...(browser ? { browser } : {}), ...(exitApi ? { exit: () => exitApi } : {}), ...(ownPhone ? { ownPhone } : {}), ...(computer ? { computer } : {}), ownNumber, handsets, imports: (data) => importInto({ log, tasks, persona: persona.id, now: () => clock.now() }, data), importSources: () => importSources, themes: () => themeRuntime, sources, connectors, pluginDev: () => pluginDev, agentPlugins: () => pluginAgents, acpAgents: (device, f) => acpAgentsOp(device, f), ...(opts.agentWhich ? { agentWhich: opts.agentWhich } : {}), past: { ...past, marks, persona: () => persona.id, ongoing, keeps, outside, handovers, made, redo, ready: () => autoReadyRef }, keys: { dataDir, ...(opts.keyFetch ? { fetch: opts.keyFetch } : {}), ...(opts.keyCanRun ? { canRun: opts.keyCanRun } : {}), prepare: (h) => keyPrepare(h), ...(opts.keyTz ? { tz: opts.keyTz } : {}) }, ...(firstWordsDeps ? { firstWords: firstWordsDeps } : {}), did, ownAgents, mentions });
+    core: api, settlePins, going: (id: string, on: boolean) => going.set(id, on), inTerminal, move, workbench, bridgeLink, helpers: { views: () => helpers.views(helperCount), stop: (id: string) => helpers.stop(id), resume: (id: string) => helpers.resume(id) }, decisions, runner: () => runner, devices: () => devicesView, lend: () => lendRef, settings, connections, phone, rules, ruleComputers: whereComputers, standing, pins, apps, appReads, loadout, models: modelCatalog, accountUsage, closing, work: workFrames, newTask, updates: () => updatesRef, sayUpdate: (o) => sayUpdateNow(o), agents: () => agentsRef, agentSetup: (device, f) => agentSetupOp(device, f), memSetup: (device, action, link) => memSetupOp(device, action, link), recordsAllow: (device, on) => recordsAllowOp(device, on), updateAll: () => updateAllRef, memPlugins: () => memPluginsRef, memHealth, anywhere: () => anywhereRef, channels, proactive: () => proactiveRef, replay: (o) => replayRef?.(o) ?? Promise.reject(new Error("not ready yet")), week: (n) => weekRef(n), keepSpecs: () => keepSpecsRef, skillAutos: () => skillAutosRef, repairs: (n) => { const weeks = Math.min(REPAIR_WEEKS_MAX, Math.max(1, Math.floor(n ?? REPAIR_WEEKS_DEFAULT))); const now = clock.now(); return repairReport(readRepairEvents(log, repairSince(now, weeks)), { now, weeks }); }, usage: (o) => usageDays(log, { ...o, now: clock.now() }), calendar: () => calendarRef, taskSources: () => taskSourcesRef, library: () => api.library?.(), taskGroups: () => taskGroups, onHandAway, sidebar, batchMs: opts.batchMs, autofill, keyCopy, bringFiles, teamHands, chatGroups, ...(browser ? { browser } : {}), ...(exitApi ? { exit: () => exitApi } : {}), ...(ownPhone ? { ownPhone } : {}), ...(computer ? { computer } : {}), ownNumber, handsets, typedOn: (seq: number, device?: string) => (typedOn.set(seq, device ?? ""), typedOn.size > 200 && typedOn.delete(typedOn.keys().next().value!)), imports: (data) => importInto({ log, tasks, persona: persona.id, now: () => clock.now() }, data), importSources: () => importSources, themes: () => themeRuntime, sources, connectors, pluginDev: () => pluginDev, agentPlugins: () => pluginAgents, acpAgents: (device, f) => acpAgentsOp(device, f), ...(opts.agentWhich ? { agentWhich: opts.agentWhich } : {}), past: { ...past, marks, persona: () => persona.id, ongoing, keeps, outside, handovers, made, redo, ready: () => autoReadyRef }, keys: { dataDir, ...(opts.keyFetch ? { fetch: opts.keyFetch } : {}), ...(opts.keyCanRun ? { canRun: opts.keyCanRun } : {}), prepare: (h) => keyPrepare(h), ...(opts.keyTz ? { tz: opts.keyTz } : {}) }, ...(firstWordsDeps ? { firstWords: firstWordsDeps } : {}), did, ownAgents, mentions });
   handsets.onChange(() => (devicesView?.changed(), ws.onHandChanged()));
   onHandChanged = ws.onHandChanged;
   wsUp = true;
@@ -5302,6 +5316,9 @@ export function startCore(opts: CoreOptions = {}): Core {
         // A trial, and it costs a model turn a question: only on a home whose data folder holds the file `goal-trial`.
         if (process.env.NODE_ENV !== "test" && existsSync(join(dataDir, "goal-trial")))
           goalAskRef ??= createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: false, dir: "goal-go", timeoutMs: 90_000, system: "You answer with one line of JSON and nothing else. You never use tools." });
+        // D1189: whether the person's own words lend their phone to a task. Slow is the card, so it is short.
+        if (process.env.NODE_ENV !== "test")
+          loanAskRef ??= createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: false, dir: "phone-loan", timeoutMs: 20_000, system: "You answer with one line of JSON and nothing else. You never use tools." });
         // D1120: whether another task's review of a PR passed, before Ducter marks it ready on the person's standing words.
         readyJudgeAsk ??= readyJudge(createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: false, dir: "ready-go", timeoutMs: 90_000, system: "You answer with one JSON object and nothing else. You never use tools." }));
         // D890: whether a failed round failed on its computer (then a Ready check).

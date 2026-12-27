@@ -251,6 +251,8 @@ export interface WsDeps {
   computer?: import("./computer/index.ts").ComputerUse;
   /** D238: 用这台手机 / Use this phone. */
   handsets?: import("./handset/index.ts").Handsets;
+  /** D1189: which paired device a message to a partner was typed on (none: this computer). */
+  typedOn?(seq: number, device: string | undefined): void;
   /** D191: 密码和银行卡 / Passwords & cards (D336; Autofill in code); absent in tests that don't need it. */
   autofill?: import("./saved/index.ts").Autofill;
   /** D539: keys copied between the person's computers (the card's Go, Settings' lists). */
@@ -1211,6 +1213,7 @@ export function createWsHandler(deps: WsDeps) {
         } else if (ws.data.partner && deps.partners?.has(ws.data.partner)) {
           targetPartner = ws.data.partner;
         }
+        const typed = (e: { seq: number }) => deps.typedOn?.(e.seq, ws.data.device?.id); // D1189
         const targetStream = channelOf(targetPartner);
         const dup = f.clientId ? seen.get(seenKey(targetStream, f.clientId)) : undefined;
         if (dup != null) {
@@ -1245,7 +1248,7 @@ export function createWsHandler(deps: WsDeps) {
         // D309: words to a second partner go into its own conversation; D312: a reply quotes within it.
         if (targetPartner) {
           // D516: iMessage on a Mac showing it: the bridge marks the turn by its via and answers there.
-          logUserMessage(log, decisions, { text: f.text ?? "", clientId: f.clientId, media, ...(f.reply ? { reply: f.reply } : {}), ...(via ? { via } : {}), ...refs, ...points, ...quotes, ...corrects, ...spoken, ...relayed, stream: targetStream });
+          typed(logUserMessage(log, decisions, { text: f.text ?? "", clientId: f.clientId, media, ...(f.reply ? { reply: f.reply } : {}), ...(via ? { via } : {}), ...refs, ...points, ...quotes, ...corrects, ...spoken, ...relayed, stream: targetStream }));
           return;
         }
         // D405: typed in an app's sheet: about that app.
@@ -1258,7 +1261,7 @@ export function createWsHandler(deps: WsDeps) {
         const keep = kp ? { keep: { id: kp.keepId, title: kp.title, ...(ruleStop && ruleStop.keepId === kp.keepId ? { rule: ruleStop } : {}) } } : {};
         // D1032: typed in another partner's app: to that partner, in its own conversation.
         const toMaker = about && homeApp(about) ? makerStream(about) : undefined;
-        logUserMessage(log, decisions, { text: f.text ?? "", clientId: f.clientId, media, ...(f.reply ? { reply: f.reply } : {}), ...(via ? { via } : {}), ...app, ...keep, ...points, ...quotes, ...refs, ...corrects, ...spoken, ...relayed, ...(toMaker ? { stream: toMaker } : {}) });
+        typed(logUserMessage(log, decisions, { text: f.text ?? "", clientId: f.clientId, media, ...(f.reply ? { reply: f.reply } : {}), ...(via ? { via } : {}), ...app, ...keep, ...points, ...quotes, ...refs, ...corrects, ...spoken, ...relayed, ...(toMaker ? { stream: toMaker } : {}) }));
         return; // the partner is triggered by core's user_msg subscription
       }
       case "partners": {

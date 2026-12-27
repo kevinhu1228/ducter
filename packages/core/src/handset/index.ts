@@ -256,8 +256,15 @@ export interface HandsetsOptions {
   tasks: TaskRegistry & { get(id: string): { title?: string; persona?: string; residency?: string; attention?: string } | undefined };
   /** The person's name for a paired device ("Pixel Fold"), and whether it is still paired. */
   deviceName(deviceId: string): string | undefined;
+  /** D1189: the person's phones by name (any that is paired), so their words can be read against them. */
+  phones?(): { id: string; name: string }[];
   /** Tell a task something (a message in its next turn). */
   tell?(taskId: string, text: string): unknown;
+  /**
+   * D1189: the person's own words that already lend this phone to this task, or none (then the card).
+   * since: when the task last lost the phone. Slow or failing: none.
+   */
+  said?(q: { taskId: string; device: string; phone: string; others: string[]; since?: number }): Promise<{ seq: number; text: string } | undefined>;
   /** Interrupt a task's turn now (Stop). */
   interrupt?(taskId: string): unknown;
   /** Ducter's language: the pill on the phone speaks it, one language with the lines the home sends. */
@@ -479,6 +486,11 @@ export function createHandsets(o: HandsetsOptions): Handsets {
   const reopenable = new Set<string>();
   /** D339: tasks the person wrote to after a Stop: their next phone tool asks with one new card. */
   const reopened = new Set<string>();
+  /** D1189: a task's look at the person's own words, under way (its tools at once share one), and what the yes started. */
+  const saidLooks = new Map<string, Promise<boolean>>();
+  const saidStart = new Map<string, (started: Promise<boolean>) => void>();
+  /** D1189: when a task last lost the phone (a Stop, a no, a loan's end): words from before it don't lend again. */
+  const lostAt = new Map<string, number>();
   /** D253: a loan that ended without Stop (locked, lost): said once by the next tool, which then asks again. */
   const ended = new Map<string, { text: string; at: number }>();
   /**
@@ -596,6 +608,12 @@ export function createHandsets(o: HandsetsOptions): Handsets {
     (l.beat as { unref?: () => void }).unref?.();
   };
 
+  /** What a task hears once the loan is on. */
+  const mayUse = (device: string) => {
+    const pauses = (links.get(device)?.state.bridge ?? 0) >= HANDSET_BRIDGE_STANDING;
+    return `You may use ${name(device)} now: the user's own phone, with their own apps, accounts and messages on it. It shows "Ducter 正在用这台手机" with a Stop button while you work; ${pauses ? "locking the phone pauses the loan until they say to carry on" : "locking the phone gives it back"}. Take only the steps this task needs; anything that sends, pays or deletes still waits for their Go. Start with phone_look.`;
+  };
+
   /**
    * Starts (or refreshes) the loan on the phone: its indicator says whose task, and whose turn.
    * D253: only on a yes the person gave for it (granted), never after Stop, and announced to the
@@ -652,8 +670,8 @@ export function createHandsets(o: HandsetsOptions): Handsets {
     loans.set(device, loan);
     if (fresh) beat(loan);
     changed();
-    const pauses = (links.get(device)?.state.bridge ?? 0) >= HANDSET_BRIDGE_STANDING;
-    if (fresh) o.tell?.(taskId, `You may use ${name(device)} now: the user's own phone, with their own apps, accounts and messages on it. It shows "Ducter 正在用这台手机" with a Stop button while you work; ${pauses ? "locking the phone pauses the loan until they say to carry on" : "locking the phone gives it back"}. Take only the steps this task needs; anything that sends, pays or deletes still waits for their Go. Start with phone_look.`);
+    // D1189: a tool that read their words is waiting for this: it says so itself, never a turn of its own.
+    if (fresh && !saidStart.has(taskId)) o.tell?.(taskId, mayUse(device));
     return true;
   };
 
@@ -684,6 +702,7 @@ export function createHandsets(o: HandsetsOptions): Handsets {
     }
     const device = l?.device ?? bound.get(taskId);
     const wasWaiting = toStart.has(taskId) || granted.has(taskId);
+    lostAt.set(taskId, now());
     toStart.delete(taskId);
     granted.delete(taskId);
     startFail.delete(taskId);
@@ -758,13 +777,46 @@ export function createHandsets(o: HandsetsOptions): Handsets {
 
   const askWords = (k: "use" | "setup" | "useLine" | "setupLine", taskId: string, device: string) => fill(words(ASK_WORDS, askLang(taskId))[k], { task: taskTitle(taskId), phone: name(device) });
 
-  const ask = (taskId: string, device: string) => {
+  const ask = (taskId: string, device: string, said?: { seq: number; text: string }) => {
     const card = o.tasks.get(taskId);
-    const q: Question = { id: "handset_use", text: askWords("use", taskId, device), blocking: true, reversible: false, handset: { kind: "use", device, name: name(device) } };
+    const q: Question = { id: "handset_use", text: askWords("use", taskId, device), blocking: true, reversible: false, handset: { kind: "use", device, name: name(device), ...(said ? { said } : {}) } };
     asking.set(taskId, ""); // the decision's id arrives with its event, right behind this report
     const body: Bodies["report"] = { taskId, state: "needs_input", summary: askWords("useLine", taskId, device), questions: [q], evidence: [] };
     o.log.append({ persona: card?.persona, stream: `task:${taskId}`, origin: "task", kind: "report", body });
-    o.tasks.setState(taskId, "needs_you", (card?.residency as any) ?? "hot");
+    if (!said) o.tasks.setState(taskId, "needs_you", (card?.residency as any) ?? "hot");
+  };
+
+  /**
+   * D1189: the person's own words may already be the yes. True: they were, and the loan was started (or
+   * waits for the unlock, as any Go). It is recorded as an answered ask, so Stop, the record and what one
+   * yes covers are the same as for a tap.
+   */
+  const lendOnWords = (taskId: string, device: string): Promise<boolean> => {
+    const under = saidLooks.get(taskId);
+    if (under) return under;
+    const look = (async () => {
+      const at = now();
+      const was = o.tasks.get(taskId)?.attention;
+      const others = o.phones?.().filter((p) => p.id !== device).map((p) => p.name) ?? [];
+      const since = lostAt.get(taskId);
+      const words = await o.said!({ taskId, device, phone: name(device), others, ...(since !== undefined ? { since } : {}) }).catch((e) => void console.warn(`[handset] reading their words failed: ${(e as Error).message}`));
+      // While it was read, the person may have stopped it, taken the phone off, or the task ended.
+      if (!words || stopped.has(taskId) || (lostAt.get(taskId) ?? -1) >= at || bound.get(taskId) !== device || !added(device) || loans.has(device) || asking.has(taskId) || granted.has(taskId) || o.tasks.get(taskId)?.attention !== was) return false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const started = new Promise<boolean>((res) => {
+        saidStart.set(taskId, res as (p: Promise<boolean>) => void);
+        timer = setTimeout(() => res(false), callMs);
+      });
+      ask(taskId, device, words);
+      await started;
+      clearTimeout(timer);
+      return true;
+    })().finally(() => {
+      saidLooks.delete(taskId);
+      saidStart.delete(taskId);
+    });
+    saidLooks.set(taskId, look);
+    return look;
   };
 
   /** D247: the task needs a phone and this one's app is here, without 用这台手机: one card to turn it on. */
@@ -821,11 +873,11 @@ export function createHandsets(o: HandsetsOptions): Handsets {
   };
 
   /** Before every phone tool: the loan must be this task's, and the phone must be answering (D253). */
-  const ready = async (taskId: string) => {
+  const ready = async (taskId: string, read?: { again: boolean }): Promise<void> => {
     const why = stopped.get(taskId);
     if (why) throw new Error(why);
     // D339: the person wrote to the task after Stop: one new card, said as such (the ask below).
-    const again = reopened.delete(taskId);
+    const again = reopened.delete(taskId) || !!read?.again;
     const device = bound.get(taskId);
     if (device && !added(device) && o.deviceName(device) !== undefined) {
       const s = setups.get(taskId);
@@ -873,6 +925,12 @@ export function createHandsets(o: HandsetsOptions): Handsets {
     // D331: said as it stands: the card asking, or a Go given and the phone locked, away or starting.
     const w = waitOf(taskId);
     if (w) throw new Error(w.wait === "asking" ? HANDSET_WAIT_ASKING(name(device)) : w.wait === "unlock" ? HANDSET_WAIT_UNLOCK(name(device)) : w.wait === "away" ? HANDSET_WAIT_AWAY(name(device), w.away ?? "unknown") : HANDSET_WAIT_STARTING(name(device)));
+    // D1189: they may have said it already, in their own words.
+    if (!read && o.said) {
+      const lent = await lendOnWords(taskId, device);
+      if (lent && loanOf(taskId)) throw new Error(mayUse(device));
+      return ready(taskId, { again });
+    }
     ask(taskId, device);
     if (again) throw new Error(HANDSET_ASK_AGAIN(name(device)));
     throw new Error(`Asked the user whether you may use ${name(device)}, their own phone, now: one card. ${ONE_ASK} End your turn; a message arrives when it's on (or if they say no).`);
@@ -919,8 +977,11 @@ export function createHandsets(o: HandsetsOptions): Handsets {
       for (const [taskId, id] of asking) {
         if (id !== r.decisionId) continue;
         asking.delete(taskId);
-        if (r.option === "go") granted.add(taskId), void lend(taskId);
-        else if (mine.has(taskId)) stopped.set(taskId, HANDSET_MINE_NO), reopenable.add(taskId), o.tell?.(taskId, HANDSET_MINE_NO);
+        if (r.option === "go") {
+          granted.add(taskId);
+          const started = lend(taskId);
+          saidStart.get(taskId)?.(started);
+        } else if (mine.has(taskId)) stopped.set(taskId, HANDSET_MINE_NO), reopenable.add(taskId), o.tell?.(taskId, HANDSET_MINE_NO);
         else stopped.set(taskId, HANDSET_SAID_NO), reopenable.add(taskId), o.tell?.(taskId, "The user said no to lending you their phone for this. Carry on without it, or report in one line what you'd need it for.");
       }
       for (const [taskId, id] of theirTurn) {
@@ -1197,7 +1258,7 @@ export function createHandsets(o: HandsetsOptions): Handsets {
       const ids = taskId ? [taskId] : phone ? [...loans.values()].filter((l) => l.device === phone).map((l) => l.taskId) : [];
       let any = false;
       for (const id of ids) {
-        if (!loanOf(id) && !asking.has(id) && !toStart.has(id) && !granted.has(id)) continue;
+        if (!loanOf(id) && !asking.has(id) && !toStart.has(id) && !granted.has(id) && !saidLooks.has(id)) continue;
         any = true;
         const w = why ?? "stop";
         // Stop interrupts the turn (the person said stop); a lock or a lost phone tells it (endLoan).
