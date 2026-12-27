@@ -107,6 +107,7 @@ run("Another site's frame, and several steps in one call (D1186)", () => {
       "/login": () => html("Sign in", frame(`${F}/login`)),
       "/checkout": () => html("Checkout", `${HIT}<p>Total $48.00</p><form onsubmit="event.preventDefault();hit('ordered')">${frame(`${F}/card`)}<label for=m>Message</label><input id=m><button aria-label="Next"></button></form>`),
       "/payframe": () => html("Pay frame", `<button id=o>Outside</button>${frame(`${F}/pay`)}`),
+      "/paynear": () => html("Pay near", frame(`${N}/pay`)),
       "/captcha": () => html("Human", `<p>One more step</p>${frame(`${F}/captcha/box`)}`),
       "/address": () => html("Address", frame(`${F}/address`)),
       "/form": () =>
@@ -319,6 +320,14 @@ run("Another site's frame, and several steps in one call (D1186)", () => {
     await call("browser_click", { ref: refOf(await call("browser_read"), "Next") });
     expect(await until(() => hits.includes("ordered"))).toBe(true);
 
+    // A pay button in a frame: only in the one the card named.
+    hits = [];
+    await expect(call("browser_click", { ref: refOf(await open("/paynear"), "Pay $48.00") })).rejects.toThrow(/paying is the user's own tap/);
+    expect(hits).toEqual([]);
+    await call("browser_click", { ref: refOf(await open("/payframe"), "Pay $48.00") });
+    expect(await until(() => hits.includes("paid"))).toBe(true);
+
+    await open("/checkout");
     // The Go is still open; the frame now shows another site's card form, which the card never named.
     hits = [];
     await tab(`document.querySelector("iframe").src = "http://127.0.0.1:${near.port}/card"`);
