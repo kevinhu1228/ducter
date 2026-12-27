@@ -73,6 +73,25 @@ Other tools gather work under a coordinator conversation, a folder, or a parent 
 or detached later (private research, 2026-12-27). None that we read documents a correction reaching work already
 running.
 
+## 7. Telling it from more than the words (2026-12-27)
+
+The same 98 messages and labels. This time the reader also sees which work had each of the last four messages, the last
+five things shown with their task, and what a reply quotes; and it may say it isn't sure.
+
+| Reader | Right | Unsure | Wrong and sure | Median time |
+|---|---|---|---|---|
+| Haiku, trial wording | 93 | 4 | 1 | 4.5 s |
+| Sonnet, trial wording | 95 | 3 | 0 | 3.0 s |
+| Haiku, the wording that ships | 88 | 9 | 1 | 3.7 s |
+
+VERIFIED on one person's week, one labeller, a fresh `claude -p` per read. Unsure costs only the old path. The wording that
+ships was tried on the same messages it was made with, so expect somewhat less elsewhere.
+
+How a task's agent answers with the note it gets (four made-up messages on a one-page site, Haiku and Sonnet, one run each):
+the first words came after 2.2–3.2 s when it spoke before working, and after 4.5 s when it looked something up first. Each
+was a direct answer in the person's language, except one of Haiku's, which began the result in Chinese under an English
+message on a Chinese page.
+
 ## Implications for Ducter
 
 1. The middle voice is the fault, more than the wording of any one message. Better relaying shortens it; talking to

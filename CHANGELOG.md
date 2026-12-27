@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.314 - 2026-12-27
+
+<!-- whats-new
+zh: 你说的话原样到任务手里，由它直接回你
+en: What you say reaches the task as you said it, and it answers you itself
+-->
+
+**Say it once, to the one doing it**
+- When you say something about a task that's under way, it now goes to that task word for word, and the task answers
+  you in the conversation. Before, Ducter read it first and passed on its own version.
+- Under your message you see which task has it, and whether it has seen it yet.
+- If it wasn't about that task, tap the line and give it to another one, or to Ducter.
+- Anything else you say is answered by Ducter, as before. Nothing is sent, paid or signed in without asking you.
+
 ## 0.1.313 - 2026-12-27
 
 <!-- whats-new

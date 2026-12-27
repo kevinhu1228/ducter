@@ -1,8 +1,9 @@
 # One task that can grow
 
-**Status: draft for the author's agreement (2026-12-27, D1193). Nothing here is built, and nothing will be before
-that.** D1192 (a task's words that still hold, read from the Log) is the only brick laid. Evidence: research/331
-(why the weekend drifted) and research/333 (why it feels in between).
+**Status: agreed 2026-12-27 (D1193), built step by step and revised as it is.** Built: a task's words that still hold
+(D1192); words that go straight to the one doing the work, and its answer (D1194, §3 and §12). Not built: parts, gathering,
+the record over parts, the partner's look, the page. Evidence: research/331 (why the weekend drifted) and research/333
+(why it feels in between).
 
 ## 1. What is wrong
 
@@ -57,10 +58,9 @@ So the lead can be replaced, moved or restarted at any time without the work cha
 |---|---|
 | In the task | Its lead. No guess, no model in between |
 | In a part | That part, as today (D585). The lead learns of it. If it should hold for all, the lead says so and applies it, with Undo |
-| In the conversation, replying to something | The task that message is about |
-| In the conversation, plainly | The partner decides: answers small things itself, or passes the sentence on untouched and shows where it went (「→ 民宿预订页」, a tap changes it). Unsure and it matters: it asks |
+| In the conversation, a reply or plainly | One cheap read says which work it is about, before any turn of the partner's. One work and sure: there, untouched, with a line that shows where it went and a tap that changes it. Anything else: the partner |
 
-A guess was right 86 times in 98, so it is always shown and never silent.
+The read was wrong once in 98 and unsure nine times (research/333 §7), so it is always shown and never silent.
 
 **What comes back** says which task it is about, always. The conversation holds the answers to what was asked and
 what needs the person; the rest of a task's news is one line that updates in place. Opening the task shows the
@@ -169,7 +169,7 @@ one plain Claude Code session, and this. Same models, three runs each, scored by
 the lead drifts with the whole record in hand, the fault is judgment, and §5's look is what to strengthen. After
 release, the measure is simple: whether the author's serious work stays in Ducter.
 
-**Order, after agreement:** the baseline run; §3 for a single task; the record over parts and §4; §5; then §6's page,
+**Order:** §3 for a single task (D1194, built); the baseline run; Ducter's own additions marked as its own when it passes words on; the record over parts and §4; §5; then §6's page,
 from a reviewed prototype. Each ships alone and removes what it replaces.
 
 ## 10. What must stay true
@@ -179,8 +179,40 @@ from a reviewed prototype. Each ships alone and removes what it replaces.
 - A task belongs to one partner; moving it to another asks (principle 17).
 - Every part can be opened and steered by the person, at any time.
 
-## 11. For the author to decide
+## 11. What the author agreed (2026-12-27)
 
 1. **Tasks grow parts, and there is no "project" above them.** Default: yes; 项目 keeps meaning a repository.
 2. **The one doing the work answers you directly; the partner arranges and looks after the direction.** Default: yes.
 3. **Ducter gathers and splits by itself inside what you handed over, shown with Undo.** Default: yes, at most three parts at once.
+
+## 12. Words that go straight, walked end to end (D1194)
+
+*Who:* anyone with work under way. *Before:* "did it get what I said, or what Ducter made of it?" *After:* the answer is
+from the one doing it. *How it starts:* by itself, with the first follow-up. No setting, no mode.
+
+| Moment | What happens |
+|---|---|
+| The work is done or idle | The words open its next turn. First words in seconds, then what came of it, under the message |
+| It is in the middle of a step | 还没看到 / Not seen yet until its next step, then Seen, then its answer. What it was saying before it read them is not taken for the answer |
+| An agent that takes nothing mid-turn | The words wait in Ducter's line and open its next turn; the line says not seen until then |
+| Two messages in a row | One line per conversation: the second is never read before the first is placed. One answer can answer both |
+| About two tasks, or partly for Ducter | The partner, which can tell each |
+| "How is everything?", something new, small talk | The partner |
+| A question of the task's is open | The partner, which can answer that card with their words |
+| A reply to a task's message or card | Read with the quote; an answer to a card stays an answer |
+| It went to the wrong one | A tap on the line gives it to the right one or to the partner. The first is told to leave it out and put back what it did |
+| The computer goes away, the agent can't start | The partner has the message as if nothing had happened; the line goes |
+| Its agent asks or fails | Its card or the partner's words, as today |
+| Its own work ends in that same turn | The partner tells it once |
+| Ducter restarts in the middle | Who has each message, whether it was read and answered are all in the Log |
+| The next thing they say to the partner | It has both sides as background, and doesn't repeat them |
+| A chat app, a second partner | The same: the answer goes out where the question came from, and a partner's messages go only to its own tasks |
+| An Auto's round | Never. What they say about an Auto is a rule or a question, which is the partner's |
+| Pay, send, sign in | Asked as today. The words are never a yes |
+| A phone, no signal | The message waits on the phone as today, and is read when it arrives |
+
+**Found while building it.** (a) A message the partner must have waits for the read, about 4 s, once there is work under
+way. (b) The agent can say more than an answer in its first words; the note asks for one to three sentences, and eight
+runs with two models kept to it. (c) Two lines for one message would be noise: the promise and the result are two
+messages only when work happened between them. (d) A long run of messages to one task repeated the same name, so only
+the last answered one shows it.

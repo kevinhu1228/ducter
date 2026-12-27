@@ -226,6 +226,16 @@ to where the person last spoke.
   pattern). A fast decision model (e.g. Jev/Kev class) may run the gates: attention tagging,
   the recall precision gate, and the voice escalation gate.
 
+## Words that go straight to a task (D1194)
+
+A message about work under way is read once, cheaply, before any partner turn, and goes as it was said to the task that
+does that work (`packages/core/src/straight.ts`; the question it is asked is in `straight-read.ts`). The event `straight`
+on the conversation records who has it. The task's first words after it has read the message are posted there as an
+`ai_msg` with `by: {taskId}` and `replyTo`; the partner gets both sides as background with its next turn, and has none for
+this. While the read runs the clients show the partner thinking, and the partner's own turn takes that over when the
+message is its own. Under the message is one line with the task's name and whether it has seen it, which opens the task or
+moves the message; of several answered ones in a row only the last keeps it. Walked end to end in `one-work.md` §12.
+
 ## Several things in one message (D426)
 
 *Who and how it starts (research/175):* anyone who writes the way people write to a colleague,

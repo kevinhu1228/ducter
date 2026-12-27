@@ -32,6 +32,8 @@ export interface StraightDeps {
   reachable: (task: TaskCard) => boolean;
   /** The partner takes the message, as it always did. */
   pass: (e: LogEvent) => void;
+  /** It is being read whose the message is (a person sees Ducter think); the answer ends it. `passed`: the partner's turn comes next. */
+  reading?: (stream: string) => (passed: boolean) => void;
   now: () => number;
 }
 
@@ -172,6 +174,7 @@ export function createStraight(d: StraightDeps): Straight {
   async function take(e: LogEvent) {
     const list = works(e.stream);
     if (!list.some(free)) return d.pass(e);
+    const over = d.reading?.(e.stream);
     let pick = DUCTER;
     try {
       pick = (await d.decide(workQuestion(talkOf(e, list)))).pick;
@@ -181,7 +184,9 @@ export function createStraight(d: StraightDeps): Straight {
     const task = pick === DUCTER ? undefined : list[pick.charCodeAt(0) - 65];
     // As it is now, not as it was before the read: a question may have opened meanwhile.
     const now = task && d.tasks.get(task.taskId);
-    if (!free(now)) return d.pass(e);
+    const straight = free(now);
+    over?.(!straight);
+    if (!straight) return d.pass(e);
     void give(e, now, "read"); // the next message waits for the read, never for the task to be reached
   }
 

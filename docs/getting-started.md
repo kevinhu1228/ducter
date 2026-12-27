@@ -154,6 +154,13 @@ To work on it by hand, open the task on the Mac and choose **Open** at its top r
 Finder**, **Open in** Cursor, Visual Studio Code or Zed, or **Open in** Terminal, iTerm2, Ghostty
 or Warp, whichever you have. **Open** shows when the copy is on this Mac.
 
+**Changing something along the way.** Just say it in the conversation ("make the button dark green").
+When it's clearly about a task that's under way, the task gets your words exactly as you wrote them
+and answers you there. Under your message you see the task's name, with **Not seen yet** until it
+reads it and then **Seen**. If you meant something else, click that line and give the message to
+another task, or to Ducter. Words like these never count as a yes to sending, paying or signing in:
+you're still asked for those.
+
 **Several things at once.** Ask for a few things in one message ("what's on next week, and put
 these three in my calendar"; "fix these three issues and look at why the build is red") and your
 own words come back under your message as a few lines, one for each thing, each with a mark that

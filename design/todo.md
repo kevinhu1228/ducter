@@ -9,12 +9,19 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## Words straight to the task, after D1194
+
+- [ ] **Count a week after it is out** (about 2027-01-05, on the author's server): how long until a task has the words and until
+  its first words, how many were moved by hand, how many went to the partner, and answers that say nothing.
+- [ ] **The read's wait before the partner's turn** (about 4 s). Trigger: it is felt, or the count shows most messages are
+  the partner's: keep a warm reader, or start the partner's turn at once and let it act only after the read.
+- [ ] **The partner's own additions marked apart from the person's words** when it passes them on (a tool change, with its eval).
+
 ## Held to what the person said, after D1192
 
 - [ ] **Phase 2** (one record over all the tasks of one work; the judge says which of the person's words a try
   moved and the task steps back after three that moved none; a large piece of work shows its understanding and one
-  thing to look at before depth): `design/one-work.md` §4, D1193. None of it is built. Trigger: 0.1.312 has run
-  for a week on the author's server.
+  thing to look at before depth): `design/one-work.md` §4, D1193. Agreed (D1193); after D1194.
 - [ ] **Count again two weeks after 0.1.312** (about 2027-01-10): the compactions that carried the newest correction (3 of
   122 before, research/331), and how often the partner uses `once`.
 - [ ] **An Auto's words are full at 6,000 characters**, and a correction is then refused with an ask to drop some. Now that

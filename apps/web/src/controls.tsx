@@ -1065,10 +1065,13 @@ export function Tag(p: { text: string; tone?: TagTone }) {
  *  grey button: it stays quieter than the one clay verb beside it. The Mac's `chipButton`.
  *  D722: `close` draws the small × after the words (the subject lens's chip: the whole
  *  pill is one press and leaves the lens; the × is its affordance, never a second target). */
-export function ChipButton(p: { label: string; about?: string; on?: boolean; close?: boolean; /** It opens a menu: `on` is whether it is open. */ menu?: boolean; onClick: () => void }) {
+export function ChipButton(p: { label: string; about?: string; on?: boolean; close?: boolean; /** It opens a menu: `on` is whether it is open. */ menu?: boolean; /** D1194: a drawn mark before the words, and a quieter word after them. */ mark?: ComponentChildren; note?: string; btnRef?: Ref<HTMLButtonElement>; onClick: () => void }) {
+  const cut = p.close || !!p.mark || !!p.note;
   return (
-    <button type="button" class={`chip-btn${p.on ? " on" : ""}${p.close ? " close" : ""}`} aria-label={p.about ? spoken(A.L, p.label, p.about) : p.label} aria-pressed={p.menu ? undefined : p.on} aria-haspopup={p.menu ? "menu" : undefined} aria-expanded={p.menu ? !!p.on : undefined} title={p.about} onClick={p.onClick}>
-      {p.close ? <span class="cw">{p.label}</span> : p.label}
+    <button ref={p.btnRef} type="button" class={`chip-btn${p.on ? " on" : ""}${cut ? " close" : ""}`} aria-label={p.about || p.note ? spoken(A.L, p.label, p.note, p.about) : p.label} aria-pressed={p.menu ? undefined : p.on} aria-haspopup={p.menu ? "menu" : undefined} aria-expanded={p.menu ? !!p.on : undefined} title={p.about} onClick={p.onClick}>
+      {p.mark}
+      {cut ? <span class="cw" dir="auto">{p.label}</span> : p.label}
+      {p.note && <span class="cn">{p.note}</span>}
       {p.close && (
         <svg class="chip-x" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
           <path d="M2 2l6 6M8 2 2 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />

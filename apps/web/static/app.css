@@ -23095,6 +23095,15 @@ html[data-text-size="large"] .brand-mark > svg {
 .scroll > .user + .passed-under,
 .scroll > .user-m + .passed-under { margin-top: -6px; }
 .passed-to .stone { flex: none; }
+/* D1194: the person's words went straight to a task: which one, under the bubble, at its end. */
+.straight-under { position: relative; display: flex; justify-content: flex-end; min-width: 0; }
+.scroll > .user + .straight-under,
+.scroll > .user-m + .straight-under { margin-top: -6px; }
+.straight-under .chip-btn { max-width: min(80%, 420px); }
+.straight-mark { flex: none; opacity: 0.8; }
+.chip-btn .cn { flex: none; font-weight: 500; }
+.straight-menu { max-width: min(320px, calc(100vw - 16px)); }
+@media (pointer: coarse) { .straight-under .chip-btn { min-height: 36px; } .straight-under .chip-btn::after { content: ""; position: absolute; inset: -4px 0; } }
 /* D494: 你的帮手 / Your helpers: each fact its own line; the counts side by side, never joined into one string. */
 .helper-row .helper-about { color: var(--ink-soft); overflow-wrap: anywhere; }
 .helper-row .helper-state.refused { color: var(--ink-soft); }

@@ -6,10 +6,15 @@
 // (apps/desktop/internal/views/asks.go).
 import type { AskLine, AsksBody } from "@ducter/protocol";
 import { asksCount } from "@ducter/protocol";
+import { DEFAULT_PARTNER } from "@ducter/protocol/src/partners.ts";
+import { useRef, useState } from "preact/hooks";
 import { A } from "./app.ts";
+import { ChipButton } from "./controls.tsx";
 import { harnessName } from "./format.ts";
 import { HoverReply, replyKey, replyOfLine } from "./reply.tsx";
-import { harnessOf } from "./store.ts";
+import { keepOfTask } from "./keep.tsx";
+import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
+import { harnessOf, title, type Task } from "./store.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
@@ -83,6 +88,72 @@ export function AskLines({ a }: { a: AsksBody }) {
         })}
       </ul>
       {count && <div class="asks-count">{t("asks.count", count.done, count.left)}</div>}
+    </div>
+  );
+}
+
+/** The other work a message could have been about: this partner's open or just finished, newest first. */
+export function straightOthers(taskId: string | undefined): Task[] {
+  const mine = taskId ? A.S.tasks.get(taskId) : undefined;
+  const whose = mine ? A.taskPartner(mine) : (A.shownPartner()?.id ?? DEFAULT_PARTNER);
+  const at = (x: Task) => Date.parse(x.card?.updatedAt ?? "") || 0;
+  const since = Date.now() - 3 * 86_400_000;
+  return [...A.S.tasks.values()]
+    .filter((x) => x.id !== taskId && x.card && at(x) >= since && x.card.attention !== "failed" && x.card.attention !== "queued" && A.taskPartner(x) === whose && !keepOfTask(x.id))
+    .sort((a, b) => at(b) - at(a))
+    .slice(0, 5);
+}
+
+/** Whether the line shows: once answered, only the last of several messages to the same task keeps it, as a
+ *  messaging app says Read under the newest one. One not answered yet always shows. */
+export function straightShows(a: AsksBody): boolean {
+  const l = a.lines.length === 1 ? a.lines[0]! : undefined;
+  if (!l?.straight) return false;
+  if (l.straight !== "answered") return true;
+  const next = A.S.channel.slice(A.S.channel.findIndex((e) => e.firstSeq === a.msgSeq) + 1).find((e) => e.user)?.asks?.lines;
+  return !(next?.length === 1 && next[0]!.straight && next[0]!.taskId === l.taskId);
+}
+
+/**
+ * D1194: the one line under words that went straight to a task: its name, and until it answers whether it
+ * has seen them (as a messaging app says it). A press opens the task or gives the words to other work.
+ */
+export function StraightLine({ a }: { a: AsksBody }) {
+  const [open, setOpen] = useState(false);
+  const at = useRef<HTMLButtonElement>(null);
+  const l = a.lines[0]!;
+  const close = () => setOpen(false);
+  const task = l.taskId ? A.S.tasks.get(l.taskId) : undefined;
+  const give = (taskId?: string) => () => (close(), A.straightMove(a.msgSeq, taskId));
+  return (
+    <div class="straight-under">
+      <ChipButton
+        btnRef={at}
+        menu
+        on={open}
+        label={task ? title(task) : l.words}
+        about={t("straight.about")}
+        mark={
+          <svg class="straight-mark" viewBox="0 0 14 14" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 2.5v3.8a2.2 2.2 0 0 0 2.2 2.2H11M8.4 5.9 11 8.5l-2.6 2.6" />
+          </svg>
+        }
+        note={l.straight === "answered" ? undefined : t(`straight.${l.straight}`)}
+        onClick={() => setOpen(!open)}
+      />
+      {open && (
+        <Menu class="pmenu straight-menu" label={t("straight.about")} anchor={at} onClose={close}>
+          <MenuItem onClick={() => (close(), l.taskId && A.openTaskPage(l.taskId))}>{t("straight.open")}</MenuItem>
+          <MenuSep />
+          <MenuHead>{t("straight.wrong")}</MenuHead>
+          {straightOthers(l.taskId).map((x) => (
+            <MenuItem key={x.id} onClick={give(x.id)}>
+              {title(x)}
+            </MenuItem>
+          ))}
+          <MenuItem onClick={give()}>{A.shownPartner()?.name ?? A.S.personaName}</MenuItem>
+        </Menu>
+      )}
     </div>
   );
 }

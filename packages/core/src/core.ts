@@ -99,7 +99,7 @@ import { openCustomFigures, type CustomFigures } from "./partner-kit.ts";
 import { registerPartnerTool } from "./partner-tool.ts";
 import { createPartnerDrafts, type DraftRunner, type PartnerDrafts } from "./partner-draft.ts";
 import { createSettingTalk, type SettingTalk } from "./setting-talk.ts";
-import { DEFAULT_PARTNER, channelOf, isOtherChannel } from "@ducter/protocol/src/partners.ts";
+import { DEFAULT_PARTNER, channelOf, isOtherChannel, partnerOfStream } from "@ducter/protocol/src/partners.ts";
 import { asSeenBy, createWhose, defaultSpine, partnerView } from "./partner-view.ts";
 import { createGate, openDeviceAuth, type DeviceAuth } from "./auth.ts";
 import { handleDoorbell } from "./doorbell.ts";
@@ -1875,6 +1875,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       return !dev || dev === "local" || !!workersRef?.link(dev)?.online();
     },
     pass: (e) => wake(e),
+    reading: (stream) => ws.reading(partnerOfStream(stream) ?? DEFAULT_PARTNER),
     now: () => clock.now(),
   });
   log.subscribe((e) => straight.onEvent(e));
