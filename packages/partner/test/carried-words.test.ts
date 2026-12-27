@@ -13,7 +13,7 @@ function world() {
     cards.set(id, { taskId: id, title, persona: o.persona ?? "p", attention: "done" } as TaskCard);
     add(id, "task_open", { taskId: id, title, brief: "…", ...(o.replaces ? { replaces: o.replaces } : {}) });
   };
-  const say = (id: string, text: string, from = "user") => add(id, "task_event", { taskId: id, role: "user", from, text });
+  const say = (id: string, text: string, from = "user") => add(id, "task_event", { taskId: id, role: "user", from, text, ...(from === "partner" ? { conversation: true } : {}) });
   const src = {
     tasks: { get: (id: string) => cards.get(id) },
     log: { read: (o: { stream?: string; kinds?: string[] }) => events.filter((e) => e.stream === o.stream && (!o.kinds || o.kinds.includes(e.kind))) },

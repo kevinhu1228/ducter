@@ -133,7 +133,7 @@ export function saidSoFar(log: Pick<LogStore, "read">, taskId: string, keeps: Ke
     const at = b.at ?? e.ts;
     const once = b.once ? { once: true as const } : {};
     // D1198: a text of the partner's that keeps the two voices apart is read as the two.
-    const m = own ? undefined : readMarks(text);
+    const m = own || !b.conversation ? undefined : readMarks(text);
     if (m) {
       const note = [m.note, m.rest].filter(Boolean).join("\n\n");
       for (const w of [...m.words].reverse()) out.push({ seq: e.seq, taskId, at: w.at ?? at, text: w.text, own: true, ...once });

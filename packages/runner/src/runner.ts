@@ -38,6 +38,7 @@ import { CARRIES, CARRY_TEXT_TOKENS, fit, recordHead, recordText, stepsOf, write
 import { asksIt, inLineOrder, owedFrom, RECOVERY_KEYS, SAID_MAX, wordsOf, type Owed } from "./owed.ts";
 import { accountHome } from "@ducter/protocol/src/accounts.ts";
 import { WbFail } from "./workbench.ts";
+import { noMarks } from "@ducter/protocol/src/marked-note.ts";
 import { userEditsNote } from "./brief.ts";
 import { ducterDenyRules } from "./ducter-boundary.ts";
 import { MEM_PLUGIN_IDS } from "@ducter/protocol/src/mem-plugins.ts";
@@ -4478,6 +4479,8 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
   const withBranch = (place: Place | undefined, branch: string | undefined): Place | undefined => (branch && place?.kind === "repo" && !place.branch && !place.worktree ? { ...place, branch } : place);
 
   async function open(input: Parameters<Runner["openTask"]>[0], briefIn: string | Promise<string>, mediaIn?: Promise<MediaRef[]>): Promise<TaskCard> {
+    // D1198: what a page, a comment or another agent wrote can't pass for the person's words.
+    if (!input.marked) briefIn = typeof briefIn === "string" ? noMarks(briefIn) : briefIn.then(noMarks);
     // D939 (research/304 row 16): an Auto's work never runs in the person's own copy of a
     // repository: it clones fresh in its scratch folder, and its brief's first line says so.
     if (input.forAuto && input.place?.kind === "repo") {
@@ -5335,6 +5338,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
       const t = get(taskId);
       if (typeof text !== "string" || (!text.trim() && !media?.length)) throw new Error("send needs non-empty text");
       if (t.dropped) throw new Error(`task ${taskId} was dropped`);
+      if (from !== "user" && !conversation) text = noMarks(text); // D1198: only the partner's own passing on is marked
       // Accepted in the order they were asked, whichever of them had to wait here.
       const keep = opts?.keep ?? (opts?.answer === true || from !== "partner");
       // A start may take a while, and this home may be gone before it is over: the words are on the Log

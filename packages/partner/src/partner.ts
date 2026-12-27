@@ -52,7 +52,7 @@
 //   that arrived while down) are queued again; user messages that already got a reply are not.
 import { carriedWords } from "./carried-words.ts";
 import { namedEarlier, turnWords } from "./own-words.ts";
-import { type MarkedWords, markWords } from "../../protocol/src/marked-note.ts";
+import { type MarkedWords, markWords, noMarks } from "../../protocol/src/marked-note.ts";
 import { APP_GUIDE } from "./app-guide.ts";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
@@ -2351,7 +2351,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     const media = new Promise<MediaRef[]>((resolve) => (mediaSettle = resolve));
     brief.catch(() => mediaSettle([]));
     const replyTo = replyToFor(t);
-    const card = runner.openTaskEarly({ persona: core.persona.id, title, place, ...who, language: taskLanguage(t), goalFrom: { turn: t.triggers.map((e) => e.seq) } }, brief, media).then(
+    const card = runner.openTaskEarly({ persona: core.persona.id, title, place, marked: true, ...who, language: taskLanguage(t), goalFrom: { turn: t.triggers.map((e) => e.seq) } }, brief, media).then(
       (c) => c,
       () => null,
     );
@@ -3730,10 +3730,10 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       const askWords = askList(raw.asks);
       const noted = redactSecrets(lead && args.brief.startsWith(lead.trimEnd()) ? args.brief.slice(lead.trimEnd().length).trim() : args.brief, userTexts);
       // Another agent's request with no word of the person's in the turn: the text passes on that request (D609).
-      const marked = forOriginal && !told.words.length ? noted : markWords({ words: told.words, came: told.came, note: noted, who: partnerName() });
-      const own = [lead.trimEnd(), marked].filter(Boolean).join("\n\n");
+      const marked = forOriginal && !told.words.length ? noMarks(noted) : markWords({ words: told.words, came: told.came, note: noted, who: partnerName() });
+      const own = [noMarks(lead.trimEnd()), marked].filter(Boolean).join("\n\n");
       // D1181: what the person typed into the task this one carries on (or names) goes with it.
-      const brief = own + carriedWords(core, core.persona.id, own, replaces) + (effort === "high" ? CAREFUL_BRIEF : "") + asksBrief(askWords);
+      const brief = own + noMarks(carriedWords(core, core.persona.id, own, replaces)) + (effort === "high" ? CAREFUL_BRIEF : "") + noMarks(asksBrief(askWords));
       const lineUp = (taskId: string, heldKey?: string) => {
         if (askWords.length) return linesUnder(t, taskId, askWords, heldKey);
         // D426's floor: a second task for one message, with no asks named: each task of the turn
@@ -3843,6 +3843,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           persona: core.persona.id,
           title: args.title,
           brief,
+          marked: true as const,
           place,
           ...(args.project !== undefined ? { project: args.project } : {}),
           ...(args.harness ? { harness: args.harness } : {}),
@@ -4009,7 +4010,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         if (!text && !told.words.length && !told.came.length && !named.media.length) return { ok: false, error: "Nothing to send: this task has the user's words of this turn already, or none go with it. Say what you add in text." };
         // A command for its agent goes as typed (D534).
         const marked = /^\/\S+$/.test(text) ? text : markWords({ words: told.words, came: told.came, note: text, who: partnerName() });
-        const r = await runner.send(args.taskId, marked + asksBrief(sendWords), args.mode, undefined, undefined, named.media.length ? named.media : undefined, { conversation: args.once === true ? "once" : true });
+        const r = await runner.send(args.taskId, marked + noMarks(asksBrief(sendWords)), args.mode, undefined, undefined, named.media.length ? named.media : undefined, { conversation: args.once === true ? "once" : true });
         if (t) (t.wordsTo ??= new Set()).add(args.taskId);
         linesUnder(t, args.taskId, sendWords);
         // D1028: the person's own message started this turn, so this is their work in that task now.

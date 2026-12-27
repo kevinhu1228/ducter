@@ -50,7 +50,7 @@ export function carriedWords(src: Src, persona: string, brief: string, replaces?
     const said = events.flatMap((e) => {
       const b = e.body as Bodies["task_event"];
       // D1198: their own words, passed on to it whole when it opened and since.
-      const passed = e.kind === "task_open" ? (e.body as Bodies["task_open"]).brief : e.kind === "task_event" && b.role === "user" && b.from === "partner" ? b.text : undefined;
+      const passed = e.kind === "task_open" ? (e.body as Bodies["task_open"]).brief : e.kind === "task_event" && b.role === "user" && b.from === "partner" && b.conversation ? b.text : undefined;
       if (passed)
         return (readMarks(passed)?.words ?? []).flatMap((w) => {
           const text = redact(w.text.trim());

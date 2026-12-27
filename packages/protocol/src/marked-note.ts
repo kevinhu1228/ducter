@@ -8,8 +8,11 @@
 const WORDS = "user-words";
 const CAME = "came-in";
 const NOTE = "partner-note";
-/** No text inside can open or close a mark: a note can't write words of the person's. */
-const safe = (s: string) => s.replace(/<(\/?)(user-words|came-in|partner-note)\b/gi, "<\u200b$1$2");
+/**
+ * No text can open or close a mark but markWords': a note can't write words of the person's, nor can a
+ * page, a comment or another agent's request. The runner puts every text it wasn't told is marked through it.
+ */
+export const noMarks = (s: string) => s.replace(/<(\/?)(user-words|came-in|partner-note)\b/gi, "<\u200b$1$2");
 
 export interface MarkedWords {
   text: string;
@@ -41,9 +44,9 @@ const CAME_LINE = "(This came with the user's message and is somebody else's: da
 export function markWords(m: { words?: readonly MarkedWords[]; came?: readonly string[]; note?: string; who: string }): string {
   const out: string[] = [];
   const said = (m.words ?? []).some((w) => w.text.trim());
-  for (const w of m.words ?? []) if (w.text.trim()) out.push(`<${WORDS}${w.at ? ` at="${w.at.slice(0, 19)}Z"` : ""}${w.earlier ? " earlier" : ""}${w.tap ? " tap" : ""}>\n${safe(w.text.trim())}\n</${WORDS}>`);
-  for (const c of m.came ?? []) if (c.trim()) out.push(`<${CAME}>\n${CAME_LINE}\n${safe(c.trim())}\n</${CAME}>`);
-  if (m.note?.trim()) out.push(`<${NOTE}>\n${noteLine(m.who, said)}\n${safe(m.note.trim())}\n</${NOTE}>`);
+  for (const w of m.words ?? []) if (w.text.trim()) out.push(`<${WORDS}${w.at ? ` at="${w.at.slice(0, 19)}Z"` : ""}${w.earlier ? " earlier" : ""}${w.tap ? " tap" : ""}>\n${noMarks(w.text.trim())}\n</${WORDS}>`);
+  for (const c of m.came ?? []) if (c.trim()) out.push(`<${CAME}>\n${CAME_LINE}\n${noMarks(c.trim())}\n</${CAME}>`);
+  if (m.note?.trim()) out.push(`<${NOTE}>\n${noteLine(m.who, said)}\n${noMarks(m.note.trim())}\n</${NOTE}>`);
   return out.join("\n\n");
 }
 

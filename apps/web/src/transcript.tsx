@@ -239,10 +239,27 @@ const sameWords = (a: string, b: string) => a.trim().replace(/[\s。.]+$/, "") =
  *  opened; a hidden key said so; its pictures small under the words. */
 function PromptCard({ task, b, label }: { task: Task; b: Block & { text: string; note?: string; media?: MediaRef[] }; label: string }) {
   const [open, setOpen] = useState(false);
-  const long = b.text.split("\n").length > 3 || [...b.text].length > 180 || (!!b.note && (b.note.split("\n").length > 3 || b.note.replace(/[\u2e80-\uffff]/g, "xx").length > 130));
+  const el = useRef<HTMLElement>(null);
+  // Before it is laid out, a guess by length; then whether a line of it is really cut at this width.
+  const guess = b.text.split("\n").length > 3 || [...b.text].length > 180 || (!!b.note && (b.note.split("\n").length > 3 || b.note.replace(/[\u2e80-\uffff]/g, "xx").length > 130));
+  const [cut, setCut] = useState<boolean>();
+  useLayoutEffect(() => {
+    const card = el.current;
+    if (open || !card) return;
+    const read = () => {
+      const parts = [...card.querySelectorAll<HTMLElement>(".brief-text, .added-text")].filter((x) => x.clientHeight > 0);
+      if (parts.length) setCut(parts.some((x) => x.scrollHeight > x.clientHeight + 1));
+    };
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(read);
+    ro.observe(card);
+    return () => ro.disconnect();
+  }, [open, b.text, b.note]);
+  const long = open || (cut ?? guess);
   const hidden = b.text.includes(HIDDEN) || !!b.note?.includes(HIDDEN);
   return (
-    <section class={`brief${open ? " open" : ""}`} aria-label={label}>
+    <section ref={el} class={`brief${open ? " open" : ""}`} aria-label={label}>
       <small>{label}</small>
       <div class="brief-text">{b.text}</div>
       {b.note ? <AddedNote note={b.note} persona={task.card?.persona} /> : null}
