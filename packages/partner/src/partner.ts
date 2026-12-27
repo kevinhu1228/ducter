@@ -1152,6 +1152,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   // carried over so it is not done twice (soak: two messages shared a turn, the first one's task
   // was opened, the process died; on restart the first was opened again and the second dropped).
   let inflight: { seqs: number[]; from: number } | undefined;
+  let lateSeqs: number[] = []; // read from the last home's state: what waited though something newer was done
   let carried: Carried | undefined; // what a cut-off turn already did, for the turn that redoes it
   let requeuing = false; // queueing the triggers a restart left over
   let turn: TurnState | null = null;
@@ -1189,8 +1190,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
 
   if (persist) {
     try {
-      const s = JSON.parse(readFileSync(stateFile, "utf8")) as { sessionId?: string; lastActivity?: number; handledSeq?: number; promptHash?: string; inflight?: { seqs: number[]; from: number }; contextTokens?: number; promises?: OpenPromise[]; recent?: { text: string; subject: string; at: number }[] };
+      const s = JSON.parse(readFileSync(stateFile, "utf8")) as { sessionId?: string; lastActivity?: number; handledSeq?: number; promptHash?: string; inflight?: { seqs: number[]; from: number }; late?: number[]; contextTokens?: number; promises?: OpenPromise[]; recent?: { text: string; subject: string; at: number }[] };
       inflight = s.inflight;
+      if (Array.isArray(s.late)) lateSeqs = s.late.filter((n) => Number.isInteger(n) && n > 0);
       if (Array.isArray(s.promises)) promises = s.promises.filter((p) => typeof p?.text === "string" && Array.isArray(p.tasks)).slice(-PROMISES_MAX);
       if (Array.isArray(s.recent)) recent = s.recent.filter((r) => typeof r?.text === "string" && typeof r?.subject === "string" && Number.isFinite(r?.at)).slice(-40);
       lastSessionId = s.sessionId;
@@ -1204,8 +1206,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   }
   const saveState = () => {
     if (!persist) return;
+    const late = queue.map((e) => e.seq).filter((n) => n > 0 && n <= (handledSeq ?? 0));
     try {
-      writeFileSync(stateFile, JSON.stringify({ sessionId: lastSessionId, lastActivity, handledSeq, promptHash: lastPromptHash, contextTokens, ...(inflight ? { inflight } : {}), ...(promises.length ? { promises } : {}), ...(recent.length ? { recent } : {}) }));
+      writeFileSync(stateFile, JSON.stringify({ sessionId: lastSessionId, lastActivity, handledSeq, promptHash: lastPromptHash, contextTokens, ...(inflight ? { inflight } : {}), ...(late.length ? { late } : {}), ...(promises.length ? { promises } : {}), ...(recent.length ? { recent } : {}) }));
     } catch (err) {
       onError(err);
     }
@@ -2500,10 +2503,11 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   });
   // D1194: what the person said straight to a task since this session's last turn, and what it answered.
   const aside: LogEvent[] = [];
-  core.log.subscribe((e) => {
-    if (e.stream !== "channel") return;
+  const goesAside = (e: LogEvent) => {
     if ((e.kind === "straight" && !(e.body as Bodies["straight"]).answered) || (e.kind === "ai_msg" && (e.body as Bodies["ai_msg"]).by)) aside.push(e), aside.length > 60 && aside.shift();
-  });
+  };
+  if (persist && handledSeq !== undefined) core.log.read({ stream: "channel", fromSeq: handledSeq + 1, limit: 500, kinds: ["straight", "ai_msg"] }).forEach(goesAside);
+  core.log.subscribe((e) => e.stream === "channel" && goesAside(e));
 
   /**
    * D733: every user message of this conversation before `beforeSeq`, redacted and in order.
@@ -8517,6 +8521,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       // carries out itself returned above; the task's own report is the wake.
       if (e.kind === "decision_resolved" && !answerWakesPartner(ctx.decision((e.body as Bodies["decision_resolved"]).decisionId))) return;
       queue.push(e);
+      if (handledSeq !== undefined && e.seq <= handledSeq) saveState(); // D1194: it came here after newer things were done
       if (!requeuing) kick();
     },
     async idle() {
@@ -8606,6 +8611,16 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       if (evs.length < 1000) break;
       at = evs[evs.length - 1]!.seq + 1;
     }
+    // What waited behind something newer, a turn cut off among them, and (D1194) a message a restart caught while it was
+    // being read whose it is.
+    const waited = new Set([...lateSeqs, ...(inflight?.seqs ?? [])]);
+    const older = new Set(waited);
+    for (const e of core.log.read({ stream: "channel", beforeSeq: core.log.head() + 1, limit: 500, kinds: ["straight"] })) {
+      const b = e.body as Bodies["straight"];
+      if (b.reading) older.add(b.msgSeq);
+      else if (b.taskId || !waited.has(b.msgSeq)) older.delete(b.msgSeq);
+    }
+    for (const n of older) if (n < from) missed.push(...core.log.read({ fromSeq: n, limit: 1 }).filter((e) => e.seq === n && wanted(e)));
     const triggers = [...missed, ...staged.slice(-200)].sort((a, b) => a.seq - b.seq);
     const replied = new Set(
       core.log

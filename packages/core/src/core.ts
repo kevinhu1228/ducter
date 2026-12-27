@@ -1865,7 +1865,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     decide,
     send: async (taskId, text, clientId, media) => {
       if (!runner) throw new Error("runner is not available");
-      return runner.send(taskId, text, "steer", "user", clientId, media, { conversation: true });
+      return runner.send(taskId, text, "steer", "user", clientId, media, { conversation: true, keep: false }); // refused: the partner has them
     },
     note: async (taskId, text) => runner?.send(taskId, text, "steer", "ducter"),
     conversationOf: conversationOfTask,

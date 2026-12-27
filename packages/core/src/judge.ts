@@ -171,7 +171,8 @@ export function createHarnessAsk(opts: { harness: () => HarnessPort | undefined;
       await reading;
     } finally {
       clearTimeout(timer);
-      await session.close().catch(() => {});
+      // Not waited for: the answer is here, and Claude Code's session takes ten seconds to close (D1194).
+      void session.close().catch(() => {});
       // D591: what the look used, for `ducter usage` (one fresh turn: its totals are the turn).
       const turn = used ? (used.turn ?? (used.inputTokens !== undefined || used.outputTokens !== undefined ? { input: used.inputTokens ?? 0, output: used.outputTokens ?? 0, ...(used.cacheRead !== undefined ? { cached: used.cacheRead } : {}) } : undefined)) : undefined;
       if (turn && (turn.input > 0 || turn.output > 0)) {

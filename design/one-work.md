@@ -211,8 +211,11 @@ from the one doing it. *How it starts:* by itself, with the first follow-up. No 
 | Pay, send, sign in | Asked as today. The words are never a yes |
 | A phone, no signal | The message waits on the phone as today, and is read when it arrives |
 
-**Found while building it.** (a) A message the partner must have waits for the read, about 4 s, once there is work under
+**Found while building it.** (a) A message the partner must have waits for the read, 2–4 s, once there is work under
 way. (b) The agent can say more than an answer in its first words; the note asks for one to three sentences, and eight
 runs with two models kept to it. (c) Two lines for one message would be noise: the promise and the result are two
 messages only when work happened between them. (d) A long run of messages to one task repeated the same name, so only
-the last answered one shows it.
+the last answered one shows it. (e) Tried with real agents, the first run sent nothing straight: the read's session was
+waited for until it closed, 10 s. A scripted agent can't show that, so the live test stays. (f) An answer came in English to
+a Chinese message on an English page; the note now names the language of their words. (g) A turn that ends without a word
+to them, or a task let go of first, left the message with nobody: both go back to the partner now.

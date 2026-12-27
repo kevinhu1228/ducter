@@ -83,14 +83,29 @@ five things shown with their task, and what a reply quotes; and it may say it is
 | Haiku, trial wording | 93 | 4 | 1 | 4.5 s |
 | Sonnet, trial wording | 95 | 3 | 0 | 3.0 s |
 | Haiku, the wording that ships | 88 | 9 | 1 | 3.7 s |
+| gpt-6-luna (Codex's cheapest), the wording that ships | 89 | 5 | 4 | 7.0 s, seven at a time on a loaded Mac |
 
-VERIFIED on one person's week, one labeller, a fresh `claude -p` per read. Unsure costs only the old path. The wording that
+VERIFIED on one person's week, one labeller, a fresh `claude -p` or `codex exec` per read. Unsure costs only the old path. The wording that
 ships was tried on the same messages it was made with, so expect somewhat less elsewhere.
 
 How a task's agent answers with the note it gets (four made-up messages on a one-page site, Haiku and Sonnet, one run each):
 the first words came after 2.2–3.2 s when it spoke before working, and after 4.5 s when it looked something up first. Each
 was a direct answer in the person's language, except one of Haiku's, which began the result in Chinese under an English
 message on a Chinese page.
+
+**The whole path with real agents** (2026-12-27, `straight-live.test.ts`: a small page, Haiku at work on it, four messages).
+The first run failed on all four: each read gave up at its 9 s limit, though the answer was there after 2 s. Ducter waited for
+the reading session to close, which takes Claude Code 10 s. Every cheap look on Claude Code paid that until now. Without that wait:
+
+| Said | Task has it | Task read it | First words |
+|---|---|---|---|
+| A change, while it worked | 2.6 s | 3.1 s | 5.2 s |
+| A question, while it worked | 1.8 s | 4.0 s | 5.9 s |
+| Something else (the weather) | the partner's at 1.8 s | | |
+| A change, once it was done | 1.9 s | 2.8 s | 3.3 s |
+
+One run of each: VERIFIED that it works, INFERRED that the times hold elsewhere. On the author's server, which reads with
+gpt-6-luna, the last 40 reads for other doors took a median of 3–4 s and up to 22 s.
 
 ## Implications for Ducter
 

@@ -1843,7 +1843,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       if (ask) {
         // issue #343: it is what the person's words answer (the partner's for them too): one of the agent's own
         // options, or it is cancelled and they are its next turn. What Ducter says by itself waits for the turn's end.
-        const o = t.owed.find((x) => !x.waits && asksIt(x));
+        // D1194: what they said in the conversation was about the work, never a yes to this: it waits.
+        const o = t.owed.find((x) => !x.waits && asksIt(x) && !(x.from === "user" && x.conversation));
         if (!o) return;
         try {
           if (await ask.answerPermission(o.text)) carried(t, [o]);

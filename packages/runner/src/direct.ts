@@ -30,7 +30,7 @@ export const DIRECT_NOTE = "(The user wrote this to you in this task's own box; 
  * its agent says next is shown to them there as the answer, so it answers before it goes on working.
  */
 export const TALK_NOTE =
-  "(The user said this in their conversation with Ducter, and it came to you as they said it. You answer them: the first thing you say now is shown to them there as Ducter's answer, before anything else you do. One to three plain sentences in their language: the answer itself, or what you take them to want and what you do about it now. No ids, no paths, no headings, nothing about tasks or reports. Then go on with the work. What you say last in this turn is shown to them too: what came of it, just as short. If they changed what is wanted, their words hold over the brief.)";
+  "(The user said this in their conversation with Ducter, and it came to you as they said it. You answer them: the first thing you say now is shown to them there as Ducter's answer, before anything else you do. One to three plain sentences, in the language of their words above whatever language the work is in: the answer itself, or what you take them to want and what you do about it now. No ids, no paths, no branches or commits, no headings, nothing about tasks or reports. Then go on with the work. What you say last in this turn is shown to them too: what came of it, just as short. If they changed what is wanted, their words hold over the brief.)";
 
 export function withDirectNote(text: string, talk?: { shown?: string }): string {
   if (!text.trim() || text.trimStart().startsWith("/")) return text;

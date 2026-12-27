@@ -56,8 +56,9 @@ const WORKS = 12;
 const LOOKBACK = 300;
 const ANSWER_MAX = 6_000;
 const LIVE = new Set<Attention>(["working", "needs_you", "blocked", "done_claimed", "done"]);
-export const straightId = (msgSeq: number) => `straight:${msgSeq}`;
-const seqOf = (clientId: string | undefined) => (clientId?.startsWith("straight:") ? Number(clientId.slice(9)) : undefined);
+/** `given`: the `straight` event of a move, so words that come back to a task they were taken from are said, and read, anew. */
+export const straightId = (msgSeq: number, given?: number) => `straight:${msgSeq}${given ? `:${given}` : ""}`;
+const isStraight = (clientId: string | undefined) => !!clientId?.startsWith("straight:");
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
 /** What a task adds after its report ("Reported.") is no answer to anyone. */
 const THIN = 24;
@@ -72,25 +73,53 @@ export function mayGoStraight(b: Bodies["user_msg"]): boolean {
 
 export function createStraight(d: StraightDeps): Straight {
   // Who has each message now; the newest word on it wins.
-  const holds = new Map<number, Bodies["straight"] & { stream: string }>();
+  type Hold = Bodies["straight"] & { stream: string; id: string };
+  const holds = new Map<number, Hold>();
   const learn = (e: LogEvent) => {
     const b = e.body as Bodies["straight"];
-    holds.set(b.msgSeq, { ...b, stream: e.stream });
+    const had = holds.get(b.msgSeq);
+    holds.set(b.msgSeq, { ...b, stream: e.stream, id: b.answered && had ? had.id : straightId(b.msgSeq, b.by === "you" ? e.seq : undefined) });
   };
   for (const e of d.log.read({ kinds: ["straight"], fromSeq: 0, limit: Number.MAX_SAFE_INTEGER })) learn(e);
 
   const write = (stream: string, body: Bodies["straight"]) => void d.log.append({ stream, origin: "system", kind: "straight", body });
+  /** Ducter's partner has it after all: on the Log first, so a restart gives it to the partner again. */
+  const toPartner = (e: LogEvent, by: "read" | "you" = "read") => {
+    write(e.stream, { msgSeq: e.seq, by });
+    d.pass(e);
+  };
+  const messageAt = (seq: number) => d.log.read({ fromSeq: seq, limit: 1 }).find((e) => e.seq === seq && e.kind === "user_msg");
+  /** Still the task's by our record, and it won't be said there: the partner's, once. */
+  const back = (h: Hold) => {
+    const e = messageAt(h.msgSeq);
+    if (e && holds.get(h.msgSeq) === h) toPartner(e);
+  };
+  const close = (h: Hold) => write(h.stream, { msgSeq: h.msgSeq, taskId: h.taskId!, ...(h.title ? { title: h.title } : {}), by: h.by, answered: true });
   const openOf = (taskId: string) => [...holds.values()].filter((h) => h.taskId === taskId && !h.answered);
 
   /** Where the words are in the task's stream, and whether its agent has read them. */
-  function readOf(taskId: string, msgSeq: number): { seq: number; read: boolean } | undefined {
-    const stream = `task:${taskId}`;
-    const said = d.log.read({ stream, kinds: ["task_event"], text: JSON.stringify(straightId(msgSeq)), limit: 5 }).find((e) => (e.body as Bodies["task_event"]).clientId === straightId(msgSeq));
-    if (!said) return undefined;
+  function readOf(h: Hold): { seq: number; read: boolean } | undefined {
+    const known = places.get(h.id);
+    if (known) return known; // kept true by onEvent
+    const stream = `task:${h.taskId}`;
+    const seq = d.log.read({ stream, kinds: ["task_event"], fromSeq: h.msgSeq, text: JSON.stringify(h.id), limit: 5 }).find((e) => (e.body as Bodies["task_event"]).clientId === h.id)?.seq;
+    if (seq === undefined) return undefined;
     const has = (key: "settled" | "read") =>
-      d.log.read({ stream, kinds: ["task_event"], fromSeq: said.seq, text: `"${key}"`, limit: 500 }).some((e) => ((e.body as Bodies["task_event"]).raw as Record<string, unknown[]> | undefined)?.[key]?.includes?.(said.seq));
-    return { seq: said.seq, read: has("settled") || has("read") };
+      d.log.read({ stream, kinds: ["task_event"], fromSeq: seq, text: `"${key}"`, limit: 500 }).some((e) => ((e.body as Bodies["task_event"]).raw as Record<string, unknown[]> | undefined)?.[key]?.includes?.(seq));
+    const at = { seq, read: has("settled") || has("read") };
+    places.set(h.id, at);
+    return at;
   }
+  const places = new Map<string, { seq: number; read: boolean }>();
+  /** The last words the person or the partner said to a task: read once, then kept as they are logged. */
+  const last = new Map<string, Bodies["task_event"] | undefined>();
+  const saidTo = (b: Bodies["task_event"]) => b.role === "user" && (b.from === "user" || (b.from === "partner" && !!b.conversation));
+  function lastTo(taskId: string): Bodies["task_event"] | undefined {
+    if (!last.has(taskId)) last.set(taskId, d.log.read({ stream: `task:${taskId}`, beforeSeq: d.log.head() + 1, kinds: ["task_event"], text: '"role":"user"', limit: 40 }).map((e) => e.body as Bodies["task_event"]).findLast(saidTo));
+    return last.get(taskId);
+  }
+  /** Where a task's last ended turn stood: what it reported before that was told then. */
+  const ended = new Map<string, number>();
 
   function works(stream: string): TaskCard[] {
     const at = d.now();
@@ -111,7 +140,7 @@ export function createStraight(d: StraightDeps): Straight {
     // Who had each: what reached a task between it and the next message (the partner's own sends too).
     const from = msgs[0]?.seq ?? e.seq;
     const reached = d.log
-      .read({ fromSeq: from, beforeSeq: e.seq, limit: 5_000, kinds: ["task_event", "task_open"], text: '"taskId"' })
+      .read({ fromSeq: from, beforeSeq: e.seq, limit: 500, kinds: ["task_event", "task_open"], text: '"conversation"' })
       .filter((x) => x.kind === "task_open" || ((x.body as Bodies["task_event"]).role === "user" && !!(x.body as Bodies["task_event"]).conversation));
     const whoHad = (i: number): string => {
       const m = msgs[i]!;
@@ -120,10 +149,6 @@ export function createStraight(d: StraightDeps): Straight {
       const keys = [...new Set(ids.map((id) => (id ? key.get(id) : undefined)).filter(Boolean))];
       return keys.length ? keys.join(" and ") : "Ducter";
     };
-    const toldLast = (id: string) => {
-      const x = d.log.read({ stream: `task:${id}`, beforeSeq: e.seq, kinds: ["task_event"], text: '"role":"user"', limit: 40 }).findLast((y) => ["user", "partner"].includes((y.body as Bodies["task_event"]).from ?? "") && ((y.body as Bodies["task_event"]).from === "user" || (y.body as Bodies["task_event"]).conversation));
-      return (x?.body as Bodies["task_event"] | undefined)?.text;
-    };
     const about = (x: LogEvent) => {
       const a = x.body as { aboutTask?: string; by?: { taskId: string }; taskId?: string };
       const id = a.by?.taskId ?? a.aboutTask ?? a.taskId;
@@ -131,7 +156,7 @@ export function createStraight(d: StraightDeps): Straight {
     };
     return {
       works: list.map((t) => {
-        const told = toldLast(t.taskId);
+        const told = lastTo(t.taskId)?.text;
         const now = t.lastReport?.summary ?? (t.attention === "working" ? "at work" : undefined);
         return { key: key.get(t.taskId)!, title: t.title, ...(now ? { now } : {}), ...(told ? { told } : {}) };
       }),
@@ -153,13 +178,11 @@ export function createStraight(d: StraightDeps): Straight {
     const b = e.body as Bodies["user_msg"];
     write(e.stream, { msgSeq: e.seq, taskId: task.taskId, title: task.title, by });
     try {
-      // The id says which asking it is: moved back to a task that had them once, they are said again.
-      await d.send(task.taskId, wordsOf(b), straightId(e.seq), b.media);
+      await d.send(task.taskId, wordsOf(b), holds.get(e.seq)!.id, b.media);
     } catch (err) {
       console.warn(`[straight] ${task.taskId} didn't take message ${e.seq}:`, (err as Error).message);
-      if (holds.get(e.seq)?.taskId !== task.taskId) return;
-      write(e.stream, { msgSeq: e.seq, by: "read" });
-      d.pass(e);
+      const h = holds.get(e.seq);
+      if (h?.taskId === task.taskId) back(h);
     }
   }
 
@@ -174,6 +197,7 @@ export function createStraight(d: StraightDeps): Straight {
   async function take(e: LogEvent) {
     const list = works(e.stream);
     if (!list.some(free)) return d.pass(e);
+    write(e.stream, { msgSeq: e.seq, by: "read", reading: true });
     const over = d.reading?.(e.stream);
     let pick = DUCTER;
     try {
@@ -186,9 +210,12 @@ export function createStraight(d: StraightDeps): Straight {
     const now = task && d.tasks.get(task.taskId);
     const straight = free(now);
     over?.(!straight);
-    if (!straight) return d.pass(e);
+    if (!straight) return toPartner(e);
     void give(e, now, "read"); // the next message waits for the read, never for the task to be reached
   }
+
+  // A home that stopped between giving a message and the task having it: the partner's, when it starts (partner.ts).
+  for (const h of [...holds.values()]) if (h.taskId && !h.answered && !readOf(h)) write(h.stream, { msgSeq: h.msgSeq, by: "read", reading: true });
 
   return {
     wakes(e) {
@@ -203,47 +230,70 @@ export function createStraight(d: StraightDeps): Straight {
       if (e.kind === "straight") {
         learn(e);
         const b = e.body as Bodies["straight"];
-        const phase = b.answered ? "answered" : b.taskId && readOf(b.taskId, b.msgSeq)?.read ? "read" : "sent";
+        const h = holds.get(b.msgSeq)!;
+        const phase = b.answered ? "answered" : h.taskId && readOf(h)?.read ? "read" : "sent";
         d.asks.straight(b.msgSeq, b.taskId ? { taskId: b.taskId, title: b.title ?? "", phase } : undefined);
+        return;
+      }
+      if (e.kind === "task_state") {
+        const b = e.body as Bodies["task_state"];
+        // It failed or was let go of after it read them: the card, or its end, is what they hear of it.
+        if (b.attention === "failed" || b.attention === "dropped") for (const h of openOf(b.taskId)) if (readOf(h)?.read) close(h);
         return;
       }
       if (e.kind !== "task_event") return;
       const b = e.body as Bodies["task_event"];
-      const raw = b.raw as { settled?: unknown; read?: unknown } | undefined;
-      if (!raw || (!raw.settled && !raw.read)) return;
-      for (const h of openOf(b.taskId)) if (readOf(b.taskId, h.msgSeq)?.read) d.asks.straight(h.msgSeq, { taskId: b.taskId, title: h.title ?? "", phase: "read" });
+      if (saidTo(b)) last.set(b.taskId, b);
+      const raw = b.raw as { settled?: unknown; read?: unknown; letGo?: unknown } | undefined;
+      if (!raw || (!raw.settled && !raw.read && !raw.letGo)) return;
+      const has = (x: unknown, seq: number) => Array.isArray(x) && x.includes(seq);
+      for (const h of openOf(b.taskId)) {
+        const at = readOf(h);
+        if (!at) continue;
+        if (has(raw.letGo, at.seq)) back(h); // it will never be said there
+        else if (at.read || has(raw.settled, at.seq) || has(raw.read, at.seq)) {
+          places.set(h.id, { seq: at.seq, read: true });
+          d.asks.straight(h.msgSeq, { taskId: b.taskId, title: h.title ?? "", phase: "read" });
+        }
+      }
     },
 
     said(taskId, text, end) {
       const words = text.trim().slice(0, ANSWER_MAX);
+      const since = ended.get(taskId) ?? 0;
+      if (end) ended.set(taskId, d.log.head());
       const mine = [...holds.values()].filter((h) => h.taskId === taskId).sort((a, b) => a.msgSeq - b.msgSeq);
-      const last = mine.at(-1);
-      if (!last) return;
-      const open = mine.filter((h) => !h.answered).map((h) => ({ h, at: readOf(taskId, h.msgSeq) })).filter((x) => x.at?.read);
-      const at = readOf(taskId, last.msgSeq);
+      const newest = mine.at(-1);
+      if (!newest) return;
+      const open = mine.filter((h) => !h.answered && readOf(h)?.read);
+      // Words of the conversation opened this turn, and they weren't followed by others in the task's own box.
+      const opened = end === "theirs" && isStraight(lastTo(taskId)?.clientId);
+      if (!open.length && !opened) return;
+      const at = readOf(newest);
       if (!at) return;
       const stream = `task:${taskId}`;
-      const since = d.log.read({ stream, fromSeq: at.seq + 1, limit: 200, kinds: ["report"] }).map((e) => e.body as Bodies["report"]);
+      const told = d.log.read({ stream, fromSeq: Math.max(at.seq, since) + 1, limit: 200, kinds: ["report"] }).map((e) => e.body as Bodies["report"]);
+      const answered = () => open.forEach(close);
       // What it asks, or that it failed, is said by its own card and the partner.
-      if (end && since.some((r) => r.state !== "done" && r.state !== "progress")) return;
-      const answered = () => {
-        for (const { h } of open) write(h.stream, { msgSeq: h.msgSeq, taskId, ...(h.title ? { title: h.title } : {}), by: h.by, answered: true });
-      };
+      if (end && told.some((r) => r.state !== "done" && r.state !== "progress")) return answered();
       // Its own work came to its end in the same breath: the partner tells that, once.
-      if (end && since.some((r) => r.state === "done" && !r.direct)) return answered();
-      const done = since.findLast((r) => r.state === "done" && r.direct);
+      if (end && told.some((r) => r.state === "done" && !r.direct)) return answered();
+      const done = told.findLast((r) => r.state === "done" && r.direct);
       const say = (answer: string, media?: MediaRef[]) => {
-        d.log.append({ stream: last.stream, origin: "partner", kind: "ai_msg", body: { text: answer, replyTo: (open.at(-1)?.h ?? last).msgSeq, by: { taskId }, ...(media?.length ? { media } : {}) } });
+        d.log.append({ stream: newest.stream, origin: "partner", kind: "ai_msg", body: { text: answer, replyTo: (open.at(-1) ?? newest).msgSeq, by: { taskId }, ...(media?.length ? { media } : {}) } });
         answered();
       };
-      if (end !== "theirs") return void (open.length && words && say(words));
+      const first = () => {
+        if (words && open.length) return say(words);
+        // Its turn is over and it said nothing to them: someone does.
+        if (end) open.forEach(back);
+      };
+      if (!opened) return first();
       // The end of a turn their words opened: what came of it, unless that was already said.
-      const opened = d.log.read({ stream, beforeSeq: d.log.head() + 1, limit: 60, kinds: ["task_event"], text: '"role":"user"' }).findLast((e) => ["user", "partner"].includes((e.body as Bodies["task_event"]).from ?? ""));
-      if (seqOf((opened?.body as Bodies["task_event"] | undefined)?.clientId) === undefined) return void (open.length && words && say(words)); // they went on in its own box
       const result = done && words.length < THIN ? done.summary : words || done?.summary || "";
-      if (!result && !done?.media?.length) return;
-      const had = d.log.read({ stream: last.stream, fromSeq: last.msgSeq + 1, limit: 500, kinds: ["ai_msg"] }).map((e) => e.body as Bodies["ai_msg"]).filter((m) => m.by?.taskId === taskId);
-      if (had.some((m) => flat(m.text) === flat(result)) && !done?.media?.length) return;
+      if (!result && !done?.media?.length) return first();
+      const had = d.log.read({ stream: newest.stream, fromSeq: newest.msgSeq + 1, limit: 500, kinds: ["ai_msg"] }).map((e) => e.body as Bodies["ai_msg"]).filter((m) => m.by?.taskId === taskId);
+      if (had.some((m) => flat(m.text) === flat(result)) && !done?.media?.length) return answered();
       say(result, done?.media);
     },
 
@@ -257,20 +307,19 @@ export function createStraight(d: StraightDeps): Straight {
     },
 
     async move(msgSeq, taskId) {
-      const e = d.log.read({ fromSeq: msgSeq, limit: 1 })[0];
+      const e = messageAt(msgSeq);
       const had = holds.get(msgSeq);
-      if (!e || e.seq !== msgSeq || e.kind !== "user_msg" || !had) throw new Error("That message can't be moved.");
+      if (!e || !had || had.reading) throw new Error("That message can't be moved.");
       if (had.taskId === taskId) return;
       const to = taskId ? d.tasks.get(taskId) : undefined;
-      if (taskId && (!to || !LIVE.has(to.attention) || d.conversationOf(taskId) !== e.stream)) throw new Error("That task can't take it now.");
+      if (taskId && (!free(to) || d.conversationOf(taskId) !== e.stream)) throw new Error("That task can't take it now.");
       if (had.taskId) {
         const words = flat((e.body as Bodies["user_msg"]).text).slice(0, 200);
-        d.log.append({ stream: `task:${had.taskId}`, origin: "system", kind: "task_event", body: { taskId: had.taskId, role: "system", from: "ducter", raw: { notHere: straightId(msgSeq) } } });
+        d.log.append({ stream: `task:${had.taskId}`, origin: "system", kind: "task_event", body: { taskId: had.taskId, role: "system", from: "ducter", raw: { notHere: had.id } } });
         void d.note(had.taskId, `The user says this message was meant for other work, not for you: "${words}". Leave it out. If you already changed something because of it, put that back; then go on as you were. Nothing to report.`).catch((err) => console.warn("[straight] taking back:", (err as Error).message));
       }
       if (to) return give(e, to, "you");
-      write(e.stream, { msgSeq, by: "you" });
-      d.pass(e);
+      toPartner(e, "you");
     },
 
     async idle() {

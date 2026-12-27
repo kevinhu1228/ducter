@@ -204,3 +204,48 @@ test("an agent that can't take it: the partner has the message, nothing is lost"
   await waitFor(() => h.woke.some((e) => e.seq === m.seq), "the partner's");
   expect(h.line(m.seq)).toEqual([]);
 });
+
+test("given back to the task it was taken from: said again, and only what it says after that answers", async () => {
+  const h = await home((t, n) => t.say(`Green, time ${n}.`));
+  const m = h.say("Make it green");
+  await waitFor(() => h.answers().some((a) => a.by), "answered");
+  await h.core.straightMove!(m.seq, "t2");
+  await waitFor(() => h.line(m.seq)?.[0]?.straight === "answered" && h.line(m.seq)![0]!.taskId === "t2", "the other answered");
+  await waitFor(() => h.core.tasks.get("t1")?.residency === "warm", "told to leave it");
+  const before = h.inputs.length;
+  await h.core.straightMove!(m.seq, "t1");
+  await waitFor(() => h.inputs.slice(before).some((i) => i.includes("Make it green")), "said again");
+  await waitFor(() => h.line(m.seq)![0]!.taskId === "t1" && h.line(m.seq)![0]!.straight === "answered", "answered again");
+  expect(saidSoFar(h.core.log, "t1").map((w) => w.text)).toEqual(["Make it green"]);
+});
+
+test("a turn that ends without a word to them: the partner has it, once", async () => {
+  const h = await home(async (t) => void (await t.tool("Edit", "{}", () => "ok")));
+  const m = h.say("Make it green");
+  await waitFor(() => h.woke.some((e) => e.seq === m.seq), "the partner's");
+  await Bun.sleep(30);
+  expect(h.woke.filter((e) => e.seq === m.seq)).toHaveLength(1);
+  expect(h.line(m.seq)).toEqual([]);
+});
+
+test("the words the task will never hear come back: it was let go of while they waited", async () => {
+  const h = await home((t) => t.say("ok"));
+  const m = h.say("Make it green");
+  // Taken in its line, then the task ends before it could be told (runner letGo).
+  h.core.setRunner({ ...h.runner, send: async (taskId, text, _m, from, clientId) => {
+    const at = h.core.log.append({ stream: `task:${taskId}`, origin: "user", kind: "task_event", body: { taskId, role: "user", from: from as "user", text, clientId, conversation: true } });
+    setTimeout(() => h.core.log.append({ stream: `task:${taskId}`, origin: "system", kind: "task_event", body: { taskId, role: "system", raw: { letGo: [at.seq] } } }), 5);
+    return { delivered: "queued" };
+  } });
+  await waitFor(() => h.woke.some((e) => e.seq === m.seq), "the partner's");
+  expect(h.line(m.seq)).toEqual([]);
+});
+
+test("by hand, never to a task that waits for an answer: words are no answer to its question", async () => {
+  const h = await home((t) => t.say("ok"));
+  const m = h.say("Make it green");
+  await waitFor(() => h.answers().some((a) => a.by), "answered");
+  await h.core.mcp.call({ role: "task", taskId: "t2" }, "report_to_main", { state: "needs_input", summary: "Which?", questions: [{ id: "q", text: "Which?", blocking: true, reversible: true }] });
+  await waitFor(() => !!h.core.tasks.get("t2")?.pendingDecisionId, "its question");
+  await expect(h.core.straightMove!(m.seq, "t2")).rejects.toThrow("can't take it now");
+});

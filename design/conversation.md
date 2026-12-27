@@ -232,7 +232,7 @@ A message about work under way is read once, cheaply, before any partner turn, a
 does that work (`packages/core/src/straight.ts`; the question it is asked is in `straight-read.ts`). The event `straight`
 on the conversation records who has it. The task's first words after it has read the message are posted there as an
 `ai_msg` with `by: {taskId}` and `replyTo`; the partner gets both sides as background with its next turn, and has none for
-this. While the read runs the clients show the partner thinking, and the partner's own turn takes that over when the
+this. A message it does get may come after newer things it has finished, so it keeps which ones wait (`late` in its state). While the read runs the clients show the partner thinking, and the partner's own turn takes that over when the
 message is its own. Under the message is one line with the task's name and whether it has seen it, which opens the task or
 moves the message; of several answered ones in a row only the last keeps it. Walked end to end in `one-work.md` §12.
 
