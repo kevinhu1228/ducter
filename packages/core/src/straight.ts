@@ -50,6 +50,8 @@ export interface Straight {
   /** The person says it was meant for other work, or for Ducter. */
   move(msgSeq: number, taskId?: string): Promise<void>;
   idle(): Promise<void>;
+  /** D1200: whether what the person says next would be read here first. */
+  expects(): boolean;
   /** Held here now: read whose it is, or waiting for that. The partner gets it from `pass`, never also from the Log. */
   held(msgSeq: number): boolean;
 }
@@ -135,6 +137,11 @@ export function createStraight(d: StraightDeps): Straight {
       .slice(0, WORKS);
   }
   const free = (t: TaskCard | undefined): t is TaskCard => !!t && LIVE.has(t.attention) && !t.pendingDecisionId && !t.imported && !t.untrusted && d.reachable(t);
+
+  const expects = () => {
+    const at = d.now();
+    return d.tasks.list().some((t) => at - Date.parse(t.updatedAt) <= RECENT_MS && free(t));
+  };
 
   /** The talk around a message, as the reader needs it. */
   function talkOf(e: LogEvent, list: TaskCard[]): WorkTalk {
@@ -228,6 +235,8 @@ export function createStraight(d: StraightDeps): Straight {
   for (const h of [...holds.values()]) if (h.taskId && !h.answered && !readOf(h)) write(h.stream, { msgSeq: h.msgSeq, by: "read", reading: true });
 
   return {
+    expects,
+
     wakes(e) {
       if (e.kind !== "user_msg" || e.origin !== "user") return true;
       const straight = mayGoStraight(e.body as Bodies["user_msg"]) && works(e.stream).some(free);

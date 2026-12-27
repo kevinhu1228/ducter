@@ -141,6 +141,8 @@ const TASK_SEEN_WINDOW = 500; // task_event lines scanned for a task_send resend
 const DELIVERED: Record<string, Delivery> = { turn: "prompted", steer: "steered", queue: "queued" };
 
 export interface WsDeps {
+  /** D1200: an app (not the CLI) came up on a socket. */
+  opened?: () => void;
   /**
    * D293: the home's key fingerprint and its ways (sent after every welcome), and what to do when a
    * Mac app says its computer is going to sleep. Absent in tests that don't need them.
@@ -1182,6 +1184,7 @@ export function createWsHandler(deps: WsDeps) {
         if (doing) send(ws, { t: "activity", activity: doing });
         ws.data.live = true; // synchronous since the read: no event can be missed in between
         if (f.client === "desktop" || f.client === "web" || f.client === "cli") ws.data.client = f.client;
+        if (f.client !== "cli") deps.opened?.();
         // D263: a paired page says what its device is shaped like (a tablet, a foldable), for its clay.
         if (ws.data.device && (CLIENT_SHAPES as readonly unknown[]).includes(f.shape)) devicesView()?.shaped(ws.data.device.id, f.shape!);
         if (typeof f.tz === "string" && f.tz) deps.work?.zone(f.tz);

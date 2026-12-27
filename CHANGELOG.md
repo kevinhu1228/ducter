@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.318 - 2026-12-28
+
+<!-- whats-new
+zh: 有任务在做时，你说的话更快有人接
+en: While tasks are under way, what you say is picked up sooner
+-->
+
+**Picked up sooner**
+- While tasks are under way, Ducter first works out whether what you said is for one of them. It now gets ready for that
+  when you open the app, instead of after you press send.
+
 ## 0.1.317 - 2026-12-28
 
 <!-- whats-new
