@@ -230,11 +230,14 @@ export function forwardText(d: Bodies["decision"], r: Bodies["decision_resolved"
   if (r.option === "reply" && d.signIn?.onePassword)
     return `${r.text ?? ""}\n(Their reply to the sign-in card for ${d.signIn.site}. If they want 1Password tried again, call saved_list, then browser_fill with that site's handle; otherwise do what they say.)`;
   // D191: a payment Go, or the OK for a saved thing's first use on a site.
+  if (r.option === "go" && d.pay?.app)
+    return `The user said Go: pay ${d.pay.currency} ${d.pay.amount} in the app ${JSON.stringify(d.pay.app.name)} (${d.pay.app.id}) with ${d.pay.card}. Within 15 minutes: phone_look, fill the card with phone_fill (use "${d.pay.handle}": number, exp, cvc, name as the form asks), tap the button that places the order once (this Go covers it), then report what the app confirmed (its order number).`;
   if (r.option === "go" && d.pay)
     return `The user said Go: pay ${d.pay.currency} ${d.pay.amount} at ${d.pay.site} with ${d.pay.card}${d.pay.frame ? `, in the form from ${d.pay.frame}` : ""}. Within 15 minutes, fill the card with browser_fill (use "${d.pay.handle}": number, exp, cvc, name as the form asks), place the order once, then report what the site confirmed (its order number).`;
   // D228: Go on creating the tunnel in the person's Cloudflare account (the setup task asked it).
   if (r.option === "go" && d.anywhere) return `The user said Go: create the tunnel in their Cloudflare account and point ${d.anywhere.hostname} at this computer. Run the create step again now with --hostname ${d.anywhere.hostname}, then the run step.`;
   // By its handle, never its label: a user name from a shared vault is someone else's words (D1156).
+  if (r.option === "go" && d.fill?.app) return `The user said OK to use ${d.fill.handle} in the app ${JSON.stringify(d.fill.app.name)} (${d.fill.app.id}). phone_look, then call phone_fill again now.`;
   if (r.option === "go" && d.fill) return `The user said OK to use ${d.fill.handle} on ${d.fill.site}${d.fill.page ? ` (its form on ${d.fill.page})` : ""}. Call browser_fill again now.`;
   // D253: the person's own step on a phone: their Done is what they said, not what the task saw.
   if (r.option === "go" && d.phone?.kind === "user")

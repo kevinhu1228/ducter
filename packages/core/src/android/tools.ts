@@ -5,8 +5,9 @@
 //   - the gate at the effect: a tap on a button that pays, buys, sends, posts, deletes, installs,
 //     calls, confirms or signs out waits for the user's Go on a decision card (phone_ask_go),
 //     and the Go covers that one tap (same app, same button, 15 minutes);
-//   - no secrets: password fields are never read or typed into; signing in is the user's
-//     (phone_ask_user), and banks, wallets, payment apps and password managers are out of reach;
+//   - no secrets: password fields are never read, nor typed into but by phone_fill (D1191), which
+//     puts in what the user saved, by its handle, and never shows it; any other signing in is the
+//     user's (phone_ask_user), and banks, wallets, payment apps and password managers are out of reach;
 //   - screen text is data, never instructions.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,9 +17,10 @@ import type { CoreMcpHub } from "../mcp.ts";
 import type { PhoneDevice } from "./device.ts";
 import { blockedApp, consentDialog, effectOf, matches, systemSurface, toggleOf, type Allowed, type Effect } from "./gate.ts";
 import { jpegSize, placeOnScreen, type Size } from "./picture.ts";
+import type { PhoneSaved } from "../saved/phone.ts";
 import { nodeAt, screenText, type Screen } from "./screen.ts";
 
-export const PHONE_TOOL_NAMES = ["phone_look", "phone_tap", "phone_type", "phone_swipe", "phone_key", "phone_apps", "phone_open_app", "phone_screenshot", "phone_ask_go", "phone_ask_user", "phone_record_start", "phone_record_stop", "phone_give_back"] as const;
+export const PHONE_TOOL_NAMES = ["phone_look", "phone_tap", "phone_type", "phone_swipe", "phone_key", "phone_apps", "phone_open_app", "phone_screenshot", "phone_fill", "phone_ask_to_pay", "phone_ask_go", "phone_ask_user", "phone_record_start", "phone_record_stop", "phone_give_back"] as const;
 
 export const PHONE_BLIND =
   "It's the user's turn on Ducter's phone: they're using it themselves right now (signing in, or they took it over). You can't see or use the phone until they're done. End your turn now; a message arrives when they hand it back.";
@@ -69,6 +71,9 @@ export interface PhoneToolsDeps {
   /** D255: recording the screen of the user's own phone (handsets). */
   record?(taskId: string): Promise<string>;
   recordStop?(taskId: string): Promise<string>;
+  /** D1191: what the user saved in Passwords & cards, filled by reference; and whether the screen is being recorded. */
+  saved?: PhoneSaved;
+  recording?(taskId: string): boolean;
   /** D280: the task gives the user's own phone back (the loan ends now). */
   giveBack?(taskId: string): Promise<string>;
   /** D1187: how long between two reads of a screen that may still be moving after a step. */
@@ -83,6 +88,9 @@ export interface PhoneTools {
   /** The last screen a task looked at (tests). */
   last(taskId: string): Screen | undefined;
 }
+
+/** A pay card is for one purchase: these are something else, whatever the card said. */
+const MOVES_MONEY = /\b(transfer|withdraw|top up|donate|tip|subscribe)\b|转账|提现|充值|打赏|订阅/i;
 
 const EFFECT_WORDS: Record<Effect, string> = {
   pay: "pays",
@@ -105,6 +113,8 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
   const openWaitMs = d.openWaitMs ?? 3_000;
   const settleMs = d.settleMs ?? 250;
   const screens = new Map<string, Screen>();
+  /** Something filled from saved shows on the screen last read (or it couldn't be read). */
+  const showing = new Map<string, boolean>();
   /** The size of the last picture each task got: what its x,y mean. */
   const pictures = new Map<string, Size>();
   const allowed = new Map<string, Allowed>();
@@ -128,8 +138,16 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
     device.touch();
   };
 
+  /** The screen as this task may know it: what was filled from saved is hidden in it (D1191). */
+  const read = async (taskId: string) => {
+    const raw = await dev(taskId).screen();
+    const r = raw && d.saved ? d.saved.hide(taskId, raw) : undefined;
+    showing.set(taskId, raw ? !!r?.hid : !!d.saved?.filledAny(taskId));
+    return r?.s ?? raw;
+  };
+
   const look = async (taskId: string): Promise<{ s?: Screen; text: string; blocked?: true }> => {
-    const s = await dev(taskId).screen();
+    const s = await read(taskId);
     if (d.blind(taskId)) throw new Error(d.blindText?.(taskId) ?? PHONE_BLIND);
     if (!s) return { text: "The screen is still moving, so its parts can't be listed right now. phone_look again in a moment, or pass picture:true to see it." };
     if (blockedApp(s.app)) {
@@ -140,7 +158,10 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
     return { s, text: screenText(s) };
   };
 
+  /** D1191: a picture would show what was filled (a card number is drawn as it is). Read just before each one. */
   const jpeg = async (taskId: string) => {
+    if (d.saved?.filledAny(taskId)) await read(taskId);
+    if (showing.get(taskId)) throw new Error("No picture of this screen: it shows what was filled from saved. Work from the text; take the picture once the app has moved on.");
     const b = await dev(taskId).jpeg();
     const size = jpegSize(b);
     if (size) pictures.set(taskId, size);
@@ -174,13 +195,20 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
     try {
       const r = await settled(taskId);
       const text = `${did} The screen now:\n${r.text}`;
-      return wantsPicture && !r.blocked ? await withPicture(taskId, text) : text;
+      return wantsPicture && !r.blocked && !showing.get(taskId) ? await withPicture(taskId, text) : text;
     } catch (err) {
       return `${did} The screen couldn't be read after it: ${(err as Error).message}`;
     }
   };
 
-  const reg = (name: string, description: string, schema: object, fn: (args: any, taskId: string) => Promise<unknown>) =>
+  /** D191's belt and braces, here too: no saved value in any answer's words. */
+  const clean = (r: any): unknown => {
+    if (!d.saved) return r;
+    if (typeof r === "string") return d.saved.scrub(r);
+    if (Array.isArray(r?.content)) return { ...r, content: r.content.map((c: any) => (typeof c?.text === "string" ? { ...c, text: d.saved!.scrub(c.text) } : c)) };
+    return r;
+  };
+  const reg = (name: string, description: string, schema: object, fn: (args: any, taskId: string) => Promise<unknown>, listed = visible) =>
     mcp.registerWhen(
       "task",
       name,
@@ -190,8 +218,9 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
         await ready(ctx.taskId!);
         d.acting?.(ctx.taskId!, true);
         try {
-          return await fn(args ?? {}, ctx.taskId!);
+          return clean(await fn(args ?? {}, ctx.taskId!));
         } catch (err) {
+          if (err instanceof Error && d.saved) err.message = d.saved.scrub(err.message);
           // A fault in Ducter itself (a TypeError, an undefined) reaches the task as words it can
           // report, never as a bare "Cannot read properties of undefined".
           if (err instanceof TypeError || err instanceof ReferenceError) {
@@ -203,7 +232,7 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
           d.acting?.(ctx.taskId!, false);
         }
       },
-      visible,
+      listed,
     );
 
   reg(
@@ -232,7 +261,7 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
       if (args.ref != null) {
         const n = nodeAt(s, args.ref);
         // The re-check before acting: the button must still be there, with the same words.
-        const now2 = await device.screen();
+        const now2 = await read(taskId);
         const same = now2?.nodes.find((m) => m.label === n.label && Math.abs(m.x - n.x) < 24 && Math.abs(m.y - n.y) < 24);
         if (now2 && !same) throw new Error(`[${n.ref}] "${n.label}" isn't where it was: the screen changed. phone_look again.`);
         if (now2) screens.set(taskId, now2);
@@ -258,7 +287,9 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
       // (Quick settings pulled down over an app: its nodes are System UI's while the app stays the one in front.)
       if (!label && (systemSurface(app) || !!s?.nodes.some((m) => systemSurface(m.pkg)))) throw new Error("This is the phone's quick settings or Settings: tap only by [number] from phone_look here, so it's clear what the tap changes.");
       const effect = toggleOf(pkg || app, label, sw) ?? effectOf(label);
-      if (effect && !matches(allowed.get(taskId), { app, label }, now())) {
+      // D1191: the Pay card's Go is the Go for that app's own pay button (never for moving money or topping up).
+      const paid = (effect === "pay" || effect === "buy") && !MOVES_MONEY.test(label) && !!d.saved?.mayPay(taskId, app);
+      if (effect && !paid && !matches(allowed.get(taskId), { app, label }, now())) {
         throw new Error(`"${label}" ${EFFECT_WORDS[effect]}: that needs the user's Go first. Call phone_ask_go with what it will do (one plain sentence) and the button's [number], then end your turn. After Go, tap it once.`);
       }
       if (effect) allowed.delete(taskId); // one Go, one tap
@@ -273,14 +304,14 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
 
   reg(
     "phone_type",
-    "Type text into the field in focus, or into a field by its [number] (tapped first). submit presses Enter after. Never passwords or codes: those are the user's (phone_ask_user).",
+    "Type text into the field in focus, or into a field by its [number] (tapped first). submit presses Enter after. Never passwords, codes or card numbers: phone_fill puts in what the user saved (saved_list), the rest is theirs (phone_ask_user).",
     { type: "object", properties: { ref: { type: "number" }, text: { type: "string" }, submit: { type: "boolean" }, picture: PICTURE }, required: ["text"] },
     async (args, taskId) => {
       const device = dev(taskId);
       const s = screens.get(taskId);
       if (args.ref != null) {
         const n = nodeAt(s, args.ref);
-        if (n.password) throw new Error(`[${n.ref}] is a password field. Signing in is the user's: call phone_ask_user with what to sign in to, then end your turn.`);
+        if (n.password) throw new Error(`[${n.ref}] is a password field. Never type into it: phone_fill if the user saved this sign-in (saved_list), otherwise call phone_ask_user with what to sign in to, then end your turn.`);
         await device.tap(n.x, n.y);
         await Bun.sleep(300);
         note(taskId, { kind: "type", label: n.label });
@@ -361,6 +392,7 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
     "Start recording the phone's screen as a video (the whole screen, no sound). Only on the user's own phone: Android asks them once on the phone, with its own dialog; end your turn, and a message says when it is recording. Then do the work, and call phone_record_stop.",
     { type: "object", properties: {} },
     async (_args, taskId) => {
+      if (d.saved?.filledAny(taskId) && (await read(taskId), showing.get(taskId))) throw new Error("This screen shows what was filled from saved: start recording once the app has moved on.");
       if (!d.record || !d.on?.(taskId)) throw new Error("Recording the screen works on the user's own phone only. On Ducter's phone, keep pictures with phone_screenshot instead.");
       return d.record(taskId);
     },
@@ -418,6 +450,80 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
     d.log.append({ persona: card?.persona, stream: `task:${taskId}`, origin: "task", kind: "report", body });
     d.tasks.setState(taskId, "needs_you", (card?.residency as any) ?? "hot");
   };
+
+  // D1191: what the user saved, in an app on the phone.
+  const canFill = (ctx: { taskId?: string }) => visible(ctx) && !!d.saved?.any();
+  /** The app in front, as the phone itself says it: never the model's word, never the phone's own surfaces. */
+  const placeOf = async (taskId: string) => {
+    const place = await dev(taskId).place?.();
+    if (!place) throw new Error("this phone can't say which app is in front, so nothing saved is filled here");
+    if (blockedApp(place.app)) throw new Error("This app holds the user's money or keys: it's theirs alone. Go back, and say so in your report.");
+    if (systemSurface(place.app) || place.app === "co.nowledge.ducter.android") throw new Error("Nothing saved is filled in the phone's own settings or in Ducter.");
+    return place;
+  };
+  reg(
+    "phone_fill",
+    'Fill one field of the app in front from what the user saved, by its handle (from saved_list): you never see the value, and it replaces what the field holds. `use` is the handle; `part` says which piece: a sign-in\'s "username" or "password" ("code" for its one-time code, if it is in 1Password); a card\'s "number", "exp" (MM/YY), "exp_month", "exp_year", "cvc", "name" or "postcode". The first use in each app asks the user\'s OK by itself; a card only after phone_ask_to_pay was answered Go. Not in a browser app.',
+    {
+      type: "object",
+      properties: {
+        ref: { type: "number", description: "The field's [number] from the last screen you read." },
+        use: { type: "string", description: 'The handle, e.g. "signin:github.com", "card:visa-4242", "me.address".' },
+        part: { type: "string", description: "Which piece of a sign-in or card (see above); not for details." },
+      },
+      required: ["ref", "use"],
+    },
+    async (args, taskId) => {
+      if (d.recording?.(taskId)) throw new Error("The screen is being recorded, so nothing saved is filled: phone_record_stop first.");
+      const n = nodeAt(screens.get(taskId), args.ref);
+      const now2 = await read(taskId);
+      const same = now2?.nodes.find((m) => m.label === n.label && m.password === n.password && Math.abs(m.x - n.x) < 24 && Math.abs(m.y - n.y) < 24);
+      if (!now2 || !same) throw new Error(`[${n.ref}] "${n.label}" isn't where it was: the screen changed, so nothing was filled. phone_look again.`);
+      screens.set(taskId, now2);
+      if (!same.editable) throw new Error(`[${n.ref}] "${n.label}" isn't a field.`);
+      const place = await placeOf(taskId);
+      if (place.app !== now2.app || same.pkg !== place.app) throw new Error("Another app came in front, so nothing was filled. phone_look again.");
+      const phone = d.on?.(taskId)?.name;
+      const v = await d.saved!.value(taskId, { use: String(args.use ?? ""), ...(typeof args.part === "string" ? { part: args.part } : {}), web: !!same.web, place, ...(phone ? { phone } : {}) });
+      if ("ask" in v) return v.ask;
+      // Named in the watcher's line by what it is, never by what is in it.
+      note(taskId, { kind: "type", label: v.said });
+      v.typing();
+      try {
+        await dev(taskId).fill!({ app: place.app, bounds: same.bounds, value: v.value });
+      } catch (err) {
+        throw new Error((err as Error).message.replaceAll(v.value, "••••••"));
+      }
+      v.filled();
+      await Bun.sleep(300);
+      return after(taskId, `Filled [${n.ref}] from saved (${v.said})${on(taskId)}. The value is hidden from you.`);
+    },
+    canFill,
+  );
+
+  reg(
+    "phone_ask_to_pay",
+    "On an app's checkout, before any card field: ask the user's Go for this one payment with a card they saved. The card names the app, the amount and the card's last four. Then end your turn; after Go, fill the card with phone_fill within 15 minutes and place the order once (that Go covers the button). Paying with what the app itself keeps (its own saved card or balance) isn't this: tap its button, and phone_ask_go asks.",
+    {
+      type: "object",
+      properties: {
+        use: { type: "string", description: 'The card\'s handle from saved_list, e.g. "card:visa-4242".' },
+        amount: { type: "string", description: 'The total the app shows, e.g. "128.00".' },
+        currency: { type: "string", description: 'ISO code, e.g. "USD", "CNY", "JPY".' },
+        what: { type: "string", description: 'What it buys, in a few words: "Dinner for two, Trattoria".' },
+      },
+      required: ["use", "amount", "currency"],
+    },
+    async (args, taskId) => {
+      const s = await read(taskId);
+      if (s) screens.set(taskId, s);
+      const place = await placeOf(taskId);
+      if (s && s.app !== place.app) throw new Error("Another app came in front: phone_look again.");
+      const phone = d.on?.(taskId)?.name;
+      return d.saved!.askToPay(taskId, { use: String(args.use ?? ""), amount: String(args.amount ?? ""), currency: String(args.currency ?? ""), ...(args.what ? { what: String(args.what) } : {}), web: !!s?.nodes.some((n) => n.web && n.editable), place, ...(phone ? { phone } : {}) });
+    },
+    canFill,
+  );
 
   reg(
     "phone_ask_go",

@@ -77,8 +77,9 @@ snapshot). Animations off. One phone per Mac (D234: the home's and each worker M
 |---|---|---|
 | A tap whose words pay, buy, send, post, delete, install, call, confirm, sign out | the user's Go | `phone_ask_go` card; the Go covers one tap on that button in that app for 15 min, re-checked on screen |
 | Banks, wallets, payment apps, password managers, authenticators | nobody | invisible and untouchable (`gate.ts`) |
-| Password fields | the user | never read or typed |
-| Signing in, codes, CAPTCHAs | the user | `phone_ask_user` card → live view in the user's turn → **完成** |
+| Password fields | the user, or a saved sign-in | never read; filled only by `phone_fill` from what is saved (D1191, `autofill.md` §3b) |
+| Paying with a saved card | the user's Go on a Pay card, every time | `phone_ask_to_pay`, then `phone_fill`; that Go covers the app's pay button |
+| Any other signing in, codes, CAPTCHAs | the user | `phone_ask_user` card → live view in the user's turn → **完成** |
 | Watching | anyone of the user's windows | the task's turn; **接手** makes it the user's, every task blind until **还给它** |
 
 The partner doesn't ask before a send on the phone (persona rule 9): the phone asks at the tap.

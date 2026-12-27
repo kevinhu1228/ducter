@@ -25,6 +25,8 @@ data class TreeNode(
     val editable: Boolean = false,
     /** The field shows its hint, not text typed into it (Android 8+). */
     val hint: Boolean = false,
+    /** What the app says this field is for (its hint, else its own label): an empty field has no other name. */
+    val asks: String? = null,
     val kids: List<TreeNode> = emptyList(),
 )
 
@@ -47,6 +49,7 @@ object HandsetTree {
             attr(b, "class", cls)
             attr(b, "package", x.pkg)
             attr(b, "content-desc", if (x.password) "" else (x.desc ?: "").take(MAX_TEXT))
+            if (!x.asks.isNullOrBlank()) attr(b, "hint", x.asks.take(MAX_TEXT))
             flag(b, "checkable", x.checkable)
             flag(b, "checked", x.checked)
             flag(b, "clickable", x.clickable)

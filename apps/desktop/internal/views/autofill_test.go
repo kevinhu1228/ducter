@@ -159,3 +159,39 @@ func TestAutofillShots(t *testing.T) {
 		f.Close()
 	}
 }
+
+// D1191: an app on a phone is named with its id, and the card says what the OK covers.
+func TestCardsNameTheAppOnAPhone(t *testing.T) {
+	no := false
+	app := &protocol.SavedApp{ID: "com.trattoria.booking", Name: "Trattoria", Phone: "Pixel Fold", Of: "trattoria.example", Known: &no}
+	web := &protocol.SavedApp{ID: "com.trattoria.booking", Name: "Trattoria", Phone: "Pixel Fold", Web: true}
+	for _, lang := range []i18n.Lang{i18n.EN, i18n.ZH} {
+		a, _ := iaApp(t, lang)
+		style := decisionStyle{height: a.T.ControlMD, quietBg: a.T.Surface}
+		ds := []*store.DecisionState{
+			{Decision: protocol.Decision{DecisionID: "d1", Fill: &protocol.FillAsk{Site: "Trattoria", Handle: "signin:trattoria.example", Label: "Trattoria", Kind: "signin", App: app}}},
+			{Decision: protocol.Decision{DecisionID: "d2", Fill: &protocol.FillAsk{Site: "Trattoria", Handle: "me.address", Label: "Address", Kind: "detail", App: web}}},
+			{Decision: protocol.Decision{DecisionID: "d3", Pay: &protocol.PayAsk{Site: "Trattoria", Amount: "40.00", Currency: "USD", What: "Deposit", Handle: "card:visa-4242", Card: "Visa ••4242", Last4: "4242", NeedsCvc: true, FirstHere: true, App: app}}},
+		}
+		tt := ui.NewTesterWith(func(c *ui.Context) {
+			ui.Column(c).Width(440).Padding(20).Gap(28).Background(a.T.Surface).Children(func() {
+				ui.Column(c).Children(func() { a.fillButtons(c, ds[0], style) })
+				ui.Column(c).Children(func() { a.fillButtons(c, ds[1], style) })
+				ui.Column(c).Children(func() { a.payButtons(c, ds[2], style) })
+			})
+		}, 700, 1300, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+		tt.Frame()
+		tt.Advance(time.Second)
+		tt.Frame()
+		for _, w := range []string{"com.trattoria.booking", "Pixel Fold", "trattoria.example", a.L.T("pay.app.web"), a.L.T("fill.why.app.web")} {
+			if !hasText(tt, w) {
+				t.Errorf("%s: %q isn't on the cards", lang, w)
+			}
+		}
+		if dir := os.Getenv("DUCTER_AUTOFILL_SHOTS"); dir != "" {
+			f, _ := os.Create(filepath.Join(dir, fmt.Sprintf("mac-app-%s.png", lang)))
+			_ = png.Encode(f, tt.Image())
+			f.Close()
+		}
+	}
+}

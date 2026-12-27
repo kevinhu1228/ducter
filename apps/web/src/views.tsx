@@ -1794,7 +1794,7 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq }: { d: Decisi
       <div ref={ref} class={`partner askq pay${flash ? " flash" : ""}`} id={`d-${d.decisionId}`} data-reply={rk} data-seq={seq}>
         <div class={askLine(d)} dir="auto">
           <AskHeadMark d={d} />
-          <span class="ask-words">{d.said || (d.pay ? t("pay.title", d.pay.site) : fillTitle(d.fill!))}</span>
+          <span class="ask-words">{d.said || (d.pay ? t(d.pay.app ? "pay.title.app" : "pay.title", d.pay.site) : fillTitle(d.fill!))}</span>
           <HoverReply k={rk} />
         </div>
         <AskCard d={d} show={buttons || !open} body={d.pay ? <PayBody d={d} compact /> : <FillBody d={d} compact />} />

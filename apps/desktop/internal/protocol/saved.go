@@ -92,16 +92,17 @@ type SavedUse struct {
 // PayAsk is a 付款 / Pay card (D191): merchant, amount, card; the security
 // code goes with the Go.
 type PayAsk struct {
-	Site      string `json:"site"`
-	Frame     string `json:"frame,omitempty"` // D1186: the card form is another site's, in a frame on that page
-	Amount    string `json:"amount"`
-	Currency  string `json:"currency"`
-	What      string `json:"what,omitempty"`
-	Handle    string `json:"handle"`
-	Card      string `json:"card"`
-	Last4     string `json:"last4"`
-	NeedsCvc  bool   `json:"needsCvc"`
-	FirstHere bool   `json:"firstHere"`
+	Site      string    `json:"site"`
+	Frame     string    `json:"frame,omitempty"` // D1186: the card form is another site's, in a frame on that page
+	Amount    string    `json:"amount"`
+	Currency  string    `json:"currency"`
+	What      string    `json:"what,omitempty"`
+	Handle    string    `json:"handle"`
+	Card      string    `json:"card"`
+	Last4     string    `json:"last4"`
+	NeedsCvc  bool      `json:"needsCvc"`
+	FirstHere bool      `json:"firstHere"`
+	App       *SavedApp `json:"app,omitempty"` // D1191: paid in this app on a phone
 }
 
 // CheckoutAsk (D436): 去付款 / Go to checkout. The errand stopped at the
@@ -120,12 +121,13 @@ type CheckoutAsk struct {
 
 // FillAsk is the first use of a saved sign-in or private detail on a site.
 type FillAsk struct {
-	Site   string `json:"site"`
-	Page   string `json:"page,omitempty"` // D1186: that site's form is in a frame on this page
-	Handle string `json:"handle"`
-	Label  string `json:"label"`
-	Kind   string `json:"kind"`             // signin | detail
-	NoUser bool   `json:"noUser,omitempty"` // D1156: its user name isn't shown
+	Site   string    `json:"site"`
+	Page   string    `json:"page,omitempty"` // D1186: that site's form is in a frame on this page
+	Handle string    `json:"handle"`
+	Label  string    `json:"label"`
+	Kind   string    `json:"kind"`             // signin | detail
+	NoUser bool      `json:"noUser,omitempty"` // D1156: its user name isn't shown
+	App    *SavedApp `json:"app,omitempty"`    // D1191: filled in this app on a phone
 }
 
 // SavedReq asks for the Autofill list (T "saved").
@@ -351,4 +353,15 @@ func CardBrand(num string) string {
 		return "discover"
 	}
 	return "card"
+}
+
+// SavedApp is the app on a phone that gets what was saved, as Android names
+// it (D1191). Known is nil when the sign-in's website couldn't be asked.
+type SavedApp struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Phone string `json:"phone,omitempty"`
+	Web   bool   `json:"web,omitempty"`
+	Of    string `json:"of,omitempty"`
+	Known *bool  `json:"known,omitempty"`
 }

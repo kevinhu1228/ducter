@@ -55,8 +55,9 @@ object Handset {
      * while lent (a foreground service), says why precisely (network), and records the screen. 4 (D331):
      * its own link while Android's switch is on, lent or not; a Go on a locked phone waits for the unlock;
      * locking pauses a loan, and after unlocking the phone asks whether to keep lending it.
+     * 5 (D1191): says who the app in front is (place), and puts a saved value in one of its fields (fill).
      */
-    const val BRIDGE = 4
+    const val BRIDGE = 5
     /** D255: this run of the app's process: a hello from a new one that holds no loan means it was closed or killed. */
     val boot: String = java.util.UUID.randomUUID().toString().take(8)
     /** D255: the page's device token, from its hello (memory only, never stored): the app's own link and uploads use it. */
@@ -584,6 +585,7 @@ class HandsetService : AccessibilityService() {
             password = n.isPassword,
             editable = n.isEditable,
             hint = Build.VERSION.SDK_INT >= 26 && n.isShowingHintText,
+            asks = if (!n.isEditable) null else n.hintText?.toString()?.ifBlank { null } ?: (if (n.isShowingHintText) n.text?.toString() else null) ?: n.labeledBy?.text?.toString(),
             kids = kids,
         )
     }
@@ -597,6 +599,37 @@ class HandsetService : AccessibilityService() {
         if (!sent) no("the phone refused that touch")
     }
 
+    /** The one editable field at exactly these bounds, in the app in front. */
+    private fun fieldAt(n: AccessibilityNodeInfo, at: Rect, depth: Int = 0): AccessibilityNodeInfo? {
+        if (n.isEditable && n.isEnabled && Rect().also { n.getBoundsInScreen(it) } == at) return n
+        if (depth > 60) return null
+        for (i in 0 until n.childCount) n.getChild(i)?.let { k -> fieldAt(k, at, depth + 1)?.let { return it } }
+        return null
+    }
+
+    private fun nameOf(pkg: String): String = try {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (_: Exception) {
+        pkg
+    }
+
+    /** SHA-256 of what the app is signed with now, in hex. */
+    private fun certsOf(pkg: String): List<String> = try {
+        @Suppress("DEPRECATION")
+        val signed = if (Build.VERSION.SDK_INT >= 28) packageManager.getPackageInfo(pkg, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES).signingInfo?.let { if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory.takeLast(1).toTypedArray() }
+        else packageManager.getPackageInfo(pkg, android.content.pm.PackageManager.GET_SIGNATURES).signatures
+        signed.orEmpty().map { s -> java.security.MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) } }.sorted()
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    /** It opens any website, so what it shows can be any site's page. */
+    private fun isBrowser(pkg: String): Boolean {
+        val i = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("http://example.com")).addCategory(Intent.CATEGORY_BROWSABLE)
+        @Suppress("DEPRECATION")
+        return packageManager.queryIntentActivities(i, android.content.pm.PackageManager.MATCH_ALL).any { it.activityInfo.packageName == pkg }
+    }
+
     private fun focusedField(): AccessibilityNodeInfo? = findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
 
     internal fun act(m: String, a: JSONObject, ok: (Any?) -> Unit, no: (String) -> Unit) {
@@ -607,6 +640,22 @@ class HandsetService : AccessibilityService() {
             }
             "screen" -> ok(JSONObject().put("xml", HandsetTree.xml(front()?.let { model(it) })))
             "front" -> ok(JSONObject().put("app", front()?.packageName?.toString() ?: ""))
+            // D1191: which app this is, as Android names it, who signed it, and whether it opens any website.
+            "place" -> {
+                val pkg = front()?.packageName?.toString() ?: return no("no app is in front")
+                ok(JSONObject().put("app", pkg).put("name", nameOf(pkg)).put("certs", JSONArray(certsOf(pkg))).put("browser", isBrowser(pkg)))
+            }
+            // D1191: what the person saved, put in the very field the home read, only while that app is in
+            // front. The only way into a password field; nothing here keeps, says or shows the value.
+            "fill" -> {
+                val root = front() ?: return no("no app is in front")
+                if (root.packageName?.toString() != a.optString("app")) return no("another app came in front, so nothing was filled")
+                val at = Rect(a.optInt("l"), a.optInt("t"), a.optInt("r"), a.optInt("b"))
+                val f = fieldAt(root, at) ?: return no("that field isn't there any more, so nothing was filled: phone_look again")
+                f.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                if (f.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, a.optString("s")) })) ok(null)
+                else no("that field doesn't take text this way")
+            }
             "size" -> {
                 val wm = getSystemService(WINDOW_SERVICE) as WindowManager
                 val (w, h) = if (Build.VERSION.SDK_INT >= 30) wm.currentWindowMetrics.bounds.let { it.width() to it.height() }

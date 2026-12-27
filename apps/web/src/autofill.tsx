@@ -3,7 +3,7 @@
 // never comes back: a sign-in shows its site and user name, a card its last four, a private detail
 // only that it is kept. Edit replaces; there is no reveal. Also the 付款 / Pay card (the security
 // code typed on it goes with the Go and nowhere else) and the first-use OK card.
-import type { DetailKey, DetailView, FillAsk, KeyView, OnePasswordProblem, OnePasswordView, ProxyView, SavedErrorCode, SavedInput, SavedUse, SavedView } from "@ducter/protocol";
+import type { DetailKey, DetailView, FillAsk, KeyView, OnePasswordProblem, OnePasswordView, ProxyView, SavedApp, SavedErrorCode, SavedInput, SavedUse, SavedView } from "@ducter/protocol";
 import { DETAIL_CLASS, KEY_ENV } from "@ducter/protocol";
 import { cardBrand, cardLabel, luhn, siteOf } from "@ducter/protocol/src/saved.ts";
 import { useEffect, useState } from "preact/hooks";
@@ -822,6 +822,16 @@ export function AutofillSettings() {
   );
 }
 
+/** D1191: an app as Android names it, with its id: any app may call itself anything. */
+function AppName({ app }: { app: SavedApp }) {
+  return (
+    <>
+      {app.name}
+      {app.name !== app.id && <span class="pay-first pay-id">{app.id}</span>}
+    </>
+  );
+}
+
 /** 付款 / Pay: merchant, amount and card, the security code, then Pay or Not now. No default. */
 export function PayBody({ d, compact }: { d: DecisionState; compact?: boolean }) {
   const p = d.pay!;
@@ -830,7 +840,7 @@ export function PayBody({ d, compact }: { d: DecisionState; compact?: boolean })
   const ok = /^\d{3,4}$/.test(cvc);
   return (
     <>
-      {!compact && <div class="q">{t("pay.title", p.site)}</div>}
+      {!compact && <div class="q">{t(p.app ? "pay.title.app" : "pay.title", p.site)}</div>}
       <dl class="pay-facts">
         <dt>{t("pay.amount")}</dt>
         <dd class="pay-amount">
@@ -842,17 +852,23 @@ export function PayBody({ d, compact }: { d: DecisionState; compact?: boolean })
             <dd>{p.what}</dd>
           </>
         )}
-        <dt>{t("pay.where")}</dt>
+        <dt>{t(p.app ? "pay.app" : "pay.where")}</dt>
         <dd>
-          {p.site}
+          {p.app ? <AppName app={p.app} /> : p.site}
           {p.firstHere && <span class="pay-first">{t("pay.first")}</span>}
         </dd>
+        {p.app?.phone && (
+          <>
+            <dt>{t("pay.phone")}</dt>
+            <dd>{p.app.phone}</dd>
+          </>
+        )}
         <dt>{t("pay.card")}</dt>
         <dd>{p.card}</dd>
-        {p.frame && (
+        {(p.frame || p.app?.web) && (
           <>
             <dt>{t("pay.frame")}</dt>
-            <dd>{p.frame}</dd>
+            <dd>{p.frame ?? t("pay.app.web")}</dd>
           </>
         )}
       </dl>
@@ -902,7 +918,34 @@ export function FillBody({ d, compact }: { d: DecisionState; compact?: boolean }
           <dd>{f.page}</dd>
         </dl>
       )}
-      {(open || !compact) && <div class="small sub">{t(f.kind === "signin" ? "fill.why.signin" : f.page ? "fill.why.page" : "fill.why.detail")}</div>}
+      {f.app && (
+        <dl class="pay-facts">
+          <dt>{t("pay.app")}</dt>
+          <dd>
+            <AppName app={f.app} />
+          </dd>
+          {f.app.phone && (
+            <>
+              <dt>{t("pay.phone")}</dt>
+              <dd>{f.app.phone}</dd>
+            </>
+          )}
+          {f.app.of && (
+            <>
+              <dt>{t("fill.of")}</dt>
+              <dd>{f.app.of}</dd>
+            </>
+          )}
+          {f.app.web && (
+            <>
+              <dt>{t("pay.frame")}</dt>
+              <dd>{t("pay.app.web")}</dd>
+            </>
+          )}
+        </dl>
+      )}
+      {open && f.app?.of && !f.app.web && <div class="small sub">{t(f.app.known ? "fill.app.known" : f.app.known === false ? "fill.app.unnamed" : "fill.app.unknown", f.app.of)}</div>}
+      {(open || !compact) && <div class="small sub">{t(f.app ? (f.app.web ? "fill.why.app.web" : f.kind === "signin" ? "fill.why.app.signin" : "fill.why.app.detail") : f.kind === "signin" ? "fill.why.signin" : f.page ? "fill.why.page" : "fill.why.detail")}</div>}
       {open && f.noUser && <div class="small sub">{t("fill.nouser")}</div>}
       {open ? (
         <div class={compact ? "ask-acts" : "btns decide"}>

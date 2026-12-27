@@ -8,9 +8,10 @@ import type { WorkerLink } from "@ducter/protocol/src/internal.ts";
 import type { PhoneDevice, Raw, RunState } from "./device.ts";
 import type { PhoneHost } from "./host.ts";
 import type { Screen } from "./screen.ts";
+import type { PhonePlace } from "../saved/phone.ts";
 
 /** The device methods the home may call on a worker's phone. */
-const METHODS = new Set(["state", "ensure", "touch", "hold", "release", "stop", "jpeg", "screen", "tap", "swipe", "key", "text", "front", "apps", "launch", "size"]);
+const METHODS = new Set(["state", "ensure", "touch", "hold", "release", "stop", "jpeg", "screen", "tap", "swipe", "key", "text", "front", "apps", "launch", "size", "place", "fill"]);
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 
@@ -91,6 +92,14 @@ export function workerPhoneOps(host: PhoneHost): WorkerPhoneOps {
             if (!/^[A-Za-z][\w]*(\.[\w]+)+$/.test(String(x.pkg ?? ""))) throw new Error("not an app id");
             await dev.launch(String(x.pkg));
             return {};
+          case "place":
+            return await dev.place!();
+          case "fill": {
+            const b = Array.isArray(x.bounds) ? x.bounds.slice(0, 4).map(num) : [];
+            if (b.length !== 4 || typeof x.app !== "string" || typeof x.value !== "string" || !x.value) throw new Error("nothing to fill");
+            await dev.fill!({ app: x.app, bounds: b as [number, number, number, number], value: x.value.slice(0, 500) });
+            return {};
+          }
           case "size":
             return await dev.size();
         }
@@ -115,6 +124,9 @@ export function remotePhoneDevice(link: Pick<WorkerLink, "call" | "online">, o: 
     return link.call<T>("phone_dev", { m, a }, ms);
   };
   const noShell = (): Promise<never> => Promise.reject(new Error("not on a phone on another computer"));
+  const older = (e: Error): never => {
+    throw /no such phone method/.test(e.message) ? new Error("Ducter on the computer that phone runs on is too old to fill what the user saved: they update Ducter there. Until then the user does this step (phone_ask_user).") : e;
+  };
   return {
     state: () => (o.running?.() ? "running" : last),
     async ensure() {
@@ -153,6 +165,8 @@ export function remotePhoneDevice(link: Pick<WorkerLink, "call" | "online">, o: 
     front: async () => (await call<{ app: string }>("front"))?.app ?? "",
     apps: async () => (await call<{ apps: { pkg: string; label?: string }[] }>("apps"))?.apps ?? [],
     launch: async (pkg) => void (await call("launch", { pkg })),
+    place: () => call<PhonePlace>("place").catch(older),
+    fill: async (a) => void (await call("fill", a).catch(older)),
     size: async () => (await call<{ width: number; height: number }>("size")) ?? { width: 0, height: 0 },
   };
 }

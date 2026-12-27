@@ -14,7 +14,7 @@ class HandsetLifeTest {
         assertFalse(HandsetLife.late("tap", exp = 1_010_000, skew = skew, localNow = 1_004_000))
         // A paused page wakes a minute later with the tap still queued: refused.
         assertTrue(HandsetLife.late("tap", exp = 1_010_000, skew = skew, localNow = 1_070_000))
-        for (m in listOf("swipe", "key", "text", "launch")) assertTrue(HandsetLife.late(m, 1_010_000, skew, 1_070_000))
+        for (m in listOf("swipe", "key", "text", "fill", "launch")) assertTrue(HandsetLife.late(m, 1_010_000, skew, 1_070_000))
         // Reads and the beat are harmless late: they answer, and the home drops what it no longer waits for.
         for (m in listOf("screen", "front", "beat", "stop")) assertFalse(HandsetLife.late(m, 1_010_000, skew, 1_070_000))
     }

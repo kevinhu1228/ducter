@@ -50,4 +50,19 @@ class HandsetTreeTest {
     @Test fun empty() {
         assertEquals("<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation=\"0\"></hierarchy>", HandsetTree.xml(null))
     }
+
+    @Test
+    fun `an empty field says what it is for, a password field too, and never what it holds`() {
+        val x = HandsetTree.xml(
+            TreeNode("android.widget.FrameLayout", "a.b", null, null, null, intArrayOf(0, 0, 100, 300), kids = listOf(
+                TreeNode("android.widget.EditText", "a.b", "Email", null, null, intArrayOf(0, 0, 100, 90), editable = true, hint = true, asks = "Email"),
+                TreeNode("android.widget.EditText", "a.b", "made-up-secret", null, null, intArrayOf(0, 100, 100, 190), editable = true, password = true, asks = "Password"),
+                TreeNode("android.widget.Button", "a.b", "Go", null, null, intArrayOf(0, 200, 100, 290), clickable = true),
+            )),
+        )
+        assertTrue(x.contains("hint=\"Email\""))
+        assertTrue(x.contains("hint=\"Password\""))
+        assertFalse(x.contains("made-up-secret"))
+        assertEquals(2, Regex("hint=").findAll(x).count())
+    }
 }

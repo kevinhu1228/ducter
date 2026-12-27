@@ -80,14 +80,48 @@ Tests and the eval always use the key file (`DUCTER_SAVED_KEY=file`, and `bun te
 - The live view's own "fill from saved" (being built beside this) plugs in as another `FillSeam`
   (`packages/core/src/saved/fill.ts`): `where(taskId)` and `fill(taskId, ref, value)`.
 
+## 3b. In an app on a phone (D1191)
+
+The same store, the same cards, on a phone a task borrows (`use-this-phone.md`) and on Ducter's own
+(`phone-use.md`). `packages/core/src/saved/phone.ts` holds the rules; `android/tools.ts` the tools.
+
+- **Tools:** `saved_list`, `phone_fill {ref, use, part}`, `phone_ask_to_pay {use, amount, currency, what}`,
+  listed only while something is saved. The value goes from the home to the phone's app (bridge 5,
+  `fill`) or over adb's standard input, and into that one field; the model never holds it.
+- **Where** is the app in front as the phone itself names it: its id, name, the SHA-256 of its signing
+  certificate, and whether it opens any website. An OK is kept per id and certificate, so an app that
+  takes over a name asks again. Android's word on Ducter's own phone has no app name (the id stands in)
+  and has a certificate only for an app with web links.
+- **Whose app it is:** for a sign-in the home reads the site's own `/.well-known/assetlinks.json`
+  (https, no redirect followed) and the card says what it found: names this app, doesn't, couldn't be
+  asked. Most sites that have an app publish one; many don't, so it informs and never refuses.
+- **A web page inside an app** has no address the home can trust: the card says so, and its OK is for
+  that task only.
+- **A browser on the phone gets nothing.** Its address bar is read through the same tree as the page,
+  and a page's element ids show there too, so a page could draw a false address, and https can't be
+  checked. The task uses the site's app, Ducter's own browser, or the person does that step.
+- **What was filled is hidden** in every later read, and every phone tool's words are scrubbed of it.
+  While it shows, no picture is taken and no recording starts; nothing is filled while one runs.
+- **The Pay card's Go** is for that app, 15 minutes, and covers its pay button, never one that sends,
+  withdraws, tops up, tips or subscribes. Paying with what the app itself keeps stays `phone_ask_go`.
+- Banks, wallets, password managers, Android's settings and Ducter itself stay out of reach (`gate.ts`).
+- A brief that names a saved handle no longer opens Ducter's browser when the task needs a phone.
+- An empty field used to have no name in a read (only its hint had one, and it was dropped); a read now
+  says the hint, or no task could tell the e-mail field from the card's.
+
+Known limits: a phone linked over plain http on the home's own network carries the value as it carries
+one being saved; adb types ASCII only.
+
 ## 4. When the owner is asked
 
 | What | Rule | Card |
 |---|---|---|
 | A saved sign-in | only on its own site (the host or a subdomain of it); a look-alike page gets nothing and the task is told it may be one | the first use on that site: **第一次用存着的登录进 {site}？ / Sign in to {site} with what you saved, for the first time?**, **可以 / OK** · **暂不使用 / Not now**; never again on that site |
+| A saved sign-in or private detail in an app on a phone (D1191) | per app (id and certificate); on a web page inside an app, per task | the first use there: the same card, with **应用 / App** (its name and id), **手机 / Phone**, **登录信息 / Sign-in** (whose it is) and a line on whether that site names the app as its own |
 | A private detail | per site | the first time on each site: **第一次把你的{detail}给 {site}？ / Give {site} your {detail} for the first time?** |
 | A readable detail | none | — |
 | **Every payment** | the task calls `browser_ask_to_pay` on the checkout; the merchant is the page's host read by code, never the model's word | **在 {site} 付款？ / Pay on {site}?** with Amount, For, Merchant (+ **第一次在这里付款 / First payment here**), Card, and **填在 / Entered on** when the card form is another site's (D1186); the security-code field; **暂不付款 / Not now** · **支付 {amount} / Pay {amount}**. No default, never pushed past quiet hours as a default. Go without the code is refused. Without a saved card (or without the person's words to pay with it) an errand stops at the checkout instead: **去付款 / Go to checkout**, the person pays in the live view (D436, `errand.md`); a press that pays is refused by code outside this card's Go |
+| A payment in an app on a phone (D1191) | `phone_ask_to_pay`; the app is the one in front, by the phone's word | **在 {app} 里付款？ / Pay in {app}?**, with App and Phone in place of Merchant |
 | After Go | the card fills only on that site and in the form of the site the card named, for that task, within 15 minutes; a changed total means a new ask | — |
 | Any page that isn't https | nothing fills, nothing pays | the task says so |
 

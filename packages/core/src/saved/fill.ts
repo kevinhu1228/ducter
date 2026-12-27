@@ -27,6 +27,7 @@ import type { BrowserHost } from "../browser/host.ts";
 import { BLIND } from "../browser/tools.ts";
 import { FOCUS_FUNCTION } from "../browser/reader.ts";
 import { frameSessions, openPage, type Page } from "../browser/page.ts";
+import { createPhoneSaved, type PhoneSaved } from "./phone.ts";
 import { CARD_PARTS, detailLabel, SavedError, type SavedStore } from "./store.ts";
 import { OnePasswordError, plainName, WHY_TEXT, type OnePassword } from "./onepassword.ts";
 
@@ -151,6 +152,9 @@ export interface FillDeps {
   onePassword?: OnePassword;
   decisions?: FillDecisions;
   now?: () => number;
+  /** D1191: hides saved values in what a phone's tools answer; and how a site is asked which app is its own. */
+  scrub?: (text: string) => string;
+  fetcher?: typeof fetch;
 }
 
 export interface Fill {
@@ -165,6 +169,8 @@ export interface Fill {
   codes(): string[];
   /** D1156: why this site's sign-in is the person's to do, when it should have come from 1Password. */
   signInWhy(taskId: string, site: string): Promise<OnePasswordWhy | undefined>;
+  /** D1191: the same things for an app on a phone. */
+  phone: PhoneSaved;
   stop(): void;
 }
 
@@ -222,6 +228,8 @@ export function registerFillTools(d: FillDeps): Fill {
     d.tasks.setState(taskId, "needs_you", (card?.residency as any) ?? "hot");
   };
 
+  const phone = createPhoneSaved({ saved, now, any, title, ask, ...(d.onePassword ? { onePassword: d.onePassword } : {}), ...(d.scrub ? { scrub: d.scrub } : {}), ...(d.fetcher ? { fetcher: d.fetcher } : {}) });
+
   // The decisions the fill asked for, and their answers.
   const unsubscribe = log.subscribe((e) => {
     if (e.kind === "decision") {
@@ -244,6 +252,15 @@ export function registerFillTools(d: FillDeps): Fill {
     asked.delete(r.decisionId);
     const cvc = cvcs.get(r.decisionId);
     cvcs.delete(r.decisionId);
+    // D1191: a card about an app on a phone: its answer is for that app, never a site's.
+    if (a.pay?.app || a.fill?.app) {
+      try {
+        phone.answered(a.taskId, r.option === "go", a, cvc);
+      } catch (err) {
+        console.error("[saved] recording an answer failed:", (err as Error).message);
+      }
+      return;
+    }
     const task = title(a.taskId);
     if (a.fill) pendingOk.delete(okKey(a.taskId, a.fill.id ?? a.fill.handle, a.fill.site, a.fill.page));
     try {
@@ -461,7 +478,8 @@ export function registerFillTools(d: FillDeps): Fill {
       return !!a && a.until >= now() && onSite(site, a.site) && (!frame || frame === site || frame === a.frame);
     },
 
-    codes: () => [...[...approvals.values()].filter((a) => a.cvc && a.until >= now()).map((a) => a.cvc!), ...cvcs.values()],
+    codes: () => [...[...approvals.values()].filter((a) => a.cvc && a.until >= now()).map((a) => a.cvc!), ...phone.codes(), ...cvcs.values()],
+    phone,
     async signInWhy(taskId, site) {
       const was = failed.get(failKey(taskId, site));
       const sticks = was && now() - was.at < 10 * 60_000 ? was.why : undefined;
@@ -479,13 +497,18 @@ export function registerFillTools(d: FillDeps): Fill {
 const quoted = (s: string) => JSON.stringify(plainName(s));
 
 /** What a task (and the partner) reads about the saved things: names and handles, never values. */
-export function savedListText(saved: SavedStore, role: "task" | "partner", problem?: OnePasswordWhy): string {
+export function savedListText(saved: SavedStore, role: "task" | "partner", problem?: OnePasswordWhy, on: "browser" | "phone" = "browser"): string {
+  const text = listText(saved, role, problem);
+  return on === "phone" ? text.replaceAll("browser_fill", "phone_fill").replaceAll("browser_ask_to_pay", "phone_ask_to_pay").replaceAll("its first use on a site", "its first use in an app") : text;
+}
+
+function listText(saved: SavedStore, role: "task" | "partner", problem?: OnePasswordWhy): string {
   const v = saved.view();
   const lines: string[] = [];
   const sign = v.items.filter((x) => x.kind === "signin");
   const cards = v.items.filter((x) => x.kind === "card");
   if (!sign.length && !cards.length && !v.details.some((x) => x.kept)) return "Nothing is saved in Passwords & cards yet. The user adds sign-ins, cards and their details in Settings › Passwords & cards (zh: 设置 › 密码和银行卡).";
-  lines.push(role === "task" ? "Saved by the user (fill with browser_fill by handle; you never see the values):" : "Saved in Passwords & cards (tasks fill these by handle in Ducter's browser; nobody sees the values):");
+  lines.push(role === "task" ? "Saved by the user (fill with browser_fill by handle; you never see the values):" : "Saved in Passwords & cards (tasks fill these by handle in Ducter's browser, or in an app on a phone; nobody sees the values):");
   for (const s of sign) lines.push(`- ${s.handle}: sign-in for ${s.site}, user ${s.username ? quoted(s.username) : "(not shown)"}${s.in ? `, in 1Password (part "code" fills its one-time code, if it has one)` : ""}${s.okSites?.length ? "" : " (call browser_fill: its first use there asks the user's OK by itself)"}`);
   for (const c of cards) lines.push(`- ${c.handle}: ${c.label}, expires ${c.exp}, name ${c.name} (every payment: browser_ask_to_pay first)`);
   if (problem) lines.push(`- 1Password can't be read just now: ${WHY_TEXT[problem]}. A fill from it gives the user a sign-in card instead; they mend it in Settings › Passwords & cards.`);

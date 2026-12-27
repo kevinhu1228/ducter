@@ -157,7 +157,7 @@ export interface HandsetView {
 }
 
 /** The phone's methods the home may call, a small fixed set (never a shell). */
-export type HandsetMethod = "state" | "start" | "doing" | "stop" | "off" | "beat" | "screen" | "jpeg" | "tap" | "swipe" | "key" | "text" | "front" | "apps" | "launch" | "size" | "record" | "record_stop";
+export type HandsetMethod = "state" | "start" | "doing" | "stop" | "off" | "beat" | "screen" | "jpeg" | "tap" | "swipe" | "key" | "text" | "front" | "apps" | "launch" | "size" | "place" | "fill" | "record" | "record_stop";
 
 /**
  * A decision about the person's own phone: may this task use it now (use)? Or, D247: the task needs

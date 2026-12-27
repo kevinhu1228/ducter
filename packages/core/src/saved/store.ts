@@ -42,6 +42,8 @@ interface SignIn {
   addedAt: string;
   usedAt?: string;
   okSites: string[];
+  /** D1191: the apps on a phone the owner said OK to (appKey). */
+  okApps?: string[];
   /** D1156: 在 1Password 里 / In 1Password: where it is there; `password` is then always empty. sites: every website the item names. */
   op?: { vault: string; item: string; sites: string[] };
 }
@@ -69,11 +71,14 @@ interface Card {
   addedAt: string;
   usedAt?: string;
   paidSites: string[];
+  /** D1191: the apps it paid in (appKey): only for "first payment here", never a permission. */
+  okApps?: string[];
 }
 
 interface Detail {
   value: string;
   okSites: string[];
+  okApps?: string[];
   usedAt?: string;
 }
 
@@ -226,6 +231,9 @@ export interface SavedStore {
   /** A sign-in is allowed by its own id too: true only when the handle still names that one, and it is still for that site. */
   allow(handle: string, site: string, id?: string, page?: string): boolean;
   paidOn(handle: string, site: string): boolean;
+  /** D1191: the same per app on a phone, by its key (appKey). A sign-in is allowed by its own id too. */
+  okInApp(handle: string, app: string): boolean;
+  allowApp(handle: string, app: string, id?: string): boolean;
   record(use: Omit<SavedUse, "at"> & { at?: string }): void;
   /** Every saved value long enough to scrub from what a model reads (D191: belt and braces). */
   scrubList(): string[];
@@ -429,7 +437,7 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
           ? { ...was, site, username, ...(password ? { password } : {}), ...(input.label === undefined ? {} : labelOf(input.label) ? { label: labelOf(input.label) } : { label: undefined }) }
           : { id: newId(), handle: unique(v, `signin:${site}`), site, username, password, ...(input.label && labelOf(input.label) ? { label: labelOf(input.label) } : {}), addedAt: at, okSites: [] };
         // A sign-in moved to another site keeps no OK from the old one.
-        if (was && was.site !== site) (s.okSites = []), (s.handle = unique({ ...v, signins: v.signins.filter((x) => x.id !== was.id) }, `signin:${site}`));
+        if (was && was.site !== site) (s.okSites = []), delete s.okApps, (s.handle = unique({ ...v, signins: v.signins.filter((x) => x.id !== was.id) }, `signin:${site}`));
         v.signins = was ? v.signins.map((x) => (x.id === was.id ? s : x)) : [...v.signins, s];
         save(v);
         return signinView(s);
@@ -490,6 +498,7 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
         else delete s.label;
         // An OK holds only while the item still names that website.
         s.okSites = s.okSites.filter((x) => f.sites.some((y) => onSite(x, y)));
+        if (old && old.site !== site) delete s.okApps;
         // The handle a brief may name stays while the item is for that site.
         if (!old || !f.sites.some((y) => s.handle.replace(/#\d+$/, "") === `signin:${y}`)) s.handle = unique({ ...v, signins: [...v.signins, ...[...was.values()].filter((x) => x !== old)] }, `signin:${site}`);
         v.signins.push(s);
@@ -695,6 +704,18 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
     paidOn(handle, site) {
       const r = store.resolve(handle);
       return r?.kind === "card" && r.item.paidSites.includes(siteOf(site));
+    },
+    okInApp(handle, app) {
+      const r = store.resolve(handle);
+      return !!r && r.kind !== "proxy" && !!r.item.okApps?.includes(app);
+    },
+    allowApp(handle, app, id) {
+      const v = structuredClone(load());
+      const x = handle.startsWith("me.") ? v.details[handle.slice(3) as DetailKey] : handle.startsWith("signin:") ? v.signins.find((y) => y.handle === handle && y.id === id) : v.cards.find((y) => y.handle === handle);
+      if (!x || !app) return false;
+      if (!x.okApps?.includes(app)) x.okApps = [...(x.okApps ?? []), app];
+      save(v);
+      return true;
     },
     record(use) {
       const v = structuredClone(load());

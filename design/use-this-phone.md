@@ -122,7 +122,8 @@ blocked. The partner sets `needs.phone` for any work on a phone, set up or not.
 | Go | the home starts the loan on the phone: the pill appears, the task is told "you may use {phone} now", and works |
 | Not now | the task is told no, and its phone tools refuse until the person writes to the task again (D339): then its next phone tool asks with one new card |
 | A send, payment, delete… | `phone_ask_go`: the card says **在你的 {phone} 上** and what it taps; one Go, one tap |
-| The person's own step (a sign-in, a code) | `phone_ask_user`: **在你的 {phone} 上自己来，这时它什么都看不到。做完点「好了」。** The pill says **轮到你了**; every tool is blind until **好了 / Done** |
+| A sign-in, card or detail kept in 密码和银行卡 / Passwords & cards | the task fills it itself, never seeing it: one OK the first time in each app, a Pay card for every payment (D1191, `autofill.md` §3b); an app older than bridge 5 says it needs an update |
+| The person's own step (a sign-in that isn't saved, a code) | `phone_ask_user`: **在你的 {phone} 上自己来，这时它什么都看不到。做完点「好了」。** The pill says **轮到你了**; every tool is blind until **好了 / Done** |
 | The task stops working | the loan ends; the pill goes; the task's page shows **它把 {phone} 还给你了 · {time}** (D280: a hairline only, never a turn that wakes a finished task) |
 | The task is done with the phone but still working | `phone_give_back` (D280): the loan ends now, and the tool answers once the phone has let go, so the task can say it is the person's again; its next phone tool asks with a new card |
 | **停下 / Stop** from any window, on the pill or in the notification | the loan ends at once, the task's turn is interrupted, it is told, and its phone tools refuse; D339: once the person writes to the task (any message of their own), its next phone tool asks with one new card. The task never asks again on its own, and Ducter's or the partner's words never count |
