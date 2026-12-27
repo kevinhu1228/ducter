@@ -142,8 +142,8 @@ describe("recording consent is the person's turn, said everywhere (D280)", () =>
     const before = Date.now();
     expect(String(await call("c1", "phone_record_start"))).toMatch(/a card in every window tells them to/);
     const card = askOf("c1", "record").at(-1)!;
-    expect(card.question).toBe(recordAskText("Pixel Fold"));
-    expect(card.question).toBe("在 Pixel Fold 上点「立即开始」，它才能录屏");
+    expect(card.question).toBe(recordAskText("Pixel Fold", "en"));
+    expect(card.question).toBe("Tap Start now on Pixel Fold so it can record the screen"); // the task is in English
     expect(card.defaultOption).toBe("hold"); // silence never records
     const until_ = Date.parse(card.handset!.until!);
     expect(until_).toBeGreaterThanOrEqual(before + 250);

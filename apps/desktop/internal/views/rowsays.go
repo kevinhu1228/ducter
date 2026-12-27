@@ -342,7 +342,7 @@ func (a *App) rowSentence(task *store.Task, mark rowSign, room rowRoom) (words, 
 				if d.Stalled != nil && d.Stalled.What != "" {
 					q = d.Stalled.What // D1164
 				} else if d.CopyKey == nil {
-					q = a.questionOf(d)
+					q = firstNonEmpty(a.handsetAskLine(d), a.questionOf(d))
 				}
 			} else if r := task.Report(); r != nil && len(r.Questions) > 0 {
 				q = r.Questions[0].Text

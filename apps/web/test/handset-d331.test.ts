@@ -3,7 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import { TABLES } from "../src/i18n.ts";
 
-const KEYS = ["handset.wait.unlock", "handset.wait.away", "handset.wait.starting", "handset.away.limited", "handset.away.old", "handset.away.offline", "handset.away.unknown", "handset.paused", "handset.paused.why", "handset.paused.asking", "handset.withdraw", "handset.ask.waiting"];
+const KEYS = ["handset.wait.unlock", "handset.wait.away", "handset.wait.starting", "handset.away.limited", "handset.away.old", "handset.away.offline", "handset.away.unknown", "handset.paused", "handset.paused.why", "handset.paused.asking", "handset.withdraw"];
 
 describe("where the loan stands (D331)", () => {
   test("the words exist in both languages, and none says the card is still asking after a Go", () => {

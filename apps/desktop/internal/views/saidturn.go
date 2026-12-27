@@ -32,10 +32,7 @@ func (a *App) saidTurn(d *store.DecisionState) (words string, typed bool, line s
 		}
 		return text, true, ""
 	case "hold":
-		words = a.L.T("decision.hold")
-		if d.Stalled != nil && d.HoldLabel != "" {
-			words = d.HoldLabel // D1164: 先停着 / Leave it stopped
-		}
+		words = a.holdLabel(d) // D1187: the button they tapped: 不借, 先停着 (D1164), else 先等等
 		if d.Where != nil {
 			line = a.L.T("where.ask.waited", d.Where.Device)
 		}

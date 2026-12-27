@@ -105,8 +105,23 @@ const surface = (kind: "conversation" | "task" | "onhand", w: number) => {
   return `<div class="phone" data-width="${w}" style="width:${w}px"><div class="onhand-list"><div class="ocards"><div class="ocard">${decision}</div></div></div></div>`;
 };
 
+/** D1187: a mark beside an ask's words stands on its first line's middle, whatever the script's leading. */
+const MARK = `<svg class="kind-mark" width="16" height="16" viewBox="0 0 16 16"><path d="M4 1h8v14H4z"/></svg>`;
+const EYE = `<svg width="16" height="16" viewBox="0 0 16 16"><path d="M1 8h14"/></svg>`;
+const MARKED = [
+  ["zh", " han", "可以用你的 Pixel Fold 打开地图，查一下附近的早餐店吗？"],
+  ["en", "", "May I open the maps app on your Pixel Fold and look for breakfast nearby?"],
+]
+  .map(
+    ([lang, han, words]) =>
+      `<div class="mark-row" lang="${lang}" style="width:300px"><div class="partner askq"><div class="bubble ask-line has-kind${han}">${MARK}<span class="ask-words"><span class="ask-said">${words}</span></span></div></div></div>` +
+      `<div class="mark-row" lang="${lang}" style="width:300px"><div class="signin-why">${EYE}<span class="ask-words">${words}</span></div></div>`,
+  )
+  .join("");
+
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>${css}</style></head><body>` +
   WIDTHS.map((w) => (["conversation", "task", "onhand"] as const).map((k) => surface(k, w)).join("")).join("") +
+  MARKED +
   `<pre id="result"></pre><script>
 {
   const bad = [];
@@ -125,7 +140,14 @@ const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
       }
     }
   }
-  document.getElementById("result").textContent = JSON.stringify({ widths: [...document.querySelectorAll(".phone")].map((p) => p.dataset.width), bad });
+  const marks = [...document.querySelectorAll(".mark-row")].map((row) => {
+    const svg = row.querySelector("svg").getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(row.querySelector(".ask-words"));
+    const line = range.getClientRects()[0];
+    return Math.abs(svg.top + svg.height / 2 - (line.top + line.height / 2));
+  });
+  document.getElementById("result").textContent = JSON.stringify({ marks, widths: [...document.querySelectorAll(".phone")].map((p) => p.dataset.width), bad });
 }
 </script></body></html>`;
 
@@ -183,9 +205,11 @@ if (!browser) {
       const out = `${run.stdout ?? ""}`;
       const m = /<pre id="result">([\s\S]*?)<\/pre>/.exec(out);
       if (!m) throw new Error(`Chrome drew no result (status ${run.status}):\n${out.slice(-1200)}\n${run.stderr?.slice(-1200) ?? ""}`);
-      const got = JSON.parse(m[1]!.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")) as { widths: string[]; bad: { w: string; card: string; why: string }[] };
+      const got = JSON.parse(m[1]!.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")) as { marks: number[]; widths: string[]; bad: { w: string; card: string; why: string }[] };
       expect(got.widths).toEqual(["320", "320", "320", "390", "390", "390", "430", "430", "430"]);
       expect(got.bad).toEqual([]);
+      expect(got.marks).toHaveLength(4);
+      expect(got.marks.filter((off) => off > 1)).toEqual([]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

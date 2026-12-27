@@ -115,7 +115,7 @@ blocked. The partner sets `needs.phone` for any work on a phone, set up or not.
 
 | Moment | What happens |
 |---|---|
-| A task's first phone tool | one card, **「{task}」想借你的 {phone} 用一会儿 / "{task}" wants to borrow your {phone}**, with what it will do; **不借 / Not now** · **借给它 / Lend it**; no default ever (silence never lends a phone); the task is told to end its turn |
+| A task's first phone tool | one card, **「{task}」想借你的 {phone} 用一会儿 / "{task}" wants to borrow your {phone}** (under the task's own title only **想借你的 {phone} 用一会儿 / Wants to borrow your {phone}**, D1187), over its buttons **用的时候，屏幕顶上一直有提示，随时能停。发送、付款前会再问你。/ The phone shows it's in use the whole time, and you can stop it any time. It asks again before sending or paying.**; **不借 / Not now** · **借给它 / Lend it**; no default ever (silence never lends a phone); the task is told to end its turn |
 | The phone isn't connected | the card says so (**现在连不上 {phone}：借给它以后，手机连上就开始。**); a Go waits, and the loan starts when the app's own link connects (D331: it is up whenever the switch is on, so with Ducter closed too); meanwhile the tools and the opened task say it as it stands (§4.5) |
 | Go, the phone locked (D331) | never through the lock: the phone shows **解锁后，「{task}」就开始** with **不借了**, and the loan starts on unlock (§4.5) |
 | Go | the home starts the loan on the phone: the pill appears, the task is told "you may use {phone} now", and works |

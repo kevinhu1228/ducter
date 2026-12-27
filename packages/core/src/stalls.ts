@@ -204,7 +204,7 @@ export function createStalls(o: {
     await o.tell(taskId, `The user saw that you stopped ${d.stalled!.n} times without a report and says: go on. Carry on from where you stopped, and end this turn with report_to_main: done with what shows it, blocked with why, or your question.`);
   }
 
-  for (const e of log.read({ stream: "channel", kinds: ["decision"], has: ["stalled"], limit: 500 })) {
+  for (const e of log.read({ kinds: ["decision"], has: ["stalled"], limit: 500 })) { // every partner's
     const d = e.body as Bodies["decision"];
     if (!d.stalled || !d.taskId) continue;
     if (decisions.isPending(d.decisionId) || (left(d.decisionId) && startOf(d.taskId) < e.seq)) cards.set(d.taskId, d.decisionId);
