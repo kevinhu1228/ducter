@@ -102,12 +102,13 @@ export const TEAMMATE_TURN_TOOLS = new Set(["memory_search", "bridge_reply", "as
  * instead of `text`), and a silent undefined would reach the task as an empty turn.
  */
 export function checkArgs(tool: string, schema: object, args: unknown) {
-  const s = schema as { required?: string[]; properties?: Record<string, { type?: string }> };
+  const s = schema as { required?: string[]; properties?: Record<string, { type?: string; default?: unknown }> };
   if (!s.required?.length) return;
   const a = (args && typeof args === "object" ? args : {}) as Record<string, unknown>;
   const bad = s.required.filter((k) => {
     const v = a[k];
-    if (v === undefined || v === null) return true;
+    // D1198: a field with a default is required so a model weighs it, not so a call without it fails.
+    if (v === undefined || v === null) return s.properties?.[k]?.default === undefined;
     // D479: a JSON-text field (tool-schema.ts jsonText) may come as the object itself.
     return s.properties?.[k]?.type === "string" && (typeof v === "string" ? !v.trim() : typeof v !== "object");
   });

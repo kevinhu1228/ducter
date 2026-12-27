@@ -32,9 +32,12 @@ func shortPR(pr string) string {
 
 // relayWords is a relay line's words and the facts after it (CI's counts,
 // how many more), each its own element.
-func (a *App) relayWords(task *store.Task, n *RelayNews) (string, []string) {
+func (a *App) relayWords(task *store.Task, n *RelayNews, yours bool) (string, []string) {
 	who := a.taskName(task)
 	if n == nil {
+		if yours { // D1198
+			return a.L.T("relay.yours", who), nil
+		}
 		return a.L.T("relay.said", who), nil
 	}
 	pr := shortPR(n.PR)
@@ -78,7 +81,7 @@ func (a *App) marginMark(c *ui.Context, task *store.Task) {
 // button and the text the task read opens under it, in place.
 // A wake (the task's own wait came true) has a small dot in place of the
 // figure: it is no one's words, and a long loop draws hundreds of them.
-func (a *App) relayLine(c *ui.Context, task *store.Task, key, line string, more []string, at, raw string, figure bool) {
+func (a *App) relayLine(c *ui.Context, task *store.Task, key, line string, more []string, at, raw string, figure bool, note ...string) {
 	t := a.T
 	open := a.open[key]
 	ui.Column(c.Key(key)).Gap(t.S1).MinWidth(0).Children(func() {
@@ -101,8 +104,14 @@ func (a *App) relayLine(c *ui.Context, task *store.Task, key, line string, more 
 			a.open[key] = !open
 		}
 		if open && raw != "" {
-			uiText(c.Key("raw"), raw).FontSize(t.XS).LineHeight(leadingFor(raw, 1.55)).TextColor(t.InkSoft).Selectable().
-				Padding(t.S2, t.S3).Margin(0, 0, t.S1, 24).Radius(t.RadiusSM).Background(t.SurfaceSunken)
+			ui.Column(c.Key("raw")).Gap(t.S1).Padding(t.S2, t.S3).Margin(0, 0, t.S1, 24).Radius(t.RadiusSM).Background(t.SurfaceSunken).Children(func() {
+				uiText(c.Key("rawtext"), raw).FontSize(t.XS).LineHeight(leadingFor(raw, 1.55)).TextColor(t.InkSoft).Selectable()
+				for _, n := range note { // D1198: beside the person's words, what the partner added
+					if n != "" {
+						a.addedNote(c, task, n, t.XS, 0)
+					}
+				}
+			})
 		}
 	})
 }
@@ -425,4 +434,30 @@ func (a *App) workFacts(body []Block, took time.Duration) []string {
 		out = append(out, a.shortDur(took))
 	}
 	return out
+}
+
+// addedNote is what the partner added beside the person's words (D1198): its
+// own label over its own words, one step quieter than theirs.
+func (a *App) addedNote(c *ui.Context, task *store.Task, note string, size float32, lines int) {
+	t := a.T
+	ui.Column(c.Key("added")).Gap(2).Margin(t.S1, 0, 0, 0).Children(func() {
+		uiText(c, a.L.T("task.asked.added", a.taskName(task))).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted)
+		tx := uiText(c, note).FontSize(size).LineHeight(leadingFor(note, 1.55)).TextColor(t.InkMuted).Selectable()
+		if lines > 0 {
+			tx.MaxLines(lines)
+		}
+	})
+}
+
+// noteWidth is a note's length in letters, a CJK one as two: whether it can
+// pass the three lines the card shows.
+func noteWidth(s string) int {
+	n := 0
+	for _, r := range s {
+		n++
+		if r >= 0x2e80 {
+			n++
+		}
+	}
+	return n
 }

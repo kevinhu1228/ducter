@@ -63,19 +63,22 @@ describe("live-run regressions", () => {
     expect(fr.sessions[0]!.spec.env).toBeUndefined();
   });
 
-  test("task_open without title derives one from the brief; without brief it fails before touching the channel", async () => {
+  test("task_open without title derives one; with no facts the user's words are the brief (D1198); with neither it fails before touching the channel", async () => {
     let bad: any, good: any;
-    const { fc, fr, partner, user } = setup(async (_i, s) => {
-      bad = await fc.callTool("task_open", { title: "x" });
-      good = await fc.callTool("task_open", { brief: "User's words: \"Fix the flaky test in ~/dev/foo\"\nDone: tests pass" });
+    const { fc, fr, partner, user } = setup(async (_i, s, n) => {
+      if (n === 0) good = await fc.callTool("task_open", { facts: ["The test is in ~/dev/foo/test/cart.test.ts"] });
+      else bad = await fc.callTool("task_open", { title: "x" });
       s.end();
     });
     user("Fix the flaky test in ~/dev/foo");
     await partner.idle();
+    // A line quoted with nothing said about it: no words of theirs to hand over.
+    partner.onTrigger(fc.core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "", quotes: [{ quote: "the test flakes" }] } } as never));
+    await partner.idle();
     expect(bad.ok).toBe(false);
     expect(good.ok).toBe(true);
     expect(fr.opened).toHaveLength(1);
-    expect(fr.opened[0]!.title).toBe("User's words: \"Fix the flaky test in ~/dev/foo\"");
+    expect(fr.opened[0]!.title).toBe("Fix the flaky test in ~/dev/foo");
     const channelText = JSON.stringify(fc.events.filter((e) => e.stream === "channel").map((e) => e.body));
     expect(channelText).not.toContain("undefined");
     expect(fc.events.filter((e) => e.kind === "ack")).toHaveLength(1);

@@ -49,7 +49,7 @@ import { GConfirm } from "./set-grid.tsx";
 import { prsCarried } from "@ducter/protocol/src/pr-state.ts";
 import { providerError, providerErrorKey } from "./task-words.ts";
 import { terminalText } from "@ducter/protocol/src/terminal.ts";
-import { AgainLine, againOpen, AgainReport, againReport, againTick, againTurn, PartnerRelay, RelayLine, ResultCard } from "./task-result.tsx";
+import { AddedNote, AgainLine, againOpen, AgainReport, againReport, againTick, againTurn, PartnerRelay, RelayLine, ResultCard } from "./task-result.tsx";
 import { handOn, shiftUnder } from "./follow.ts";
 import type { TaskScrollBridge } from "./task-place.ts";
 
@@ -237,14 +237,32 @@ const sameWords = (a: string, b: string) => a.trim().replace(/[\s。.]+$/, "") =
 
 /** The brief, or what the partner passed on: a quiet card under who said it, three lines until
  *  opened; a hidden key said so; its pictures small under the words. */
-function PromptCard({ task, b, label }: { task: Task; b: Block & { text: string; media?: MediaRef[] }; label: string }) {
+function PromptCard({ task, b, label }: { task: Task; b: Block & { text: string; note?: string; media?: MediaRef[] }; label: string }) {
   const [open, setOpen] = useState(false);
-  const long = b.text.split("\n").length > 3 || [...b.text].length > 180;
-  const hidden = b.text.includes(HIDDEN);
+  const el = useRef<HTMLElement>(null);
+  // Before it is laid out, a guess by length; then whether a line of it is really cut at this width.
+  const guess = b.text.split("\n").length > 3 || [...b.text].length > 180 || (!!b.note && (b.note.split("\n").length > 3 || b.note.replace(/[\u2e80-\uffff]/g, "xx").length > 130));
+  const [cut, setCut] = useState<boolean>();
+  useLayoutEffect(() => {
+    const card = el.current;
+    if (open || !card) return;
+    const read = () => {
+      const parts = [...card.querySelectorAll<HTMLElement>(".brief-text, .added-text")].filter((x) => x.clientHeight > 0);
+      if (parts.length) setCut(parts.some((x) => x.scrollHeight > x.clientHeight + 1));
+    };
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(read);
+    ro.observe(card);
+    return () => ro.disconnect();
+  }, [open, b.text, b.note]);
+  const long = open || (cut ?? guess);
+  const hidden = b.text.includes(HIDDEN) || !!b.note?.includes(HIDDEN);
   return (
-    <section class={`brief${open ? " open" : ""}`} aria-label={label}>
+    <section ref={el} class={`brief${open ? " open" : ""}`} aria-label={label}>
       <small>{label}</small>
       <div class="brief-text">{b.text}</div>
+      {b.note ? <AddedNote note={b.note} persona={task.card?.persona} /> : null}
       {b.media?.length ? <MediaBlock media={b.media} side="task" ctx={{ kind: "task", taskId: task.id }} /> : null}
       {(hidden || long) && (
         <div class="brief-foot">
@@ -1343,7 +1361,7 @@ class TurnView extends Component<{ task: Task; turn: Turn; queued: boolean; live
         {/* D677: what Ducter told it, one line in the person's words; what it read opens under it. */}
         {(p?.k === "wake" || p?.k === "told") && <RelayLine line={promptLine(p, A.nameOf(task.card?.persona))} at={seqClock(task, p.seq)} raw={p.text || undefined} persona={task.card?.persona} figure={p.k === "told"} />}
         {/* D1154: a brief that is only the title says nothing the head or the tab over it hasn't. */}
-        {p?.k === "brief" && (!sameWords(p.text, title(task)) || !!p.media?.length) && <PromptCard task={task} b={p} label={p.by === "you" ? t("task.asked.you") : p.by === "agent" ? t("agent.asked", harnessName(harnessOf(task))) : t("task.asked", A.nameOf(task.card?.persona))} />}
+        {p?.k === "brief" && (!sameWords(p.text, title(task)) || !!p.note || !!p.media?.length) && <PromptCard task={task} b={p} label={p.by === "you" ? t("task.asked.you") : p.by === "agent" ? t("agent.asked", harnessName(harnessOf(task))) : t("task.asked", A.nameOf(task.card?.persona))} />}
         {p?.k === "brief" && <RecalledLine task={task} />}
         {p?.k === "partner" && <PartnerRelay task={task} b={p} at={seqClock(task, p.seq)} />}
         {p?.k === "you" && <YouBubble task={task} b={p} />}

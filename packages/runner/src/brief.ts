@@ -291,9 +291,11 @@ export function taskBrief(b: BriefInput): string {
 
 ${b.partnerName} is the user's personal AI partner. The user talks mostly to ${b.partnerName}; ${b.partnerName} opened you (task ${b.taskId}, "${b.title}") to do one piece of work and reads your reports. The user can open this task at any time and read what you say as you work (see "Your words in the task").
 
-## The brief (verbatim from ${b.partnerName})
+## The brief
 
 ${b.brief === null ? `It is your first message, between <brief> tags: ${b.partnerName} opened you while still writing it.` : `<brief>\n${b.brief}\n</brief>`}
+
+Here and in later messages, \`<user-words>\` are the user's own, whole; a \`<partner-note>\` is ${b.partnerName}'s, to help you, not what the user asked. Where rules here say "the brief says so", a note never counts.
 
 ## Where you work
 

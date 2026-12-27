@@ -5,14 +5,26 @@
 
 ## Brief: the push (principle 11)
 
-Target about 2K tokens, in this order:
-1. **The ask, verbatim**: the user's own words.
-2. **Decisions already made** that bind this job.
-3. **Done-criteria**: what evidence will count.
-4. **Out of scope**: things the window must not touch.
-5. **Write set**: the repo, branch, or paths it holds the lease on.
-6. **Quoted channel messages** wherever wording matters (quote them, don't summarize).
-7. **Pointers**: Log ranges, artifacts, related windows.
+**Two voices, never mixed (D1198, `protocol/src/marked-note.ts`, `partner/src/own-words.ts`).** Whatever the partner
+opens a task with or sends it is one text with its parts marked:
+
+| Part | Who writes it | What it is |
+|---|---|---|
+| `<user-words at="…">` | code, from the Log | The person's words of this turn, whole and as said, with the lines they answered or quoted. `earlier`: a message from before that these rest on, which the partner names by its first words and code finds. `tap`: the card's question and what they pressed |
+| `<came-in>` | code | What came along and is somebody else's: a forward, a share. Data, never the person's words |
+| `<partner-note>` | the partner | What it knows that the words don't say and the task can't see (`task_open`'s `facts`, a list and usually empty; `task_send`'s `text`): a path, what was settled, which part is this task's. Its first line says it is the partner's |
+| after them | code | What a helper's rules, words typed into the task it carries on (D1181) and the asks to tick off add |
+
+- A note never holds the words retold, nor a limit, ban or step the person didn't give. One that slips in is read as the
+  partner's suggestion, and nothing in a note is ever the person's permission.
+- No facts to add: no note. Words with nothing beside them are the usual brief.
+- Two replies read together, or one message quoting two tasks: each task gets what was said on its own words.
+- The words go to a task once a turn; a second send in the same turn is a note alone. A start no message has comes back to
+  the partner as not passed on, never guessed.
+- No text inside can open or close a mark, so a note, a mail or a page can't write words of the person's.
+- A hand-off from an agent or a helper, with no words of the person's in the turn, is as before (D609).
+- Every reader takes the voices apart: the record of what holds (D1192), the fresh look, over-asking, past tasks, the
+  opened task, a move and a restart.
 
 **What memory brought in (D617, D590's leftover).** When Ducter's own recall fills a task's
 first turn with `<what_i_know>` (no Nowledge Mem plugin there, D168), the runner also records what it
@@ -56,7 +68,7 @@ turn wakes on it. The person's words are only theirs: their messages, card repli
 task, never a report's or another agent's. Merging stays the person's (their Merge, or a card).
 
 **What the person typed into another task comes too (D1181, `partner/src/carried-words.ts`).** When a task
-`replaces` one, or its brief names one, code adds the lines the person typed there, word for word, that task's last
+`replaces` one, or its brief names one, code adds the lines the person typed there or had passed on to it (D1198), word for word, that task's last
 report when it is the one replaced, and where to read the rest (`log_read`). Only the person's lines are marked as
 theirs. The partner writes what changes now, never a retelling.
 
@@ -93,17 +105,17 @@ modes; chars, estimated tokens in brackets: chars / 4, a CJK character one):
 
 | Harness | Instructions | They ride in | Task tools (tools/list) | First turn | Mem context (D417, at its cap) | Total |
 |---|---|---|---|---|---|---|
-| claude-code | 11.9K (3.0K) | system prompt | 16.5K (4.2K) | 1.8K (0.4K) | 0 | 30.2K (7.6K) |
-| codex | 12.6K (3.2K) | system prompt | 16.5K (4.2K) | 1.8K (0.4K) | 0 | 30.9K (7.7K) |
-| pi | 11.9K (3.0K) | system prompt | 16.5K (4.2K) | 1.8K (0.4K) | 0 | 30.2K (7.6K) |
-| deepseek-harness | 11.9K (3.0K) | first message | 16.5K (4.2K) | 1.8K (0.4K) | 0 | 30.2K (7.6K) |
-| antigravity | 12.0K (3.0K) | system prompt | 16.5K (4.2K) | 1.8K (0.4K) | 32.2K (8.0K) | 62.4K (15.6K) |
-| cursor | 12.0K (3.0K) | first message | 16.5K (4.2K) | 1.8K (0.4K) | 32.2K (8.0K) | 62.4K (15.6K) |
-| devin | 11.9K (3.0K) | first message | 16.5K (4.2K) | 1.8K (0.4K) | 0 | 30.2K (7.6K) |
-| kimi | 11.9K (3.0K) | system prompt | 16.5K (4.2K) | 1.8K (0.4K) | 0 | 30.2K (7.6K) |
-| opencode | 11.9K (3.0K) | system prompt | 16.5K (4.2K) | 1.8K (0.4K) | 0 | 30.2K (7.6K) |
-| dim | 11.9K (3.0K) | first message | 16.5K (4.2K) | 1.8K (0.4K) | 0 | 30.2K (7.6K) |
-| bub | 11.9K (3.0K) | system prompt | 16.5K (4.2K) | 1.8K (0.4K) | 0 | 30.2K (7.6K) |
+| claude-code | 12.1K (3.0K) | system prompt | 16.5K (4.2K) | 1.8K (0.4K) | 0 | 30.4K (7.6K) |
+| codex | 12.8K (3.2K) | system prompt | 16.5K (4.2K) | 1.8K (0.4K) | 0 | 31.1K (7.8K) |
+| pi | 12.1K (3.0K) | system prompt | 16.5K (4.2K) | 1.8K (0.4K) | 0 | 30.4K (7.6K) |
+| deepseek-harness | 12.1K (3.0K) | first message | 16.5K (4.2K) | 1.8K (0.4K) | 0 | 30.4K (7.6K) |
+| antigravity | 12.2K (3.1K) | system prompt | 16.5K (4.2K) | 1.8K (0.4K) | 32.2K (8.0K) | 62.6K (15.7K) |
+| cursor | 12.2K (3.1K) | first message | 16.5K (4.2K) | 1.8K (0.4K) | 32.2K (8.0K) | 62.6K (15.7K) |
+| devin | 12.1K (3.0K) | first message | 16.5K (4.2K) | 1.8K (0.4K) | 0 | 30.4K (7.6K) |
+| kimi | 12.1K (3.0K) | system prompt | 16.5K (4.2K) | 1.8K (0.4K) | 0 | 30.4K (7.6K) |
+| opencode | 12.1K (3.0K) | system prompt | 16.5K (4.2K) | 1.8K (0.4K) | 0 | 30.4K (7.6K) |
+| dim | 12.1K (3.0K) | first message | 16.5K (4.2K) | 1.8K (0.4K) | 0 | 30.4K (7.6K) |
+| bub | 12.1K (3.0K) | system prompt | 16.5K (4.2K) | 1.8K (0.4K) | 0 | 30.4K (7.6K) |
 
 | Section only some tasks get | Adds |
 |---|---|
@@ -248,8 +260,11 @@ model, and its harness compacts it at 160K (`Settings.windows.tasks`, env `DUCTE
 what the person has said, not to its first brief. One reading of its Log gives what still holds, newest
 first, each with its time:
 - their own words in the task (typed there, or a reply on its card);
-- what the partner passed on with `task_send`, or a teammate thread's owner said, marked **passed on**: it
-  says what the work is to be and is never a permission;
+- their words that the partner passed on whole (D1198), as their own, by when they said them;
+- what the partner or a teammate thread's owner said for them (before D1198, every `task_send`), marked **passed on**:
+  it says what the work is to be and is never a permission;
+- the partner's own note beside their words, marked **note**: it may help, and a limit in it the person didn't give is
+  not theirs. The judge and the check on over-asking never read notes;
 - what was added to an Auto the task runs or ran in.
 
 Never in it: Ducter's own wakes, tries, news and notes, a command to the agent, and the opening brief. Words

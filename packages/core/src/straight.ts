@@ -11,6 +11,7 @@
 // The Log holds all of it: `straight` says who has the message, the task's own stream says whether it has
 // read it, and `ai_msg.by` is its answer. A restart in the middle reads them again; a message with no
 // `straight` yet is simply the partner's.
+import { plainWords } from "@ducter/protocol/src/marked-note.ts";
 import type { Attention, Bodies, LogEvent, MediaRef, TaskCard } from "@ducter/protocol";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import type { Asks } from "./asks.ts";
@@ -160,7 +161,7 @@ export function createStraight(d: StraightDeps): Straight {
     };
     return {
       works: list.map((t) => {
-        const told = lastTo(t.taskId)?.text;
+        const told = plainWords(lastTo(t.taskId)?.text ?? "");
         const now = t.lastReport?.summary ?? (t.attention === "working" ? "at work" : undefined);
         return { key: key.get(t.taskId)!, title: t.title, ...(now ? { now } : {}), ...(told ? { told } : {}) };
       }),

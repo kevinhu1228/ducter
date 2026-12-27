@@ -11,6 +11,7 @@ import type { MediaRef } from "./media.ts";
 import { redact } from "./redact.ts";
 import { splitLineQuotes, type SentLine } from "./line-quote.ts";
 import { briefShown } from "./brief-shown.ts";
+import { type Marked, readMarks } from "./marked-note.ts";
 import { backgroundStep, splitTool, stepOf, stepPath, type Step } from "./steps.ts";
 import { harnessName } from "./harnesses.ts";
 import type { Refusal } from "./refusals.ts";
@@ -80,7 +81,7 @@ export type Block =
   // media (D206): the pictures that came with it (a brief, your words, the partner's) or that a report showed.
   // full (D320): the whole text's length when it was cut at TEXT_MAX (brief, voice, you, partner, report).
   // by "agent" (D813): in a subagent's own conversation, what the task's own agent asked it.
-  | { k: "brief"; seq: number; text: string; full?: number; by: "you" | "partner" | "agent"; media?: MediaRef[] }
+  | { k: "brief"; seq: number; text: string; full?: number; by: "you" | "partner" | "agent"; media?: MediaRef[]; /** D1198: what the partner added beside the person's words, in its own. */ note?: string }
   /** The agent's own words, said once; `saved` when its checkpoint said the same words. */
   | { k: "voice"; seq: number; text: string; full?: number; saved?: boolean }
   /**
@@ -96,7 +97,7 @@ export type Block =
   | { k: "go"; seq: number; label: string; text: string }
   /** D677: `news`: what Ducter's PR watch told it, as facts (the owned_news logged after it); the
    *  clients say it as one line in the person's words, the text opening under it. */
-  | { k: "partner"; seq: number; text: string; full?: number; media?: MediaRef[]; news?: RelayNews }
+  | { k: "partner"; seq: number; text: string; full?: number; media?: MediaRef[]; /** D1198: `text` is the person's own words, passed on whole; what the partner added is `note`. */ yours?: true; note?: string; news?: RelayNews }
   /** An earlier report to the partner (the latest is the outcome, said above the transcript). */
   | { k: "report"; seq: number; state: Bodies["report"]["state"]; text: string; full?: number; media?: MediaRef[]; /** D439: what the page check still found. */ docLeft?: string[]; /** D680: the agent's last words, when the report directly follows them (saidOnce); one tap away on the card. */ said?: { seq: number; text: string; full?: number } }
   /**
@@ -538,6 +539,15 @@ const words = (s: string): { text: string; full?: number } => {
   return { text: redact(c), ...(full ? { full } : {}) };
 };
 
+/** D1198: what the person said and handed over as the text, and the partner's note beside it; with nothing of theirs, the note is the text. */
+function voices(m: Marked): { text: string; full?: number; note?: string } {
+  // `rest` is code's own (how to tick the asks off): plumbing, as D415 has it.
+  const note = m.note && briefShown(m.note);
+  if (!theirs(m)) return words(note || m.rest);
+  return { ...words([...m.words.map((w) => w.text), ...m.came].join("\n\n")), ...(note ? { note: words(note).text } : {}) };
+}
+const theirs = (m: Marked) => m.words.length + m.came.length > 0;
+
 /**
  * What opens a turn (D210), from one event: the brief (the first task_open with one, unless
  * `briefed`), the person's words, the partner's, a wake, Ducter's own note or a Go relayed (D271,
@@ -549,6 +559,8 @@ export function promptOf(ev: LogEvent, briefed: boolean): Block | undefined {
     const b = ev.body as Bodies["task_open"];
     // A task opened before its brief was written (D120) logs an empty one first; a retitle is a later one.
     if (briefed || !b.brief?.trim()) return undefined;
+    const m = b.origin === "you" ? undefined : readMarks(b.brief);
+    if (m) return { k: "brief", seq: ev.seq, ...voices(m), by: theirs(m) ? "you" : "partner", ...(b.media?.length ? { media: b.media } : {}) };
     return { k: "brief", seq: ev.seq, ...words(briefShown(b.brief.trim())), by: b.origin === "you" ? "you" : "partner", ...(b.media?.length ? { media: b.media } : {}) };
   }
   if (ev.kind !== "task_event") return undefined;
@@ -569,6 +581,8 @@ export function promptOf(ev: LogEvent, briefed: boolean): Block | undefined {
   if (wake) return { k: "wake", seq: ev.seq, text: redact(wake.reason), ...(wake.timer ? { timer: true } : {}), ...(wake.limit ? { limit: true } : {}) };
   if (go !== undefined) return { k: "go", seq: ev.seq, label: redact(go), text: redact(text) };
   if (told) return { k: "told", seq: ev.seq, say: told.say, ...(told.name ? { name: redact(told.name) } : {}), text: redact(text) };
+  const m = fromPartner ? readMarks(text) : undefined;
+  if (m) return { k: "partner", seq: ev.seq, ...voices(m), ...(theirs(m) ? { yours: true as const } : {}), ...media };
   if (fromPartner) return { k: "partner", seq: ev.seq, ...words(text), ...media };
   const quoted = splitLineQuotes(text).map((l) => (l.note ? { ...l, note: redact(l.note) } : l));
   return { k: "you", seq: ev.seq, ...words(text), ...media, ...(quoted.length ? { quoted } : {}) };

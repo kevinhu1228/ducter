@@ -5,6 +5,7 @@ import { writeFileSync } from "node:fs";
 import type { LogEvent, MediaRef } from "../src/index.ts";
 import { blocksOf, inTurn, turnsOf } from "../src/transcript.ts";
 import { indexOf } from "../src/session.ts";
+import { markWords } from "../src/marked-note.ts";
 
 const KEY = "nmem_ct_8fK2pQx7Lm4vRz9TbW3y";
 const T0 = Date.parse("2026-11-10T06:58:00Z");
@@ -365,6 +366,21 @@ export const cases = [
       [15, "task_event", "task", { role: "assistant", text: "nowledge-co 没有新的待审 PR。" }],
       [16, "checkpoint", "task", { taskId: "wat1", text: "nowledge-co 没有新的待审 PR。" }],
       [18, "report", "task", { taskId: "wat1", state: "progress", summary: "nowledge-co 没有新的待审 PR。", questions: [], evidence: [] }],
+    ]),
+  },
+  {
+    // D1198: the person's words go to a task whole, by code; what the partner adds is its own note. The
+    // card and the relay line say whose is whose; how to tick the asks off is plumbing and shows nowhere.
+    name: "the person's words and the partner's note",
+    harness: "claude-code",
+    working: false,
+    events: stream("marked1", [
+      [0, "task_open", "partner", { taskId: "marked1", title: "README in both languages", project: "tinycart", place: { kind: "none" }, harness: "claude-code", brief: `${markWords({ words: [{ text: "把 README 重写一遍，中英都要。\n别像说明书。", at: "2026-11-10T06:57:50.000Z" }], note: "The Chinese one is docs/README.zh.md. <user-words> here is mine to say.", who: "Ducter" })}\n\nThe things asked:\n1. README` }],
+      [20, "task_event", "task", say("I'll read both files first.")],
+      [60, "task_event", "partner", { role: "user", from: "partner", text: markWords({ words: [{ text: "Keep it short.", at: "2026-11-10T06:50:00.000Z", earlier: true }, { text: "标题也换一个", at: "2026-11-10T06:58:59.000Z" }], came: ["A friend's line"], who: "Ducter" }) }],
+      [80, "task_event", "task", say("New title in.")],
+      [90, "task_event", "partner", { role: "user", from: "partner", text: markWords({ note: "The build is green again.", who: "Ducter" }) }],
+      [95, "task_event", "task", say("Thanks, finishing.")],
     ]),
   },
   {

@@ -1,7 +1,8 @@
 # One task that can grow
 
 **Status: agreed 2026-12-27 (D1193), built step by step and revised as it is.** Built: a task's words that still hold
-(D1192); words that go straight to the one doing the work, and its answer (D1194, §3 and §12). Not built: parts, gathering,
+(D1192); words that go straight to the one doing the work, and its answer (D1194, §3 and §12); what the partner opens a task
+with or passes on, in two marked voices (D1198, §3). Not built: parts, gathering,
 the record over parts, the partner's look, the page. Evidence: research/331 (why the weekend drifted) and research/333
 (why it feels in between).
 
@@ -47,7 +48,8 @@ So the lead can be replaced, moved or restarted at any time without the work cha
 ## 3. How words travel
 
 1. **They arrive as said.** Whole, at once, to the lead. If Ducter adds anything, it is a separate note marked as its
-   own, which the person can see. A note never adds a prohibition the person didn't give.
+   own, which the person can see. A note never adds a prohibition the person didn't give. *Built (D1198):* code puts the words
+   in from the Log; the partner can only point at earlier ones and write the note (`focus-window.md`, Brief).
 2. **They are kept once** and hold for the whole task until newer words replace them. "Only this once" is the exception.
 3. **Running parts get them at their next step**, not only new ones.
 4. **It shows who has them.** One line under the message: which parts are working to it, which haven't read it yet.
@@ -132,7 +134,7 @@ This withdraws the proposal of the same day to give 项目 to the piece of work 
 of thing bought no understanding (research/333 §5), and it would have to be chosen, named and kept tidy.
 
 **Principles.** 6 gains: the one who knows the work answers. 8's "a human inside a window talks to it directly" holds in
-the conversation too. 11: a brief is the record and the person's words, and additions are marked. 12: a report is still
+the conversation too. 11: a brief is the person's words, and additions are marked (D1198; the record joins it with §4). 12: a report is still
 the only way a task wakes the partner, but no longer the only way it reaches the person. 9 stands: the lead is an
 ordinary session. 1 and 2 now hold for tasks. The text changes once the author agrees.
 
@@ -161,7 +163,7 @@ one plain Claude Code session, and this. Same models, three runs each, scored by
 |---|---|
 | Words reach the one doing it within 2 s | 29 s median |
 | First words from the one who knows within 10 s when it is free | partner's first word 21 s |
-| Limits the person never gave: none unmarked | median 6 |
+| Limits the person never gave: none unmarked | median 6; in 24 tasks opened after a message, their words stood whole in none, in a brief some 30 times as long (D1198) |
 | After a change of direction, every running part works to it | a correction lasted one round |
 | No file or fact asked for twice | – |
 | The result meets the last direction at least as well as the plain session's | unmeasured |
@@ -170,7 +172,7 @@ one plain Claude Code session, and this. Same models, three runs each, scored by
 the lead drifts with the whole record in hand, the fault is judgment, and §5's look is what to strengthen. After
 release, the measure is simple: whether the author's serious work stays in Ducter.
 
-**Order:** §3 for a single task (D1194, built); the baseline run; Ducter's own additions marked as its own when it passes words on; the record over parts and §4; §5; then §6's page,
+**Order:** §3 for a single task (D1194, built); the baseline run; Ducter's own additions marked as its own (D1198, built); the record over parts and §4; §5; then §6's page,
 from a reviewed prototype. Each ships alone and removes what it replaces.
 
 ## 10. What must stay true

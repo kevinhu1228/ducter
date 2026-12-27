@@ -102,7 +102,7 @@ const toldLines = (i: LookInput) => {
     ...(all.length > last.length ? [`(${all.length - last.length} earlier things they said later than the request are not shown: never count something as missing or unasked because of them.)`] : []),
     ...last.map((t, n) => {
       const max = n === last.length - 1 ? 3000 : 600;
-      return typeof t === "string" ? `Later, the person said: ${cut(t, max)}` : `Later, the person's assistant told the agent, for them: ${cut(t.relayed, max)}`;
+      return typeof t === "string" ? `Later, the person said: ${cut(t, max)}` : "note" in t ? `Later, the person's assistant added a note of its own (it asks nothing for them: what is only in it is not part of what was asked): ${cut(t.note, max)}` : `Later, the person's assistant told the agent, for them: ${cut(t.relayed, max)}`;
     }),
   ];
 };
@@ -119,7 +119,7 @@ export interface LookInput {
    * assistant told it for them. A later word replaces an older one ("keep it a draft" → "ready once
    * the review passes").
    */
-  told?: (string | { relayed: string })[];
+  told?: (string | { relayed: string } | { note: string })[];
   /** D939 (2026-12-09): an Auto's run: the latest words in the chat thread it was asked in, after the first ask. */
   thread?: RunThreadWord[];
   summary: string;
@@ -402,7 +402,7 @@ export function createFreshLook(d: LookDeps): FreshLookApi {
     const open = opens.find((e) => (e.body as Bodies["task_open"]).brief?.trim())?.body as Bodies["task_open"] | undefined;
     const card = d.tasks.get(taskId);
     // D1192: the one record of what they said, never Ducter's own wakes and tries.
-    const told = (d.said?.(taskId) ?? saidSoFar(d.log, taskId, [], { atReport: true })).map((x) => (x.own ? x.text : { relayed: x.text })).reverse();
+    const told = (d.said?.(taskId) ?? saidSoFar(d.log, taskId, [], { atReport: true })).map((x) => (x.own ? x.text : x.note ? { note: x.text } : { relayed: x.text })).reverse();
     const diff = what === "code" || what === "outward" ? await d.diff?.(taskId).catch(() => undefined) : undefined;
     const sends = body.questions.map((q) => `${q.text}${q.default ? `\n(Go: ${q.default})` : ""}`);
     const lang = open?.language;

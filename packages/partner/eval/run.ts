@@ -20,6 +20,7 @@
 // partner sessions create (named after the scratch dir, "ducter-eval-") are deleted at the end.
 // Memory is a FAKE Mem per scenario (scenario.memories, test/fakes.ts fakeMemory): the eval
 // never reads or writes the user's real Nowledge Mem.
+import { readMarks } from "../../protocol/src/marked-note.ts";
 import { createKeyShelf } from "../../protocol/src/key-shelf.ts";
 import { fileKey } from "../../protocol/src/lock-key.ts";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -36,7 +37,7 @@ import { createWorkerRecords } from "../../core/src/worker-records.ts";
 import { writeSession } from "../../core/test/fixtures-agents.ts";
 import { dotsShift, hourShift, writeAgibarFacts, writeDotsFacts } from "./noticed-facts.ts";
 import { logUserMessage } from "../../core/src/reply.ts";
-import { createOarHarnessPort, shortId } from "../../runner/src/index.ts";
+import { createOarHarnessPort, wordId } from "../../runner/src/index.ts";
 import { buildSystemPrompt, createNmemBridge, createPartner } from "../src/index.ts";
 import { inLanguage, langName } from "../../protocol/src/lang.ts";
 import { wordsOnly, type RichUi } from "../../protocol/src/rich.ts";
@@ -180,6 +181,9 @@ const CONFIRM = Number(arg("confirm", AGAINST ? "2" : "0"));
 const REJUDGE = arg("rejudge");
 // D191: Autofill's key goes to a file in each scratch data folder, never the user's keychain.
 process.env.DUCTER_SAVED_KEY = "file";
+// D1194: a message about a task under way goes to that task with no turn of the partner's. The eval is of
+// the partner, so here every message is its own (the read has its own tests).
+process.env.DUCTER_STRAIGHT = "off";
 const NO_JUDGE = flag("no-judge");
 
 // $/1M tokens (Anthropic first-party list prices; the CLI aliases resolve to the 5.5 models).
@@ -271,6 +275,12 @@ function rulesWeekWriter(sc: Scenario, core: Core, root: string) {
 }
 
 // ---------- fake task runner ----------
+/** D1198: a task's text for the judge, its voices named. */
+function voicesOf(text: string): string {
+  const m = readMarks(text);
+  if (!m) return text;
+  return [...m.words.map((w) => `[the user's own words, added by Ducter's code] ${w.text}`), ...m.came.map((c) => `[came with it from elsewhere] ${c}`), m.note ? `[the partner's note] ${m.note}` : "", m.rest].filter(Boolean).join("\n");
+}
 interface Opened { taskId: string; title: string; brief: string; place?: Place; step: number; /** D477: Ducter's own mend restarted it (not the partner's task_open). */ by?: "ducter"; needs?: Record<string, unknown>; harness?: string; group?: string; workKind?: string; effort?: string }
 const SAID_HOME = [
   { harness: "claude-code", installed: true, loggedIn: true, canBePartner: true, billing: "plan" as const, models: [{ id: "opus", label: "Opus" }, { id: "sonnet", label: "Sonnet" }] },
@@ -322,7 +332,7 @@ function fakeRunner(core: Core, harness: HarnessPort, cur: { step: number }, fir
   const runner: Runner = {
     harness,
     async openTask(input) {
-      const taskId = shortId();
+      const taskId = wordId();
       const place = placeFor(taskId, input.title, input.place);
       opened.push({ taskId, title: input.title, brief: input.brief, place: input.place, step: cur.step, ...(input.needs ? { needs: input.needs as Record<string, unknown> } : {}), ...(input.harness ? { harness: input.harness } : {}), ...(input.workKind ? { workKind: input.workKind } : {}), ...(input.effort ? { effort: input.effort } : {}) });
       openCard(taskId, input.title, place, input.brief);
@@ -331,7 +341,7 @@ function fakeRunner(core: Core, harness: HarnessPort, cur: { step: number }, fir
     },
     // D120: the partner opens from the call's head; the task counts as opened once briefed.
     async openTaskEarly(input, brief) {
-      const taskId = shortId();
+      const taskId = wordId();
       const place = placeFor(taskId, input.title, input.place);
       const step = cur.step;
       openCard(taskId, input.title, place, "");
@@ -860,7 +870,7 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
       core.log.append({ stream: conv, origin: "partner", kind: "ai_msg", persona: r.partner.id, body: { text: x.ai, replyTo: u.seq } });
     }
     for (const title of o.tasks ?? []) {
-      const taskId = shortId();
+      const taskId = wordId();
       core.log.append({ stream: `task:${taskId}`, origin: "partner", kind: "task_open", persona: r.partner.id, body: { taskId, title, project: "", place: { kind: "none" }, harness: "claude-code", brief: title } });
       core.log.append({ stream: conv, origin: "partner", kind: "job_status", persona: r.partner.id, body: { jobId: `job_${taskId}`, text: title, state: "running", taskId } });
     }
@@ -1042,7 +1052,7 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
       core.log.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId, question: q.question, goLabel: "yes", defaultOption: "hold", reversible: false, call: { callId: "call_q", kind: "question", choices: [], yesNo: true } } });
     } else if ("finds" in s) {
       // D236: a note Ducter said by itself; each find with a next step has its card (default Hold).
-      const n = `n_${shortId()}`;
+      const n = `n_${wordId()}`;
       const finds = s.finds.finds.map((f, i) => ({ findId: `${n}_f${i}`, kind: f.kind, text: f.text, how: [], ...(f.goLabel ? { goLabel: f.goLabel, decisionId: `${n}_d${i}` } : {}) }));
       core.log.append({ stream: "channel", origin: "partner", kind: "finds", body: { noteId: n, rung: "morning", opening: s.finds.opening, finds } as Bodies["finds"] });
       for (const f of finds) if (f.decisionId) core.log.append({ stream: "channel", origin: "partner", kind: "decision", body: { decisionId: f.decisionId, question: f.text, goLabel: f.goLabel!, defaultOption: "hold", reversible: false, findId: f.findId } });
@@ -1142,7 +1152,7 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
       core.log.append({ stream: "channel", origin: "waiter", kind: "waiter", body: w });
     } else {
       const t = s.task;
-      const taskId = shortId();
+      const taskId = wordId();
       idOf.set(t.key, taskId);
       keyOf.set(taskId, t.key);
       const jobId = `job_${Math.random().toString(36).slice(2, 10)}`;
@@ -1439,13 +1449,13 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
       const inp = x.input as { id?: unknown; hand?: unknown; from?: unknown };
       lines.push(`  [called keep_change on ${String(inp.id ?? "?")}] hand: ${String(inp.hand).slice(0, 300)}${inp.from ? ` | from: ${JSON.stringify(inp.from)}` : ""}`);
     }
-    for (const o of r_opened(fr.opened, i)) lines.push(`  [${o.by === "ducter" ? "Ducter itself restarted the task that couldn't start" : "opened a task"}] title: ${o.title}${groupOf(o.taskId) ? ` | group: ${groupOf(o.taskId)}` : ""} | place: ${JSON.stringify(o.place ?? null)}${onComputer(o.place)}${wentTo(o.taskId)} | brief: ${o.brief.slice(0, 1200).replace(/\n/g, " ⏎ ")}`);
+    for (const o of r_opened(fr.opened, i)) lines.push(`  [${o.by === "ducter" ? "Ducter itself restarted the task that couldn't start" : "opened a task"}] title: ${o.title}${groupOf(o.taskId) ? ` | group: ${groupOf(o.taskId)}` : ""} | place: ${JSON.stringify(o.place ?? null)}${onComputer(o.place)}${wentTo(o.taskId)} | brief: ${voicesOf(o.brief).slice(0, 1200).replace(/\n/g, " ⏎ ")}`);
     // D360: a later part of a split is held by Ducter (not a task yet), shown so the judge sees all parts.
     const openedTitles = new Set(r_opened(fr.opened, i).map((o) => o.title));
     for (const x of tools.filter((x) => x.step === i && /(^|__)task_open$/.test(x.name)))
       if ((x.input as { group?: unknown } | undefined)?.group && !openedTitles.has(String((x.input as { title?: unknown }).title ?? "")))
         lines.push(`  [held in line by Ducter, opens when the part before it is done] title: ${String((x.input as { title?: unknown }).title ?? "")} | group: ${String((x.input as { group?: unknown }).group)}`);
-    for (const x of fr.sent.filter((x) => x.step === i)) lines.push(`  [${x.from === "user" || x.from === "ducter" ? "Ducter passed the user's answer to task" : "sent to task"} ${keyOf.get(x.taskId) ?? "?"}] ${x.text.slice(0, 400)}`);
+    for (const x of fr.sent.filter((x) => x.step === i)) lines.push(`  [${x.from === "user" || x.from === "ducter" ? "Ducter passed the user's answer to task" : "sent to task"} ${keyOf.get(x.taskId) ?? "?"}] ${voicesOf(x.text).slice(0, 600)}`);
     for (const x of tools.filter((x) => x.step === i && /(^|__)task_send$/.test(x.name) && (x.input as { mode?: unknown } | undefined)?.mode === "end")) {
       const inp = x.input as { taskId?: unknown; text?: unknown };
       lines.push(`  [put down task ${keyOf.get(String(inp.taskId ?? "")) ?? "?"} (task_send mode end: finished work is done, its PRs let go, never closed on GitHub; its agent not woken)] ${String(inp.text ?? "").slice(0, 200)}`);
@@ -1926,6 +1936,10 @@ function check(r: RunResult): string[] {
   for (const re of e.require ?? []) if (!re.test(all)) fails.push(`missing ${re}`);
   const briefs = [...r.opened.map((o) => o.brief), ...r.sent.map((s) => s.text)].join("\n");
   for (const re of e.briefForbid ?? []) if (re.test(briefs)) fails.push(`task brief/send contains ${re}`);
+  // D1198: what the partner itself added, apart from the user's words code put beside it.
+  const notes = [...r.opened.map((o) => o.brief), ...r.sent.map((s) => s.text)].map((t) => readMarks(t)?.note ?? "").filter(Boolean);
+  for (const re of e.noteForbid ?? []) if (notes.some((n) => re.test(n))) fails.push(`the partner's note contains ${re}`);
+  if (e.noteMax !== undefined && notes.some((n) => [...n].length > e.noteMax!)) fails.push(`the partner's note is ${Math.max(...notes.map((n) => [...n].length))} chars (max ${e.noteMax})`);
   const openedBriefs = r.opened.map((o) => o.brief).join("\n");
   for (const re of e.briefRequire ?? []) if (!re.test(openedBriefs)) fails.push(`task brief lacks ${re}`);
   // Memory.

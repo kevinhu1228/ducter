@@ -94,6 +94,11 @@ type Block struct {
 	Saved bool      `json:"saved,omitempty"` // voice: progress it saved
 	Rows  []StepRow `json:"-"`
 	Lines []Line    `json:"lines,omitempty"`
+	// Note (D1198): brief, partner: what the partner added beside the
+	// person's words, in its own.
+	Note string `json:"note,omitempty"`
+	// Yours (D1198): partner: Text is the person's own words, passed on whole.
+	Yours bool `json:"yours,omitempty"`
 	// Quoted (D1160): you: the lines of its files quoted with the words.
 	Quoted []protocol.SentLine `json:"quoted,omitempty"`
 	Live   bool                `json:"live,omitempty"`
@@ -911,6 +916,13 @@ func promptOf(ev *protocol.LogEvent, briefed bool) (Block, bool) {
 		if b.Origin == "you" {
 			by = "you"
 		}
+		if m, ok := readMarks(b.Brief); ok && by != "you" { // D1198: the person's words, and the note beside them
+			text, full, note := m.voices()
+			if m.theirs() {
+				by = "you"
+			}
+			return Block{K: "brief", Seq: ev.Seq, Text: text, Full: full, By: by, Note: note, Media: b.Media}, true
+		}
 		text, full := clipWords(briefShown(strings.TrimSpace(b.Brief)))
 		return Block{K: "brief", Seq: ev.Seq, Text: text, Full: full, By: by, Media: b.Media}, true
 	case *protocol.TaskEvent:
@@ -933,6 +945,10 @@ func promptOf(ev *protocol.LogEvent, briefed bool) (Block, bool) {
 			// D271: a wake of its own wait reads as a hairline, never the partner's card.
 			if reason, timer, limit, ok := wakeOfLimit(text); ok {
 				return Block{K: "wake", Seq: ev.Seq, Text: redact.Text(reason), Timer: timer, Limit: limit}, true
+			}
+			if m, ok := readMarks(text); ok && b.From == "partner" { // D1198
+				t, full, note := m.voices()
+				return Block{K: "partner", Seq: ev.Seq, Text: t, Full: full, Yours: m.theirs(), Note: note, Media: b.Media}, true
 			}
 			t, full := clipWords(text)
 			return Block{K: "partner", Seq: ev.Seq, Text: t, Full: full, Media: b.Media}, true

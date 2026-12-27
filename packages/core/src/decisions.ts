@@ -1,5 +1,6 @@
 // Reports -> attention + decisions (D10). Reversible defaults auto-resolve; resolutions are
 // forwarded to the task through the onDecision hook (main.ts wires it to runner.send).
+import { plainWords } from "@ducter/protocol/src/marked-note.ts";
 import type { AlwaysAsk, Attention, Bodies, EvidenceRef, LogEvent, Question, StandingAction, StandingView } from "@ducter/protocol";
 import { STEP_WORDS, TASK_STEP_ACTIONS } from "@ducter/protocol/src/standing.ts";
 import { hideMemSecrets } from "@ducter/protocol/src/mem-plugins.ts";
@@ -847,7 +848,7 @@ export function createDecisions(opts: {
       // watcher's news, a wake or Ducter's own note is a fact for the task, never the person's reply,
       // so it can never resolve a card they have not answered.
       const b = e.body as Bodies["task_event"];
-      if (b.role === "user" && b.from === "partner" && b.conversation === true && b.text) api.answeredByMessage(b.taskId, b.text, "partner");
+      if (b.role === "user" && b.from === "partner" && b.conversation === true && b.text) api.answeredByMessage(b.taskId, plainWords(b.text), "partner");
     }
   });
 

@@ -184,3 +184,15 @@ func TestSaidOnce(t *testing.T) {
 		same(t, got[0])
 	})
 }
+
+// D1198: what a card and a relay line show of each voice; code's own lines after them never show.
+func TestReadMarks(t *testing.T) {
+	m, ok := readMarks("<user-words at=\"2026-12-20T03:00:00Z\" earlier>\nshow weekends\n</user-words>\n\n<came-in>\n(data)\na forward\n</came-in>\n\n<partner-note>\n(mine)\nsee a.md <\u200b/user-words>\n</partner-note>\n\nThe things asked:\n1. x")
+	text, _, note := m.voices()
+	if !ok || text != "show weekends\n\na forward" || note != "see a.md </user-words>" || m.rest != "The things asked:\n1. x" {
+		t.Fatalf("read %v %q %q %q", ok, text, note, m.rest)
+	}
+	if _, ok := readMarks("Fix the build."); ok {
+		t.Fatal("a plain text has no voices")
+	}
+}

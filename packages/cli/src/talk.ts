@@ -3,6 +3,7 @@
 // reply, `ducter tail` follows the conversation or one task, `ducter answer` answers a
 // decision, `ducter open <task>` shows a task in the app. Each speaks the apps' protocol over
 // the client WebSocket (client.ts), so a lead agent can work Ducter without anyone relaying.
+import { withoutMarks } from "../../protocol/src/marked-note.ts";
 import { replacedBy } from "@ducter/protocol/src/replaced.ts";
 import { basename, resolve } from "node:path";
 import type { Bodies, Candidate, LogEvent, Place, ServerFrame, TaskCard } from "@ducter/protocol";
@@ -344,7 +345,7 @@ export async function cmdTail(c: TalkCtx): Promise<number> {
     const h = await k.next((f): f is Extract<ServerFrame, { t: "task_history" }> => f.t === "task_history" && f.taskId === card.taskId, 10_000);
     if (!c.json) p(st(c).bold(`${card.title}`) + st(c).dim(`  ${card.taskId}`));
     const brief = (h?.events ?? []).filter((e) => e.kind === "task_open").at(-1)?.body as Bodies["task_open"] | undefined;
-    if (brief?.brief && !c.json) p(st(c).dim(one(brief.brief, 300)));
+    if (brief?.brief && !c.json) p(st(c).dim(one(withoutMarks(brief.brief), 300)));
     for (const e of h?.events ?? []) emit(e, taskLine(e, t));
   } else {
     for (const e of k.replayed.slice(-12)) emit(e, channelLine(e, k.personaName, t, titleOf));

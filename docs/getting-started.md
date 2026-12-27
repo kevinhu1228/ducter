@@ -112,9 +112,10 @@ Linux). To move it, open **Settings › Where it runs**, tap **Ducter folder**, 
 or, on a Mac, **Change it to ~/Ducter**. If you set `DUCTER_FOLDER` before starting Ducter, that
 place is used instead and can't be changed in Settings.
 
-Open a task to read it like a conversation with the agent doing it: what was asked, then what it
-said, and between its words one line for each run of steps ("Read 9 files, ran 2 commands",
-"Used GitHub 14 times"). A line with **›** opens: the steps in it, then a command shows what it
+Open a task to read it like a conversation with the agent doing it: what you asked, in
+your own words (what your partner added stands under them, marked as its own), then what it said,
+and between its words one line for each run of steps ("Read 9 files, ran 2 commands", "Used GitHub
+14 times"). A line with **›** opens: the steps in it, then a command shows what it
 printed and an edit the lines it changed. A step that went wrong says so in words right under it
 ("GitHub couldn't find this file (404)"). Once a turn is done, its work folds under **Worked for
 3m 12s**, keeping what it said last. While it works, the last line says what it's doing now,

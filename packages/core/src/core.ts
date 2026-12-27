@@ -1640,7 +1640,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     return opts.truth === false ? final : truthDecorate(final);
   });
   if (opts.work?.judge) work.setJudge(opts.work.judge);
-  work.untils.setSaid((taskId) => keepsRef?.wordsOf(taskId, { atReport: true }) ?? []);
+  work.untils.setSaid((taskId) => keepsRef?.wordsOf(taskId, { atReport: true }).filter((x) => !x.note) ?? []); // D1198: a note asks nothing
 
   let proactiveRef: Proactive | undefined;
   // D388: `ducter proactive replay`, one at a time (set once the engine and its sources exist).
