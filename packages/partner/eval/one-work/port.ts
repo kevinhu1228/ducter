@@ -1,0 +1,77 @@
+// The real agent, watched: every session's words in and out with their times, whoever started it.
+import type { HarnessEvent, HarnessPort, HarnessSession, SessionSpec } from "../../../protocol/src/internal.ts";
+import type { Role, Trace } from "./trace.ts";
+
+export interface Watched extends HarnessPort {
+  /** A maker has read all it was sent and used a tool since. */
+  atWork(): boolean;
+  busy(role: Role): boolean;
+}
+
+/**
+ * `model`: every session runs on it, whatever was asked for, so the arms differ in nothing else.
+ * No transcript is written (nothing of a run can reach the person's memory), so no session is ever resumed.
+ */
+export function watch(real: HarnessPort, t: Trace, now: () => number, model: string, roleOf: (s: SessionSpec) => Role, onText?: (text: string) => void): Watched {
+  const live = new Map<string, { role: Role; busy: () => boolean; used: boolean }>();
+  let n = 0;
+  return {
+    available: () => real.available(),
+    atWork: () => [...live.values()].some((s) => s.role === "maker" && s.used && s.busy()),
+    busy: (role) => [...live.values()].some((s) => s.role === role && s.busy()),
+    async start(spec) {
+      const role = roleOf(spec);
+      if (spec.resumeSessionId) console.warn(`[one-work] a ${role} session was to be resumed; it starts anew`);
+      const { resumeSessionId: _gone, ...rest } = spec;
+      const s = await real.start({ ...rest, model, launchArgs: [...(spec.launchArgs ?? []), "--no-session-persistence"] });
+      const id = `${role}-${++n}`;
+      const me = { role, busy: () => s.busy(), used: false };
+      live.set(id, me);
+      if (role === "maker") t.makers++;
+      const mine: { inputId: string; row: Trace["sent"][number] }[] = [];
+      let last = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+      const see = (e: HarnessEvent) => {
+        const raw = e.raw as { kind?: string; inputId?: string } | undefined;
+        if (e.usage) {
+          // The totals are the session's running bill, and its input counts what the cache gave and took.
+          const cached = (e.usage.cacheRead ?? 0) + (e.usage.cacheWrite ?? 0);
+          const u = { input: e.usage.inputTokens === undefined ? last.input : Math.max(0, e.usage.inputTokens - cached), output: e.usage.outputTokens ?? last.output, cacheRead: e.usage.cacheRead ?? last.cacheRead, cacheWrite: e.usage.cacheWrite ?? last.cacheWrite };
+          for (const k of ["input", "output", "cacheRead", "cacheWrite"] as const) t.used[role][k] += Math.max(0, u[k] - last[k]);
+          last = u;
+        }
+        if (role === "maker") t.peak = Math.max(t.peak, e.usage?.contextTokens ?? 0);
+        if (raw?.kind === "compaction_ended" && role === "maker") t.compactions++;
+        if (role !== "maker") return;
+        if (raw?.kind === "user_echo") for (const m of mine) if (m.inputId === raw.inputId) m.row.read ??= now();
+        if (e.tool && mine.every((m) => m.row.read !== undefined)) me.used = true;
+        if (e.role === "assistant" && e.text) onText?.(e.text);
+        if (e.turnEnd) me.used = false;
+      };
+      const send: HarnessSession["send"] = (text, mode, images, files, inputId = crypto.randomUUID(), once) => {
+        if (role === "maker" && text !== "/compact") { // never echoed, and nobody's words
+          const row = { at: now(), maker: id, text };
+          t.sent.push(row);
+          mine.push({ inputId, row });
+          me.used = false;
+        }
+        return s.send(text, mode, images, files, inputId, once);
+      };
+      const events: HarnessSession["events"] = async function* () {
+        for await (const e of s.events()) {
+          see(e);
+          yield e;
+        }
+      };
+      const close: HarnessSession["close"] = () => (live.delete(id), s.close());
+      return new Proxy(s, {
+        get(target, key) {
+          if (key === "send") return send;
+          if (key === "events") return events;
+          if (key === "close") return close;
+          const v = Reflect.get(target, key, target);
+          return typeof v === "function" ? v.bind(target) : v;
+        },
+      });
+    },
+  };
+}
