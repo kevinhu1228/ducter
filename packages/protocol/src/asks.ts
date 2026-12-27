@@ -20,6 +20,12 @@ export interface AskLine {
   state: AskState;
   /** One short line of what came of it, from the task's report (an answer, "PR 开好了"). */
   note?: string;
+  /**
+   * D1194: the whole message went to this task as it was said, and that task answers it. `words` is
+   * then the task's title. sent: it hasn't read it yet; read: it has; answered: its answer is under
+   * the message. Alone under its message, always.
+   */
+  straight?: "sent" | "read" | "answered";
 }
 
 /** The lines under one message (latest per msgSeq wins; clients draw it under that message). */

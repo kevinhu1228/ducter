@@ -207,7 +207,7 @@ func (a *App) answerOf(e *store.Entry) *replyTo {
 	}
 	for _, x := range a.S.Channel {
 		if x.FirstSeq == to {
-			if x.User == nil || x.User.Reply == nil {
+			if x.User == nil || (x.User.Reply == nil && (e.AI == nil || e.AI.By == nil)) {
 				return nil
 			}
 			return &replyTo{seq: to, from: "you", quote: plainWords(x.User.Text)}

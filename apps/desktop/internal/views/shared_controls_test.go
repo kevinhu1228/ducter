@@ -74,6 +74,8 @@ var sharedControls = map[string]bool{
 	"findBox": true, "findHitRow": true,
 	// D685: a quiet chip (紧凑 / Compact in All tasks' bar, D1154)
 	"chipButton": true,
+	// D1194: the chip with a mark and a note that opens the clay menu (who has a message)
+	"chipMenu": true,
 	// D722: the backstory line above a needs-you card's question and its timeline's steps;
 	// the chip with the small × after its words (the subject lens)
 	"backstoryLine": true, "backstoryStep": true, "chipButtonClose": true,

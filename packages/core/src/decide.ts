@@ -18,7 +18,7 @@ import type { Bodies } from "@ducter/protocol";
 import { GeminiDecisionError, type GeminiDecisionClient } from "./gemini-decision.ts";
 import type { JevClient } from "./jev.ts";
 
-export type DecideDoor = "door" | "mention" | "answer" | "route";
+export type DecideDoor = "door" | "mention" | "answer" | "route" | "work";
 export interface DecideOption {
   id: string;
   /** What picking it means, positively worded (a typed backend's criterion for it). */
@@ -42,6 +42,8 @@ export interface DecideQuestion {
   fallback: string;
   /** The least probability a pick other than the fallback needs (a backend that gives one). Default 0.7. */
   minP?: number;
+  /** Someone waits on this one: give up sooner than the backend's own time. */
+  timeoutMs?: number;
   /** The chat app it came through, for the log. */
   chat?: string;
 }
@@ -72,7 +74,7 @@ export class Blocked extends Error {}
 export const DECIDE_TIMEOUT_MS = 30_000;
 export const DECIDE_MIN_P = 0.7;
 /** Reads a day per door, past which the fallback applies without a call (research/299 §4). */
-export const DECIDE_BUDGET: Record<DecideDoor, number> = { door: 200, mention: 50, answer: 100, route: 50 };
+export const DECIDE_BUDGET: Record<DecideDoor, number> = { door: 200, mention: 50, answer: 100, route: 50, work: 400 };
 const DAY = 86_400_000;
 
 export function createDecide(o: { backend: () => DecideBackend | undefined; now: () => number; log?: (b: Bodies["decide_read"]) => void; timeoutMs?: number | ((b: DecideBackend["id"]) => number); budget?: Partial<Record<DecideDoor, number>> }): Decide {
@@ -96,7 +98,8 @@ export function createDecide(o: { backend: () => DecideBackend | undefined; now:
     used.set(key, n + 1);
     if (used.size > 8) for (const k of [...used.keys()].slice(0, used.size - 8)) used.delete(k);
     const stop = new AbortController();
-    const ms = typeof o.timeoutMs === "function" ? o.timeoutMs(b.id) : (o.timeoutMs ?? DECIDE_TIMEOUT_MS);
+    const most = typeof o.timeoutMs === "function" ? o.timeoutMs(b.id) : (o.timeoutMs ?? DECIDE_TIMEOUT_MS);
+    const ms = Math.min(most, q.timeoutMs ?? most);
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const r = await Promise.race([

@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.314 - 2026-12-28
+
+<!-- whats-new
+zh: 你说的话原样到任务手里，由它直接回你
+en: What you say reaches the task as you said it, and it answers you itself
+-->
+
+**Say it once, to the one doing it**
+- When you say something about a task that's under way, it now goes to that task word for word, and the task answers
+  you in the conversation. Before, Ducter read it first and passed on its own version.
+- Under your message you see which task has it, and whether it has seen it yet.
+- If it wasn't about that task, tap the line and give it to another one, or to Ducter.
+- Anything else you say is answered by Ducter, as before. Nothing is sent, paid or signed in without asking you.
+
+**The Mac app stays open**
+- Opening a picture from a task this Mac no longer has could close the app. It opens like any other now.
+
+**Videos and sounds play in the Mac app**
+- Open a recording a task made, and it plays right there, as on your phone: drag to any moment, change the speed, mute
+  it, fill the window. Space plays and pauses.
+
 ## 0.1.313 - 2026-12-27
 
 <!-- whats-new

@@ -155,6 +155,7 @@ func PROf(prs []protocol.TaskPR) *protocol.TaskPR {
 // PRGoesOn is the PR a finished task's work goes on in, with where it
 // stands, or nil when none is open: then the task is done as it is.
 func (t *Task) PRGoesOn() (*protocol.TaskPR, PRSaid, string) {
+	t = t.known()
 	if t.Card == nil {
 		return nil, PRSaid{}, ""
 	}
@@ -190,6 +191,7 @@ func PRsCarried(prs []protocol.TaskPR) []protocol.TaskPR {
 // MergeSaid (D1159): the card says what became of a tap on a PR's Merge:
 // merged, waiting, or why not.
 func (t *Task) MergeSaid() bool {
+	t = t.known()
 	if t.Card == nil {
 		return false
 	}

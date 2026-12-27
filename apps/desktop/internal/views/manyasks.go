@@ -2,6 +2,9 @@ package views
 
 import (
 	"fmt"
+	"slices"
+	"sort"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -48,6 +51,12 @@ func (a *App) askNote(l protocol.AskLine) string {
 // askLines draws the lines under one of the person's messages (two or more;
 // one thing asked looks as it always did).
 func (a *App) askLines(c *ui.Context, e *store.Entry) {
+	if e.Asks != nil && len(e.Asks.Lines) == 1 && e.Asks.Lines[0].Straight != "" {
+		if a.straightShows(e) {
+			a.straightLine(c, e.FirstSeq, e.Asks.Lines[0])
+		}
+		return
+	}
 	if e.Asks == nil || len(e.Asks.Lines) < 2 {
 		return
 	}
@@ -67,6 +76,99 @@ func (a *App) askLines(c *ui.Context, e *store.Entry) {
 			}
 		})
 	})
+}
+
+// straightShows: once answered, only the last of several messages to the same
+// task keeps its line, as a messaging app says Read under the newest one.
+func (a *App) straightShows(e *store.Entry) bool {
+	l := e.Asks.Lines[0]
+	if l.Straight != "answered" {
+		return true
+	}
+	at := slices.Index(a.S.Channel, e)
+	for _, x := range a.S.Channel[at+1:] {
+		if x.User != nil {
+			n := x.Asks
+			return n == nil || len(n.Lines) != 1 || n.Lines[0].Straight == "" || n.Lines[0].TaskID != l.TaskID
+		}
+	}
+	return true
+}
+
+// straightLine is under words that went straight to a task (D1194): its name,
+// and until it answers whether it has seen them. A press opens the task or
+// gives the words to other work (the web's StraightLine).
+func (a *App) straightLine(c *ui.Context, seq int64, l protocol.AskLine) {
+	t := a.T
+	words, note := l.Words, ""
+	if task := a.S.Task(l.TaskID); task != nil {
+		words = taskTitle(task)
+	}
+	if l.Straight != "answered" {
+		note = a.L.T("straight." + l.Straight)
+	}
+	ui.Row(c.Key(fmt.Sprint("straight:", seq))).Padding(t.S1, 0, 0, 0).Children(func() {
+		ui.Spacer(c)
+		a.chipMenu(c, "to", words, note, a.L.T("straight.about"), drawStraight(t.InkMuted), func(m *ui.Menu) {
+			if m.Item(a.L.T("straight.open")).Chosen() {
+				a.OpenTask(l.TaskID)
+			}
+			m.Separator()
+			m.Item(a.L.T("straight.wrong")).Disabled(true)
+			for _, x := range a.straightOthers(l.TaskID) {
+				if m.Item(taskTitle(x)).Chosen() {
+					a.send(protocol.StraightMove{T: "straight_move", MsgSeq: seq, TaskID: x.ID})
+				}
+			}
+			if m.Item(a.personaName()).Chosen() {
+				a.send(protocol.StraightMove{T: "straight_move", MsgSeq: seq})
+			}
+		})
+	})
+}
+
+// straightOthers is the other work a message could have been about: the same
+// partner's open or just finished tasks, newest first.
+func (a *App) straightOthers(taskID string) []*store.Task {
+	whose := a.shownPartnerID()
+	if t := a.S.Task(taskID); t != nil {
+		whose = a.taskPartner(t)
+	}
+	at := func(t *store.Task) time.Time {
+		when, _ := time.Parse(time.RFC3339, t.Card.UpdatedAt)
+		return when
+	}
+	since := a.Now().Add(-72 * time.Hour)
+	var out []*store.Task
+	for _, t := range a.S.Tasks {
+		if t.ID == taskID || t.Card == nil || at(t).Before(since) || t.Card.Attention == protocol.Failed || t.Card.Attention == protocol.Queued || a.taskPartner(t) != whose || a.keepOfTask(t.ID) != "" {
+			continue
+		}
+		out = append(out, t)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if x, y := at(out[i]), at(out[j]); !x.Equal(y) {
+			return x.After(y)
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out[:min(5, len(out))]
+}
+
+// drawStraight is the small turn arrow before the task a message went to.
+func drawStraight(ink ui.Color) func(p *ui.Painter, r ui.Rect) {
+	return func(p *ui.Painter, r ui.Rect) {
+		x, y, u := r.X, r.Y, r.W/14
+		var m ui.Path
+		m.MoveTo(x+3*u, y+2.5*u)
+		m.LineTo(x+3*u, y+6.3*u)
+		m.QuadTo(x+3*u, y+8.5*u, x+5.2*u, y+8.5*u)
+		m.LineTo(x+11*u, y+8.5*u)
+		m.MoveTo(x+8.4*u, y+5.9*u)
+		m.LineTo(x+11*u, y+8.5*u)
+		m.LineTo(x+8.4*u, y+11.1*u)
+		p.StrokePath(&m, 1.7, ink)
+	}
 }
 
 // manyAskRow is one line: its mark, the person's words, the note under them.

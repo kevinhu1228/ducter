@@ -533,7 +533,13 @@ export interface Bodies {
   // shelf (D410): the person asked where their apps are: a card that opens 小应用 / Apps under these words.
   // D418 `pings`: the own agent's contact tests (message ids) this line tells about; clients show
   // this line in place of their folded quiet line, so it is said once.
-  ai_msg: { text: string; replyTo?: number; /** D1021 (4): the one task whose report alone woke this turn: the line about it carries its action row, as a reply carries its tasks'. Code sets it, never the model. */ aboutTask?: string; decisionId?: string; media?: MediaRef[]; cal?: CalGlance; /** D830: a task's picks under the words about its report; `text` ends with their plain form. */ picks?: import("./picks.ts").PicksView; first?: FirstWords; ui?: RichUi[]; uiDropped?: number; app?: AppCard; appAnswer?: AppAnswer; shelf?: true; pings?: string[]; /** D511: the Keep this turn made: its receipt card under these words. */ keep?: import("./keeps.ts").KeepCard; /** D598: the hand-off (its message id) no task of the helper took in time: said once. */ stalled?: string; /** D623: the day after the first run: the true facts, each a link, under these words. */ dayAfter?: DayAfter; /** D628: a wait that re-armed with nothing new: this line is said once per task and reason. */ waitSlow?: { taskId: string; reason: string }; /** D824 (research/264 finding 5): the partner's line the first time the home can think: said once, ever. */ canThink?: true; /** D825 (the hello in the viewer's language): words the home's code wrote, rendered in every language with a table; a client shows its interface's (`shownIn`), else `text`. */ inLang?: Record<string, import("./said-in.ts").SaidIn>; /** D967 (the shadow reveal): the week's silent verdicts, with an offer per kind that earned one. */ standinReveal?: import("./stand-in.ts").StandInReveal; /** D633: the one quiet summary of outside things that just ended (counts, for tests and clients that want the facts). */ settled?: { prs: number; issues: number; refs: string[]; /** research/244 rule 4: each one named in words, by its title when Ducter holds one. */ names?: { ref: string; title?: string }[] } };
+  /**
+   * D1194 (design/one-work.md §3): the person's message in the conversation went whole to the task that
+   * does that work, and that task answers it. Latest per msgSeq wins. `taskId` absent: Ducter took it
+   * back to answer itself. `by`: read (which work it is about), or you (the person changed it).
+   */
+  straight: { msgSeq: number; taskId?: string; title?: string; by: "read" | "you"; answered?: true; /** Held while it is read whose it is: a home that starts gives it to the partner. */ reading?: true };
+  ai_msg: { text: string; replyTo?: number; /** D1194: the task whose own words these are: it answered the person itself. */ by?: { taskId: string }; /** D1021 (4): the one task whose report alone woke this turn: the line about it carries its action row, as a reply carries its tasks'. Code sets it, never the model. */ aboutTask?: string; decisionId?: string; media?: MediaRef[]; cal?: CalGlance; /** D830: a task's picks under the words about its report; `text` ends with their plain form. */ picks?: import("./picks.ts").PicksView; first?: FirstWords; ui?: RichUi[]; uiDropped?: number; app?: AppCard; appAnswer?: AppAnswer; shelf?: true; pings?: string[]; /** D511: the Keep this turn made: its receipt card under these words. */ keep?: import("./keeps.ts").KeepCard; /** D598: the hand-off (its message id) no task of the helper took in time: said once. */ stalled?: string; /** D623: the day after the first run: the true facts, each a link, under these words. */ dayAfter?: DayAfter; /** D628: a wait that re-armed with nothing new: this line is said once per task and reason. */ waitSlow?: { taskId: string; reason: string }; /** D824 (research/264 finding 5): the partner's line the first time the home can think: said once, ever. */ canThink?: true; /** D825 (the hello in the viewer's language): words the home's code wrote, rendered in every language with a table; a client shows its interface's (`shownIn`), else `text`. */ inLang?: Record<string, import("./said-in.ts").SaidIn>; /** D967 (the shadow reveal): the week's silent verdicts, with an offer per kind that earned one. */ standinReveal?: import("./stand-in.ts").StandInReveal; /** D633: the one quiet summary of outside things that just ended (counts, for tests and clients that want the facts). */ settled?: { prs: number; issues: number; refs: string[]; /** research/244 rule 4: each one named in words, by its title when Ducter holds one. */ names?: { ref: string; title?: string }[] } };
   // D623: the day after the first run. Code logs the true facts it found; the partner is
   // woken by it and says one short recap in its own words, carrying the same items as links. A
   // separate `finds` note then asks the one offer (two chips, no card). Logged once in a home's life.
@@ -1342,7 +1348,7 @@ export interface Bodies {
   // whether it fell back to today's behaviour (and why). Never the words read. On the "looks"
   // stream, never shown; the replay and `ducter usage` read it.
   decide_read: {
-    door: "door" | "mention" | "answer" | "route";
+    door: "door" | "mention" | "answer" | "route" | "work";
     backend: "model" | "jev" | "gemini" | "none";
     model?: string;
     /** The question's id (its wording's version), so a change of wording splits the measurements. */
@@ -2264,6 +2270,8 @@ export type ClientFrame =
   // now (now: steered in while it works, else the next turn). The card's next on_hand answers it;
   // an id no longer held (it already went) gets an error frame "task_held: …".
   | { t: "task_held"; taskId: string; id: string; op: "edit" | "drop" | "now"; text?: string }
+  // D1194: a message of theirs meant for other work: this task, or Ducter itself (no taskId).
+  | { t: "straight_move"; msgSeq: number; taskId?: string }
   // merge: integrate the task branch into its base branch (local, reversible by revert);
   // open_pr: push the branch and open a draft PR (an intent: external effect, see G-safety).
   // The server acks every task_action with {t:"action_result"}.

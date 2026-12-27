@@ -59,8 +59,8 @@ an offer it makes on its own costs a glance, needs nothing and fades, so offers 
 
 **8. A thread is a Focus Window; context moves by pull, and waking is the last resort.**
 The main AI climbs a cost ladder: card → report → transcript slices → *ask* → unfold. It
-asks only when the answer needs the window's own judgment. A human inside a window talks to
-it directly. (private research, 2026-11-08)
+asks only when the answer needs the window's own judgment. A human talks to a window directly,
+inside it and from the conversation. (private research, 2026-11-08)
 
 **9. Only the main AI is sessionless.**
 A window is task-bounded: an ordinary harness session under the same budget. A single deep
@@ -77,7 +77,7 @@ write set, and quoted messages. Read tools let the window fetch anything else. A
 never forks the whole channel. Each write set has one writer. (private research, 2026-11-08)
 
 **12. A typed report is the only way a window wakes the main AI.**
-It carries state, a short summary, questions with defaults, evidence, and a transcript
+What the person says about work under way goes to its window, which answers them itself (D1194). A report carries state, a short summary, questions with defaults, evidence, and a transcript
 pointer. The main AI answers from the Log first and escalates only what it can't. (private research, 2026-11-08)
 
 **13. Every window is always ready to hand off.**

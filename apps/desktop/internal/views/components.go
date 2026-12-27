@@ -2241,6 +2241,28 @@ func (a *App) chipButton(c *ui.Context, key, label, about string, on bool, click
 	return a.chipButtonClose(c, key, label, about, on, false, click)
 }
 
+// chipMenu is the chip that opens the clay menu (D1194): a drawn mark, its
+// words, a quieter word after them. The web's ChipButton with mark and note.
+func (a *App) chipMenu(c *ui.Context, key, label, note, about string, mark func(*ui.Painter, ui.Rect), build func(m *ui.Menu)) {
+	t := a.T
+	b := ui.Row(c.Key("chipm:"+key)).Height(30).Padding(0, t.S3).Gap(t.S2-1).Radius(15).AlignItems(ui.Center).Shrink(1).MinWidth(0).MaxWidth(420).
+		Role(ui.RoleButton).Label(spoken(a.L, label, note, about)).Tooltip(about).Focusable().Cursor(ui.CursorPointer).
+		Background(t.SurfaceSunken).Border(1, t.LineSoft)
+	ink := t.InkMuted
+	if b.Hovered() {
+		b.Background(t.Surface)
+		ink = t.Ink
+	}
+	b.Children(func() {
+		ui.Box(c.Key("mark")).Size(13, 13).Shrink(0).AccessHidden(true).Draw(mark)
+		uiText(c, autospace(label)).FontSize(t.XS).FontWeight(700).TextColor(ink).SingleLine().Shrink(1).MinWidth(0).AccessHidden(true)
+		if note != "" {
+			uiText(c, note).FontSize(t.XS).FontWeight(500).TextColor(t.InkMuted).SingleLine().Shrink(0).AccessHidden(true)
+		}
+	})
+	a.menuButton(c, b, build)
+}
+
 // chipButtonClose is the chip with D722's small × after its words (the subject lens's chip:
 // the whole pill is one press and leaves the lens; the × is its affordance, never a second target).
 func (a *App) chipButtonClose(c *ui.Context, key, label, about string, on, close bool, click func()) bool {

@@ -113,6 +113,7 @@ Design notes:
 - `handoff.md`: a hand-off between agents as one record with an owner: given, taken, done, returned; one key per item; every door the same; never silent (D609).
 - `from-another-ai.md`: 从 ChatGPT 带进来 / Bring your AI along: a consumer AI's export read on the person's computer into one card; what it noted and the custom instructions to their own Mem, scheduled tasks as routine drafts, what the file lacks asked for (D869, research/292; phase 1 built).
 - `hand-to-ducter.md`: 交给 Ducter / Hand it to Ducter, the person's own running Claude Code conversation handed over from its terminal (`ducter take`) or picked up from Ducter when it closes: the hand-over note as brief and first checkpoint, a huge transcript carried on from its own summary (D809).
+- `one-work.md`: one task that can grow parts: the person's words go whole to the session doing the work, which answers; one record per task; four ways tasks come together; the partner looks after direction (D1193; words straight to the task built, D1194).
 - `handover.md`: handing over several to-dos: one sheet with a note and a shape, a group on Go, plan first for a subject, review together (D385, built).
 - `positioning.md`: what Ducter is in one line and one paragraph, zh and en: a personal AI for builders, on your own computers or servers; the GitHub description (D414).
 - `site.md`: the website (ducter.ai): the landing page, `/download`, the docs' rendering, and what's owed (D319).

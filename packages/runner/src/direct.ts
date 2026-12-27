@@ -25,7 +25,15 @@ export const directTurn = {
  */
 export const DIRECT_NOTE = "(The user wrote this to you in this task's own box; they read your reply right under it.)";
 
-export function withDirectNote(text: string): string {
+/**
+ * D1194: Model-visible: the same line when they said it in the conversation, not in the task's box. What
+ * its agent says next is shown to them there as the answer, so it answers before it goes on working.
+ */
+export const TALK_NOTE =
+  "(The user said this in their conversation with Ducter, and it came to you as they said it. You answer them: the first thing you say now is shown to them there as Ducter's answer, before anything else you do. One to three plain sentences, in the language of their words above whatever language the work is in: the answer itself, or what you take them to want and what you do about it now. No ids, no paths, no branches or commits, no headings, nothing about tasks or reports. Then go on with the work. What you say last in this turn is shown to them too: what came of it, just as short. If they changed what is wanted, their words hold over the brief.)";
+
+export function withDirectNote(text: string, talk?: { shown?: string }): string {
   if (!text.trim() || text.trimStart().startsWith("/")) return text;
-  return `${text}\n\n${DIRECT_NOTE}`;
+  if (!talk) return `${text}\n\n${DIRECT_NOTE}`;
+  return `${text}\n\n${TALK_NOTE}${talk.shown ? `\n(The last thing Ducter told them about this work, in its own words: "${talk.shown}")` : ""}`;
 }

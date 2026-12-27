@@ -9,6 +9,12 @@ var zhAsks = Table{
 	"asks.needs":  "待你处理",
 	"asks.failed": "没做成",
 	"asks.reply":  "回复这一条",
+
+	"straight.sent":  "还没看到",
+	"straight.read":  "看到了",
+	"straight.about": "你这句话给了它",
+	"straight.open":  "打开这个任务",
+	"straight.wrong": "不是说它？改给",
 }
 
 var enAsks = Table{
@@ -16,6 +22,12 @@ var enAsks = Table{
 	"asks.needs":  "Needs you",
 	"asks.failed": "Didn't work",
 	"asks.reply":  "Reply to this one",
+
+	"straight.sent":  "Not seen yet",
+	"straight.read":  "Seen",
+	"straight.about": "Your words went to it",
+	"straight.open":  "Open this task",
+	"straight.wrong": "Not about this? Give it to",
 }
 
 func init() {

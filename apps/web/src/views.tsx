@@ -59,7 +59,7 @@ import { askKind } from "./ask-kind.ts";
 import { DeviceSignInBody } from "./device-signin.tsx";
 import { MultiSelect, Select } from "./menu.tsx";
 import { cheer, LookPreview, NotifyPreview, TalkSample } from "./settings-delight.tsx";
-import { AskLines, TaskAsks } from "./asks.tsx";
+import { AskLines, StraightLine, straightShows, TaskAsks } from "./asks.tsx";
 import { SubjectCards } from "./subjects.tsx";
 import { AskMark as LineMark } from "./asks.tsx";
 import { CallDecision, CallRow, PhoneCard, PhoneOffer } from "./phone.tsx";
@@ -2112,7 +2112,7 @@ function answerOf(e: Entry, prevUser: number | undefined) {
   const to = e.ai?.replyTo ?? e.job?.ack?.replyTo;
   if (!to || to === prevUser) return undefined;
   const u = A.S.channel.find((x) => x.firstSeq === to)?.user;
-  return u?.reply ? { seq: to, quote: plainWords(u.text) } : undefined;
+  return u?.reply || (u && e.ai?.by) ? { seq: to, quote: plainWords(u.text) } : undefined;
 }
 
 /**
@@ -2196,18 +2196,20 @@ function EntryView(p: { e: Entry; chipOwner: Map<string, number>; livingItems: (
   // D653: the work that message started stands under it as one living card per subject.
   const cards = p.e.cards;
   const asks = a && a.lines.length >= 2;
+  const straight = !!a && straightShows(a);
   // D869 phase 2: a ChatGPT export it carried: reading now, or nothing to bring.
   const mi = p.e.user ? A.S.moveInsByMsg.get(p.e.firstSeq) : undefined;
   const miLine = mi && (mi.state === "reading" || ((mi.state === "empty" || mi.state === "failed") && !!mi.line));
   // The person's words went to another partner: who has them now, under them.
   const po = p.e.user ? A.S.passedOn.get(p.e.firstSeq) : undefined;
-  if (asks || cards?.length || miLine || po)
+  if (asks || straight || cards?.length || miLine || po)
     return (
       <>
         <EntryBody {...p} />
         {po && <PassedTo to={po.to} />}
         {miLine && <MoveInLine b={mi!} />}
         {asks && <AskLines a={a!} />}
+        {straight && <StraightLine a={a!} />}
         {!!cards?.length && <SubjectCards cards={cards} msgSeq={p.e.firstSeq} />}
       </>
     );

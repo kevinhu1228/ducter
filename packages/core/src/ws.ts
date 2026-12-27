@@ -933,6 +933,16 @@ export function createWsHandler(deps: WsDeps) {
   // D312: each partner's own, sent only to the sockets showing it.
   const activities = new Map<string, PartnerActivity>();
   const activityOf = (ws: ServerWebSocket<WsData>) => activities.get(ws.data.partner ?? DEFAULT_PARTNER) ?? null;
+  /** D1194: whose a message is, is being read: shown as thinking, unless its partner is in a turn of its own. */
+  const reading = (persona: string) => {
+    if (activities.has(persona)) return () => {};
+    const at = new Date(Date.now()).toISOString();
+    const mine: PartnerActivity = { step: "thinking", since: at, stepSince: at };
+    setActivity(mine, persona);
+    const end = () => void (activities.get(persona) === mine && setActivity(null, persona));
+    // The partner's turn takes it over; one that never comes leaves nothing thinking.
+    return (passed: boolean) => void (passed ? setTimeout(end, 3_000).unref?.() : end());
+  };
   const setActivity = (a: PartnerActivity | null, persona: string = DEFAULT_PARTNER) => {
     const was = activities.get(persona) ?? null;
     if (a === null && was === null) return;
@@ -1584,6 +1594,12 @@ export function createWsHandler(deps: WsDeps) {
         } finally {
           if (key) taskSending.delete(key);
         }
+      }
+      case "straight_move": {
+        // D1194: the message under their words went to the wrong work.
+        if (!deps.core.straightMove || !Number.isInteger(f.msgSeq)) throw new Error("unknown message");
+        await deps.core.straightMove(f.msgSeq, typeof f.taskId === "string" && f.taskId ? f.taskId : undefined);
+        return;
       }
       case "task_held": {
         // D325: one of the person's held messages: changed, taken back, or said now. The card's
@@ -4167,6 +4183,7 @@ export function createWsHandler(deps: WsDeps) {
 
   return {
     setActivity,
+    reading,
     ongoingChanged,
     /** Something On hand shows changed outside the Log (D128: a task's diff stat): push it. */
     onHandChanged() {

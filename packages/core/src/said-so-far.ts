@@ -105,8 +105,11 @@ export function saidSoFar(log: Pick<LogStore, "read">, taskId: string, keeps: Ke
   const stream = `task:${taskId}`;
   const out: SaidWord[] = [];
   let turns: LogEvent[] | undefined;
+  // D1194: words that came here by mistake, as the person said.
+  const notHere = new Set(log.read({ stream, kinds: ["task_event"], text: '"notHere"', limit: ALL }).map((e) => ((e.body as Bodies["task_event"]).raw as { notHere?: string } | undefined)?.notHere));
   for (const e of log.read({ stream, kinds: ["task_event"], text: '"role":"user"', limit: ALL })) {
     const b = e.body as Bodies["task_event"];
+    if (b.clientId && notHere.has(b.clientId)) continue;
     const text = b.text?.trim();
     // A command to the agent (/compact) is no word about the work.
     if (b.role !== "user" || !text || /^\/\S+$/.test(text)) continue;

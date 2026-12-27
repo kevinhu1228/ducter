@@ -149,6 +149,12 @@ until you change them).
 Any time. **Tasks** shows every task; open one to read *What it did*, see its changes, and
 write to it directly while it works.
 
+### Who answers me, Ducter or the task?
+
+If what you say is about a task that's under way, that task answers, because it knows the work. For
+everything else Ducter answers. It's one conversation either way: the line under your message shows
+when a task has it, and a click gives it to another one.
+
 ### Can I edit a task's code myself?
 
 Yes. Each coding task works in its own copy of your project, a folder named after the project and

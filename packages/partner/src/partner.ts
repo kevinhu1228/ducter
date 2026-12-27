@@ -85,7 +85,7 @@ import { AI_TOOLS, memSource } from "../../protocol/src/mem-source.ts";
 import { buildSystemPrompt } from "./persona.ts";
 import { realFs, resolvePlace, type PlaceFs } from "./place.ts";
 import { ducterDataRefusal, isDucterData } from "../../protocol/src/ducter-folder.ts";
-import { FILE_INLINE_CHARS, refsLine, renderHistoryLine, renderProjection, renderPromises, renderTime, renderTrigger, renderYourWords, reportMakesCard, setRenderZone, type RenderCtx } from "./render.ts";
+import { FILE_INLINE_CHARS, refsLine, renderHistoryLine, renderProjection, renderPromises, renderTime, renderAside, renderTrigger, renderYourWords, reportMakesCard, setRenderZone, type RenderCtx } from "./render.ts";
 import { namesAgent, relayAnswer, relayHead, relayLocal, relayNotSent, relayQuestion, relayWaiting, whoForTask } from "./bridge-relay.ts";
 import { destructiveChoice } from "../../protocol/src/destructive.ts";
 import { outwardChoice } from "../../protocol/src/outward-ask.ts";
@@ -1152,6 +1152,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   // carried over so it is not done twice (soak: two messages shared a turn, the first one's task
   // was opened, the process died; on restart the first was opened again and the second dropped).
   let inflight: { seqs: number[]; from: number } | undefined;
+  let lateSeqs: number[] = []; // read from the last home's state: what waited though something newer was done
   let carried: Carried | undefined; // what a cut-off turn already did, for the turn that redoes it
   let requeuing = false; // queueing the triggers a restart left over
   let turn: TurnState | null = null;
@@ -1189,8 +1190,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
 
   if (persist) {
     try {
-      const s = JSON.parse(readFileSync(stateFile, "utf8")) as { sessionId?: string; lastActivity?: number; handledSeq?: number; promptHash?: string; inflight?: { seqs: number[]; from: number }; contextTokens?: number; promises?: OpenPromise[]; recent?: { text: string; subject: string; at: number }[] };
+      const s = JSON.parse(readFileSync(stateFile, "utf8")) as { sessionId?: string; lastActivity?: number; handledSeq?: number; promptHash?: string; inflight?: { seqs: number[]; from: number }; late?: number[]; contextTokens?: number; promises?: OpenPromise[]; recent?: { text: string; subject: string; at: number }[] };
       inflight = s.inflight;
+      if (Array.isArray(s.late)) lateSeqs = s.late.filter((n) => Number.isInteger(n) && n > 0);
       if (Array.isArray(s.promises)) promises = s.promises.filter((p) => typeof p?.text === "string" && Array.isArray(p.tasks)).slice(-PROMISES_MAX);
       if (Array.isArray(s.recent)) recent = s.recent.filter((r) => typeof r?.text === "string" && typeof r?.subject === "string" && Number.isFinite(r?.at)).slice(-40);
       lastSessionId = s.sessionId;
@@ -1202,10 +1204,19 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       /* first run */
     }
   }
+  // D435: what waits while no agent can answer (its own agent held, nobody else signed in that can
+  // take over), answered in order when the hold's time comes. A restart finds the same triggers unanswered
+  // in the Log (handledSeq), or by name when something newer was done (`late`), and holds them again.
+  const deferred: LogEvent[] = [];
+  const defer = (es: LogEvent[]) => {
+    deferred.push(...es);
+    saveState();
+  };
   const saveState = () => {
     if (!persist) return;
+    const late = [...new Set([...deferred, ...queue].map((e) => e.seq))].filter((n) => n > 0 && n <= (handledSeq ?? 0));
     try {
-      writeFileSync(stateFile, JSON.stringify({ sessionId: lastSessionId, lastActivity, handledSeq, promptHash: lastPromptHash, contextTokens, ...(inflight ? { inflight } : {}), ...(promises.length ? { promises } : {}), ...(recent.length ? { recent } : {}) }));
+      writeFileSync(stateFile, JSON.stringify({ sessionId: lastSessionId, lastActivity, handledSeq, promptHash: lastPromptHash, contextTokens, ...(inflight ? { inflight } : {}), ...(late.length ? { late } : {}), ...(promises.length ? { promises } : {}), ...(recent.length ? { recent } : {}) }));
     } catch (err) {
       onError(err);
     }
@@ -2498,6 +2509,13 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   core.log.subscribe((e) => {
     if (e.stream === "channel" && e.kind === "job_status" && e.origin === "user") userActions.push(e);
   });
+  // D1194: what the person said straight to a task since this session's last turn, and what it answered.
+  const aside: LogEvent[] = [];
+  const goesAside = (e: LogEvent) => {
+    if ((e.kind === "straight" && !(e.body as Bodies["straight"]).answered) || (e.kind === "ai_msg" && (e.body as Bodies["ai_msg"]).by)) aside.push(e), aside.length > 60 && aside.shift();
+  };
+  if (persist && handledSeq !== undefined) core.log.read({ stream: "channel", fromSeq: handledSeq + 1, limit: 500, kinds: ["straight", "ai_msg"] }).forEach(goesAside);
+  core.log.subscribe((e) => e.stream === "channel" && goesAside(e));
 
   /**
    * D733: every user message of this conversation before `beforeSeq`, redacted and in order.
@@ -2527,7 +2545,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     const noted = fresh ? [] : userActions.splice(0);
     // D539 (D528): the person's zone, so every time this turn reads (and says) is theirs, never UTC.
     setRenderZone(core.zone?.());
-    const deltas = [...noted.map((e) => renderTrigger(e, ctx)), ...batch.map((e) => renderTrigger(e, ctx))];
+    const heard = renderAside(aside.splice(0), (seq) => core.log.read({ fromSeq: seq, limit: 1 })[0], ctx, new Set(batch.map((e) => e.seq)), fresh);
+    const deltas = [...noted.map((e) => renderTrigger(e, ctx)), ...(heard ? [heard] : []), ...batch.map((e) => renderTrigger(e, ctx))];
     // Spike (J-Q7): a task opened for another agent's request owes that agent its outcome.
     for (const e of batch) {
       if (e.kind !== "report") continue;
@@ -3123,10 +3142,6 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     }
   }
 
-  // D435: what waits while no agent can answer (its own agent held, nobody else signed in that can
-  // take over), answered in order when the hold's time comes. Not in state.json: a restart finds
-  // the same triggers unanswered in the Log (handledSeq) and holds them again.
-  const deferred: LogEvent[] = [];
   /** D435: tries of the same triggers on one agent after another, so a home where every one fails never spins. */
   const HOLD_TRIES = 4;
   const heldWords = (h: NonNullable<ReturnType<NonNullable<CoreApi["brainHold"]>["now"]>>): string => {
@@ -3151,9 +3166,12 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     const key = batch[0]?.seq ?? 0;
     const n = (tries.get(key) ?? 0) + 1;
     tries.set(key, n);
-    if (r.now?.waits || (r.now && n >= HOLD_TRIES)) return void deferred.push(...batch);
+    if (r.now?.waits || (r.now && n >= HOLD_TRIES)) return defer(batch);
     // Another agent answers now (or the hold isn't on what it thinks with: tried again as it is).
-    if (n < HOLD_TRIES) return void queue.unshift(...batch);
+    if (n < HOLD_TRIES) {
+      queue.unshift(...batch);
+      return saveState();
+    }
     onError(new Error(`partner turn failed on ${hit.harness} ${n} times; left for the next trigger`));
   }
   /** D440: nothing on the home can think at all yet (no agent signed in, no key it can use). */
@@ -3178,7 +3196,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       // D440: nothing to think with at all: everything waits for the first key or sign-in, in order.
       if (blindNow()) {
         tellBlind(queue);
-        deferred.push(...queue.splice(0));
+        defer(queue.splice(0));
         break;
       }
       // D446: a task on the home already waits for this agent's reset: read the account before the
@@ -3193,7 +3211,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       // D435: nobody can answer now: everything waits for the hold's time, in order.
       const hold = holdable() ? core.brainHold!.now() : undefined;
       if (hold?.waits) {
-        deferred.push(...queue.splice(0));
+        defer(queue.splice(0));
         break;
       }
       // Settlement batch (I-results rule 3, research/16): tasks that finish within a moment of
@@ -8510,6 +8528,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       // carries out itself returned above; the task's own report is the wake.
       if (e.kind === "decision_resolved" && !answerWakesPartner(ctx.decision((e.body as Bodies["decision_resolved"]).decisionId))) return;
       queue.push(e);
+      if (handledSeq !== undefined && e.seq <= handledSeq) saveState(); // D1194: it came here after newer things were done
       if (!requeuing) kick();
     },
     async idle() {
@@ -8585,7 +8604,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   // Re-queue triggers that no finished turn covered (cut off by a restart, or arrived while down).
   if (persist && handledSeq !== undefined) {
     const from = handledSeq + 1;
-    const wanted = (e: LogEvent) => isTrigger(e, (id) => ctx.decision(id)) && (!core.mine || core.mine.event(e));
+    // One said just now, being read whose it is by this same start of Ducter, comes by itself.
+    const wanted = (e: LogEvent) => !core.straightHeld?.(e.seq) && isTrigger(e, (id) => ctx.decision(id)) && (!core.mine || core.mine.event(e));
     const missed = core.log
       .read({ fromSeq: from, limit: 200, kinds: ["user_msg", "chat_other", "decision_resolved", "report", "waiter", "until", "routine", "bridge_msg", "web_look", "keep_stuck"] })
       .filter(wanted);
@@ -8599,12 +8619,30 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       if (evs.length < 1000) break;
       at = evs[evs.length - 1]!.seq + 1;
     }
+    // What waited behind something newer, a turn cut off among them, and (D1194) a message a restart caught while it was
+    // being read whose it is.
+    const waited = new Set([...lateSeqs, ...(inflight?.seqs ?? [])]);
+    const older = new Set(waited);
+    const cutReads = new Set<number>();
+    for (const e of core.log.read({ stream: "channel", beforeSeq: core.log.head() + 1, limit: 500, kinds: ["straight"] })) {
+      const b = e.body as Bodies["straight"];
+      if (core.straightHeld?.(b.msgSeq)) continue;
+      b.reading ? cutReads.add(b.msgSeq) : cutReads.delete(b.msgSeq);
+      if (b.reading) older.add(b.msgSeq);
+      else if (b.taskId || !waited.has(b.msgSeq)) older.delete(b.msgSeq);
+    }
+    for (const n of older) if (n < from) missed.push(...core.log.read({ fromSeq: n, limit: 1 }).filter((e) => e.seq === n && wanted(e)));
     const triggers = [...missed, ...staged.slice(-200)].sort((a, b) => a.seq - b.seq);
     const replied = new Set(
       core.log
         .read({ stream: "channel", fromSeq: from, limit: 5000, kinds: ["ai_msg", "ack"] })
         .map((e) => (e.body as { replyTo?: number }).replyTo),
     );
+    // D1194: a message that went straight to a task is that task's to answer, unless it came back here.
+    for (const e of core.log.read({ stream: "channel", fromSeq: from, limit: 5000, kinds: ["straight"] })) {
+      const b = e.body as Bodies["straight"];
+      b.taskId ? replied.add(b.msgSeq) : replied.delete(b.msgSeq);
+    }
     // The cut-off turn's own triggers run again, whatever it managed to say first.
     const cut = new Set(inflight?.seqs ?? []);
     const todo = triggers.filter((e) => cut.has(e.seq) || !(e.kind === "user_msg" && replied.has(e.seq)));
@@ -8616,6 +8654,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         requeuing = true;
         todo.forEach((e) => api.onTrigger(e));
         requeuing = false;
+        saveState();
+        // Kept by name from here: the Log says they are Ducter's, so the next start doesn't find them being read again.
+        for (const msgSeq of cutReads) core.log.append({ stream: "channel", origin: "system", kind: "straight", body: { msgSeq, by: "read" } });
         kick();
       });
   } else if (persist) {

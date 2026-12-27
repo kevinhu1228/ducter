@@ -107,7 +107,7 @@ func (a *App) rows() []row {
 		switch {
 		case e.Job != nil && e.Job.Status != nil && e.Job.Status.TaskID != "":
 			a.chipOwner[e.Job.Status.TaskID] = e.FirstSeq
-		case e.AI != nil && (e.AI.ReplyTo != 0 || e.AI.AboutTask != ""):
+		case e.AI != nil && (e.AI.ReplyTo != 0 || e.AI.AboutTask != "" || e.AI.By != nil):
 			for _, id := range a.aiTasks(e) {
 				a.chipOwner[id] = e.FirstSeq
 			}
@@ -909,7 +909,11 @@ func (a *App) aiTasks(e *store.Entry) []string {
 	if e.AI.ReplyTo != 0 {
 		ids = a.tasksOfReply(e.AI.ReplyTo)
 	}
-	if id := e.AI.AboutTask; id != "" && !slices.Contains(ids, id) {
+	id := e.AI.AboutTask
+	if id == "" && e.AI.By != nil {
+		id = e.AI.By.TaskID
+	}
+	if id != "" && !slices.Contains(ids, id) {
 		ids = append(ids, id)
 	}
 	return ids

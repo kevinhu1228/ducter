@@ -270,7 +270,7 @@ again.
   Play**, **暂停 / Pause**; a tap on the wave seeks). A glimpse is made once, when the card comes
   within a screen, one PDF at a time, and kept by the file's id; one that can't be made leaves the
   card plain. A file on its way makes it from this device's copy. The Mac draws the PDF page and
-  the first lines; a video's frame and a waveform are the web's for now.
+  the first lines; a video's frame and a waveform in the card are the web's for now.
 - **What the home says a file is (D1180).** Three kinds are worked out once on the home
   (`GET /media/<id>?k=&look=1`, `protocol/src/file-look.ts`, `core/src/media-look.ts`, kept in `media/looks/`)
   and only drawn by the clients: a page (HTML) is a picture of its top, 2:1, edge to edge; a change the files
@@ -323,7 +323,7 @@ is read where it was handed over.
   `markdown.View`); CSV/TSV as a table (header row stays, numbers on the right; the Mac draws it
   as a Markdown table); an HTML file as its page (below); text, JSON and code with line numbers and colours (the web:
   the workbench's `.code.view` and `hl.ts`, drawn in 300-line blocks with `content-visibility`;
-  the Mac: MyGo's editor, read only); the web: an SVG as a picture, a video or a sound playing (D1179, below). Anything
+  the Mac: MyGo's editor, read only); a video or a sound playing (D1179, D1195, below); the web: an SVG as a picture. Anything
   else (Office, zip) says **这种文件在 Ducter 里还打不开** with Save a copy; the Mac adds **在 Mac
   上打开**, a copy in the user's own temporary folder (0600) opened by `Shell.OpenPath`.
 - **A video or a sound (D1179, `player.tsx`).** The tap that opens it plays it: `primePlay` starts the
@@ -332,6 +332,11 @@ is read where it was handed over.
   time, speed (1×, 1.5×, 2×), **静音 / Mute**, **全屏 / Full screen**. A tap on the picture plays and
   pauses; pulling it down closes; leaving full screen goes on playing. One sound at a time. A key out
   of time is renewed once and it goes on from where it was; what can't play says so with **重试 / Retry**.
+  **On the Mac (D1195, `views/fileplay.go`)** it is the same player in the file viewer: macOS decodes a
+  video (AVFoundation, through MyGo's `ui/video`), Go a sound (mp3, m4a/aac, flac, wav); nothing is
+  written to disk. Full screen is the viewer's own 铺满 / Fill the window; Space plays and pauses; a drag
+  on the position holds it and lets it go on after; closing the viewer, or putting the window away, stops
+  it. What can't play here offers 在 Mac 上打开 and Save a copy.
 - **A PDF's pages (D242).** One under the other, each a sheet of white paper (`--pdf-page`,
   `PDFPage`: printed matter stays white in every theme) on the sunken ground at the reading width;
   the head says **{n} 页 / {n} pages**. The web draws with pdf.js (Mozilla, Apache-2.0, 4.10.38:

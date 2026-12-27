@@ -28,12 +28,27 @@ type AskLine struct {
 	Held   string `json:"held,omitempty"` // D360: held in a group's line, not opened yet
 	State  string `json:"state"`
 	Note   string `json:"note,omitempty"` // one short line of what came of it
+	// Straight (D1194): the whole message went to this task as said; the one
+	// line under it, Words the task's title: sent, read or answered.
+	Straight string `json:"straight,omitempty"`
 }
 
 // Asks is the lines under one message.
 type Asks struct {
 	MsgSeq int64     `json:"msgSeq"`
 	Lines  []AskLine `json:"lines"`
+}
+
+// StraightMove (D1194): a message meant for other work ("" = Ducter itself).
+type StraightMove struct {
+	T      string `json:"t"` // "straight_move"
+	MsgSeq int64  `json:"msgSeq"`
+	TaskID string `json:"taskId,omitempty"`
+}
+
+// ByTask is who said a line in the conversation when it wasn't the partner (D1194).
+type ByTask struct {
+	TaskID string `json:"taskId"`
 }
 
 // AskSettled reports whether nothing more comes of a line without the person.

@@ -182,6 +182,8 @@ type AIMsg struct {
 	// AboutTask (D1021): the one task whose report alone woke the turn that
 	// said this line; its action row shows under it, as a reply's tasks' do.
 	AboutTask string `json:"aboutTask,omitempty"`
+	// By (D1194): the task that answered the person itself.
+	By *ByTask `json:"by,omitempty"`
 	// DecisionID: a task's question in the partner's own words (D129); it
 	// shows as that decision's question, not as a message of its own.
 	DecisionID string `json:"decisionId,omitempty"`

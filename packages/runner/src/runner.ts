@@ -370,6 +370,8 @@ interface TaskRt {
   lastWords?: string;
   /** Assistant text spoken during the current turn only (reset on sendTurn so follow-up tool-only turns never republish stale text). */
   wordsThisTurn?: string;
+  /** D1194: the piece of its own words it is saying now, since its last step or the person's words. */
+  saying?: string;
   interruptRequested?: boolean; // the person stopped the turn that runs now (holdForStop)
   /**
    * D339: a turn being stopped (an interrupt sent while it worked, its end not yet in): words sent
@@ -1435,7 +1437,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     // has to stay the message's first word to be a command; it waits for the words after.
     // D585: the person's own words, exactly as typed, then one line saying who wrote them and where
     // they read the reply (the agent's input only: the Log keeps their words alone).
-    const said = from === "user" ? withDirectNote(text) : text;
+    const said = from === "user" ? withDirectNote(text, conversation ? { shown: core.taskShown?.(t.id) } : undefined) : text;
     let sent = said;
     if (mode === "turn" && t.prefix.length && !t.compactTurn) {
       const pre = t.prefix.splice(0).join("\n\n");
@@ -1712,7 +1714,9 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
    * stay first in line, and of them only an answer (its card says it) and the last are named. One line for the person per cause: the same cause again is on record only.
    */
   function notSent(t: TaskRt, batch: readonly Owed[], err: unknown, o: { text?: string; raw?: object; all?: boolean } = {}) {
-    const back = batch.filter((x) => t.owed.includes(x) && (o.all ? !x.answer : !x.keep));
+    // D1194: what they said in the conversation has another way to go too: the partner's, who hears it from `letGo`.
+    const elsewhere = (x: Owed) => x.from === "user" && !!x.conversation && !x.answer && !x.maybe && !x.reasked;
+    const back = batch.filter((x) => t.owed.includes(x) && (o.all ? !x.answer : !x.keep || elsewhere(x)));
     t.owed = t.owed.filter((x) => !back.includes(x));
     for (const x of back) x.err = err;
     if (!o.text && !back.length && !o.raw) return;
@@ -1841,7 +1845,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       if (ask) {
         // issue #343: it is what the person's words answer (the partner's for them too): one of the agent's own
         // options, or it is cancelled and they are its next turn. What Ducter says by itself waits for the turn's end.
-        const o = t.owed.find((x) => !x.waits && asksIt(x));
+        // D1194: what they said in the conversation was about the work, never a yes to this: it waits.
+        const o = t.owed.find((x) => !x.waits && asksIt(x) && !(x.from === "user" && x.conversation));
         if (!o) return;
         try {
           if (await ask.answerPermission(o.text)) carried(t, [o]);
@@ -2218,6 +2223,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
     const again = inputId ? t.steers.findIndex((s) => s.inputId === inputId && s.reasked) : opener ? t.steers.findIndex((s) => s.opens && s.reasked) : -1;
     if (again >= 0) i = again;
     else if (inputId) i = Math.max(i, t.steers.findLastIndex((s) => s.inputId === inputId));
+    sayPiece(t); // what it was saying before it read them answers nothing of theirs
     const seen = t.steers.splice(0, i + 1);
     const into = seen.filter((s) => !s.opens);
     if (into.length) logEvent(t, { role: "system", from: "runner", raw: { read: into.map((s) => s.seq), heard: true } });
@@ -3308,12 +3314,20 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
     else sayBeforeNextInput(t, afterCompaction(brief, progress, now));
   }
 
+  /** D1194: a whole piece of its own words, for the person who spoke to it in the conversation. */
+  function sayPiece(t: TaskRt, end?: "theirs" | "own") {
+    const text = t.saying ?? "";
+    t.saying = undefined;
+    if (text.trim() || end) core.taskSaid?.(t.id, text, end);
+  }
+
   /** `own`: of the session it has now; the last words of one let go of say nothing of what this one read. */
   function handleEvent(t: TaskRt, ev: HarnessEvent, own = true) {
     if (own) turnShown(t, ev);
     const status = ev.tool && t.sidecar?.statusFor(ev.tool);
     if (status) logEvent(t, { role: "system", text: status.text, raw: { browser: { host: status.host, url: status.url, ...(status.own ? { own: true } : {}) } } });
     if (ev.tool) t.wordsThisTurn = undefined;
+    if (ev.tool && own) sayPiece(t);
     const early = (ev.raw as { kind?: string } | undefined)?.kind;
     if (early === "tool_call_started" || early === "tool_call_title" || early === "tool_call_head") return; // the ended event logs the call
     if (early === "background") return onBackground(t, ev);
@@ -3331,6 +3345,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
       // Accumulate streaming chunks (ACP emits one event per agent_message_chunk); cleared on tool
       // calls above so interim pre-tool chatter is never published as a final conclusion.
       t.wordsThisTurn = ((t.wordsThisTurn ?? "") + ev.text).slice(-4000);
+      if (own) t.saying = (t.saying ?? "") + ev.text;
     }
     // D288: the account's limits as the session said them, kept with the agent's last read.
     if (ev.limits) {
@@ -3496,6 +3511,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
       for (const o of vague) o.vague = undefined;
       giveBack(t, vague);
     }
+    if (!busy) outcome === "completed" ? sayPiece(t, asked ? "theirs" : "own") : (t.saying = undefined);
     // D266: a turn (its own, after a background task ended, or any other) settles what was owed.
     t.bgOwed = false;
     clearTimeout(t.bgSettle);
@@ -5331,7 +5347,8 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
       (t.atDoor ??= new Set()).add(asked);
       // D325: the person's After this, or a steer its agent can't take mid-turn: Ducter holds
       // it (never the agent's own queue), so it can be changed, taken back or said now.
-      const holds = () => from === "user" && !!t.session && isBusy(t) && !t.stopping && !t.gated && !openPermission(t) && (mode === "queue" || !t.session.canSteer);
+      // D1194: said in the conversation, they wait in Ducter's line like anything passed on from there.
+      const holds = () => from === "user" && !conversation && !!t.session && isBusy(t) && !t.stopping && !t.gated && !openPermission(t) && (mode === "queue" || !t.session.canSteer);
       const ready = async () => {
         await t.started.catch(() => {});
         if (holds() && (await isOver(t))) await t.started.catch(() => {}); // nothing would end that turn (D1155)

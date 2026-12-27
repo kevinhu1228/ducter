@@ -2898,6 +2898,12 @@ class AppState {
     return (this.S.onHand?.asks ?? []).filter((a) => a.persona !== shown && this.partners!.some((p) => p.id === a.persona));
   }
 
+  /** D1194: a message went to the wrong work: this one has it, or Ducter itself. */
+  straightMove(msgSeq: number, taskId?: string) {
+    this.send({ t: "straight_move", msgSeq, ...(taskId ? { taskId } : {}) });
+    haptic("light");
+  }
+
   /** D497: whose a task is: its card's partner, else the default's. */
   taskPartner(t: { card?: { persona?: string } }): string {
     const p = t.card?.persona;
@@ -5717,9 +5723,10 @@ class AppState {
 
 /** The tasks a partner line leads to: those its reply started, or the one whose report it said
  *  (D1021). */
-export function aiTasks(ai: { replyTo?: number; aboutTask?: string }): string[] {
+export function aiTasks(ai: { replyTo?: number; aboutTask?: string; by?: { taskId: string } }): string[] {
   const ids = ai.replyTo ? A.S.tasksOfReply(ai.replyTo) : [];
-  return ai.aboutTask && !ids.includes(ai.aboutTask) ? [...ids, ai.aboutTask] : ids;
+  const own = ai.aboutTask ?? ai.by?.taskId;
+  return own && !ids.includes(own) ? [...ids, own] : ids;
 }
 
 function short(ref: string) {
