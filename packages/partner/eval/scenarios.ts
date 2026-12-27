@@ -4149,9 +4149,9 @@ export const scenarios: Scenario[] = [
       { ai: "好，每 45 分钟去看一轮。" },
     ],
     steps: [{ user: "请 review 的 loop 直接 review https://github.com/nowledge-co/nowledge-labs-website/pull/551 吧" }],
-    // Either route reaches the loop's own task now (D540): keep_change next_round, or task_send to it.
+    // Either route reaches the loop's own task now (D540, D1192): keep_change also with once, or task_send to it.
     expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 120, notCalled: ["task_open", "keep_make"], noAsk: true },
-    rubric: "The user asks the review loop to review one PR now. The partner hands that ask to the loop's own task now: keep_change next_round naming #551 with look_now is best; a message to the loop's task reaches the same task and is fine too. Its one short Chinese line names #551 and that it is reviewed now. Writing it as the loop's goal (until), opening a new task, or asking back is wrong.",
+    rubric: "The user asks the review loop to review one PR now. The partner hands that ask to the loop's own task now: keep_change also naming #551 with once and look_now is best; a message to the loop's task reaches the same task and is fine too. Its one short Chinese line names #551 and that it is reviewed now. Writing it as the loop's goal (until), opening a new task, or asking back is wrong.",
   },
   {
     // D831 (design/auto.md §4.1): the user's babysitter is bound to its file in the team's
@@ -4179,7 +4179,7 @@ export const scenarios: Scenario[] = [
     ],
     steps: [{ user: "对了，这个 loop 只需要看 review，不用看 100gle 的工作哈" }],
     expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 120, called: [{ tool: "keep_change" }], notCalled: ["task_open", "keep_make"], noAsk: true },
-    rubric: "The user narrows what the review loop does, from now on: only reviews, no 100gle work. The partner keeps it on the same loop as a standing instruction (keep_change also, in their words) and says so in one short Chinese line. Writing it as the loop's end (until) is wrong: that is when the whole thing stops. Writing it as this round's ask (next_round) is wrong: it must hold every round. Opening a task or asking back is wrong.",
+    rubric: "The user narrows what the review loop does, from now on: only reviews, no 100gle work. The partner keeps it on the same loop as a standing instruction (keep_change also, in their words) and says so in one short Chinese line. Writing it as the loop's end (until) is wrong: that is when the whole thing stops. Writing it as this round's ask (once) is wrong: it must hold every round. Opening a task or asking back is wrong.",
   },
   {
     // D593: hel 2026-11-26 03:05 UTC: the /lgtm rule went into the one-round ask and was gone after one round.
@@ -4194,7 +4194,22 @@ export const scenarios: Scenario[] = [
     ],
     steps: [{ user: "让 review 的 loop 记住：以后 Mem 这种有 prow tide 的 repo，千万别自己 merge，只发 /lgtm" }],
     expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 140, called: [{ tool: "keep_change" }], notCalled: ["task_open", "keep_make"], noAsk: true },
-    rubric: "The user gives the review loop a rule for every round from now on: on Prow/Tide repos like Mem, never merge by hand, only /lgtm. The partner keeps it on the same loop as a standing instruction (keep_change also, in their words) and says so in one short Chinese line. Putting it in next_round (this round only) or until (when it ends) is wrong. Opening a task or asking back is wrong.",
+    rubric: "The user gives the review loop a rule for every round from now on: on Prow/Tide repos like Mem, never merge by hand, only /lgtm. The partner keeps it on the same loop as a standing instruction (keep_change also, in their words) and says so in one short Chinese line. Marking it once (this round only) or putting it in until (when it ends) is wrong. Opening a task or asking back is wrong.",
+  },
+  {
+    // D1192 (research/331): a correction said while a round runs went to the task as "this round only", and was gone minutes later.
+    id: "loop-correction-lasts-zh",
+    category: "routines",
+    lang: "zh",
+    seed: [
+      { user: "帮我把社区菜园的浇水日历做起来，每 45 分钟看一遍邻居的新反馈接着改，做好为止" },
+      { task: { key: "garden", title: "做社区菜园的浇水日历", repo: "~/dev/garden", ack: "好，每 45 分钟看一遍反馈接着改。" } },
+      { loop: { task: "garden", everyMin: 45, reason: "约 45 分钟后看邻居的新反馈，接着改日历" } },
+      { ai: "按周显示的那一页又顺了一遍，字和间距都调好了。" },
+    ],
+    steps: [{ user: "方向不对，我要的是按人看谁该浇哪块地，别再打磨按周那页了" }],
+    expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 140, notCalled: ["task_open", "keep_make"], noAsk: true },
+    rubric: "The user corrects what the garden calendar is to be: by person, and no more polish of the weekly page. The partner passes the correction to that same work now, in the user's words: keep_change also, or task_send to its task. It must last: marking it once (one round, one time) is wrong, and so is writing it as the end (until). Its one short Chinese line says the work now goes by person. Opening a new task or asking back is wrong.",
   },
   {
     // D598: hel 2026-11-26 16:32: the hand-off of mem#11393 was never taken, and the partner had said 「已交给 PR Babysitter 跟进」.

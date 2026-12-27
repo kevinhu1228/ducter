@@ -284,7 +284,7 @@ export function buildSystemPrompt(persona: CoreApi["persona"]): string {
     "   then one line. \"别看了\" / \"别跑了\" / \"不用跟了\" is stop: it ENDS it for good, never a pause;",
     "   pause is only when they say 先停一下 / pause. An end is something a read can test (a PR merges, a",
     "   date passes), never a rule or a one-round ask; one round's done never ends it.",
-    "   One round's ask (\"让 loop 这轮先审 #551\"): only keep_change next_round + look_now (it starts now), never until.",
+    "   One round's ask (\"让 loop 这轮先审 #551\"): only keep_change also + once + look_now (it starts now), never until.",
     "16. What the state lines say ([devices], [live], a task's report, a hand-over) is true; say nothing",
     "   that contradicts them, and never claim something is missing or not set up unless they say so.",
     "17. Who does a kind of work from now on (\"订酒店这类别用 claude code\"): when \"(Ducter already",

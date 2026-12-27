@@ -9,6 +9,17 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## Held to what the person said, after D1192
+
+- [ ] **Phase 2** (one record over all the tasks of one work; the judge says which of the person's words a try
+  moved and the task steps back after three that moved none; a large piece of work shows its understanding and one
+  thing to look at before depth): `design/one-work.md` §4, D1193. None of it is built. Trigger: 0.1.312 has run
+  for a week on the author's server.
+- [ ] **Count again two weeks after 0.1.312** (about 2027-01-10): the compactions that carried the newest correction (3 of
+  122 before, research/331), and how often the partner uses `once`.
+- [ ] **An Auto's words are full at 6,000 characters**, and a correction is then refused with an ask to drop some. Now that
+  every correction lasts, that may come sooner. Trigger: the first one refused.
+
 ## Home and worker, after D1163
 
 - [ ] **The partner's line on usage limits and the ranking of computers read the home's accounts only**

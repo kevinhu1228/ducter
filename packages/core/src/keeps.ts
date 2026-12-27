@@ -34,6 +34,7 @@ import type { Helper } from "@ducter/protocol/src/helpers.ts";
 import { realClock, type Clock } from "./clock.ts";
 import { intlLocale } from "./lang.ts";
 import { personLine } from "./person-lines.ts";
+import { beganText, openingOf, partsOf, partsOfKeep, saidSoFar, saidText, wordsOfKeep, type SaidWord } from "./said-so-far.ts";
 import { helperItems, type Helpers } from "./helpers.ts";
 import type { Loops } from "./loops.ts";
 import { sayOngoing, type Ongoing } from "./ongoing.ts";
@@ -213,7 +214,11 @@ export type Keeps = KeepsApi & {
    * now (with what they added since), its end, when it speaks, its limits, and the ask the round
    * under way took (`now`). Absent when the task isn't a Keep's or the Keep isn't on.
    */
-  standingFor(taskId: string, lang?: LangTag): string | undefined;
+  standingFor(taskId: string, lang?: LangTag, opening?: boolean): string | undefined;
+  /** D1192: what the person has said about a task that still holds, newest first (said-so-far.ts): any task, in rounds or not. */
+  wordsOf(taskId: string, o?: { atReport?: boolean }): SaidWord[];
+  /** D1192: the same as its agent hears it, without the opening brief (which the caller gives beside it): a Keep's standing words, else the record alone. */
+  saidFor(taskId: string, lang?: LangTag): string | undefined;
   /** D829 (research/266): its rules and words as a keep/1 file, from the Keep and its mechanism's record. */
   specOf(id: string): { ok: true; spec: KeepSpec } | { ok: false; error: string };
   /** D829: bind it to a file (undefined: unbind). */
@@ -466,6 +471,8 @@ export interface KeepMovingLine {
   text: string;
   /** A rule Ducter wrote and the person took on a card, not their own words. */
   suggested?: true;
+  /** D1192: the brief its task opened with. */
+  began?: true;
 }
 export type KeepMovingAsk = (w: { title: string; rules: KeepMovingLine[]; words: KeepMovingLine[]; work: string; rounds: { at: string; text: string }[]; lang: LangTag }) => Promise<KeepMovingAnswer>;
 
@@ -781,6 +788,16 @@ export function createKeeps(o: {
     const e = log.read({ stream: `task:${taskId}`, kinds: ["task_open"], limit: 1 })[0];
     return String((e?.body as Bodies["task_open"] | undefined)?.brief ?? "");
   };
+  /** D1192: every Auto a task runs or ran in: what was added to one still holds after it ended. */
+  const keepsOfTask = (taskId: string) => [...byId.values()].filter((k) => k.from.kind === "loop" && k.from.taskId === taskId && !k.unmade);
+  const wordsOf = (taskId: string, at?: { atReport?: boolean }): SaidWord[] => saidSoFar(log, taskId, keepsOfTask(taskId), at);
+  /** What a cheap model reads as the person's words of a Keep: a task in rounds' whole record, never only what it began with. */
+  const saidNow = (k: KeepBody): string => {
+    if (k.from.kind !== "loop" || k.spec) return k.said;
+    const text = saidText(wordsOf(k.from.taskId), lang(), whenWords);
+    const o = openingOf(log, k.from.taskId);
+    return !text ? k.said : `${text}${o ? `\n${beganText(o, lang(), whenWords)}` : ""}`;
+  };
   type Shape = Pick<KeepBody, "title" | "said" | "run" | "wakes" | "life" | "createdAt"> & Partial<Pick<KeepBody, "persona" | "until" | "endedAt" | "met">>;
   const fromLoop = (b: TaskLoopBody): Shape => {
     const c = tasks.get(b.taskId);
@@ -986,7 +1003,7 @@ export function createKeeps(o: {
       const r = f.kind === "routine" ? o.routines.get(f.routineId) : undefined;
       const brief = h?.brief ?? r?.brief ?? (f.kind === "loop" ? briefOf(f.taskId) : "");
       asking.add(k.keepId);
-      void ask({ title: k.title, said: k.said, brief })
+      void ask({ title: k.title, said: saidNow(k), brief })
         .then((a) => {
           const ok = a.sentence && a.look;
           const work = { work: a.work ?? null };
@@ -1200,13 +1217,13 @@ export function createKeeps(o: {
     overReading.add(taskId);
     try {
       const stream = `task:${taskId}`;
-      const words = log.read({ stream, kinds: ["task_event"], limit: READ_MAX }).filter((e) => e.seq < seq && (e.body as Bodies["task_event"]).role === "user" && (e.body as Bodies["task_event"]).text);
+      const said = wordsOf(taskId, { atReport: true }).filter((x) => x.seq < seq).slice(0, 4).reverse();
       const reports = log.read({ stream, kinds: ["report"], limit: READ_MAX }).filter((e) => e.seq <= seq);
       const end = endSentenceOf(k);
       const got = await overAsk({
         title: k.title,
         asked: briefOf(taskId) || k.said,
-        said: [...words.slice(-4).map((e) => String((e.body as Bodies["task_event"]).text)), ...(end ? [end] : [])],
+        said: [...said.map((x) => x.text), ...(end ? [end] : [])],
         waits: o.loops.waitsOwn(taskId),
         reports: reports.slice(-3).map((e) => ({ state: (e.body as Bodies["report"]).state, text: (e.body as Bodies["report"]).summary })),
       });
@@ -1271,23 +1288,13 @@ export function createKeeps(o: {
   };
   /** Which changes of its rules are in force: another one makes a reading, or its card, old. */
   const underOf = (k: KeepBody) => [k, overOf(k)].map((x) => (x ? `${x.keepId}@${x.editedAt ?? ""}` : "")).join(" ").trim();
-  const partsOf = (said: string) => said.split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean);
   /** The rules in force, each with when it was said (a paragraph a change added is as new as that change). */
   function rulesSaid(k: KeepBody): KeepMovingLine[] {
     const out: KeepMovingLine[] = [];
     for (const x of [overOf(k), k]) {
       if (!x) continue;
-      // When each came in, from its own snapshots (an edit's line keeps only what changed around a long text).
-      const came = new Map<string, string>();
-      let first = true;
-      for (const e of log.read({ stream: `keep:${x.keepId}`, kinds: ["keep"], limit: READ_MAX })) {
-        const b = e.body as KeepBody;
-        const now = new Set([...partsOf(b.said ?? ""), b.speaks?.trim(), b.limits?.trim()].filter((t): t is string => !!t));
-        for (const t of came.keys()) if (!now.has(t)) came.delete(t);
-        for (const t of now) if (!came.has(t)) came.set(t, first ? x.createdAt : e.ts);
-        first = false;
-      }
-      const taken = new Set(log.read({ stream: "channel", kinds: ["decision"], has: ["keep"], limit: READ_MAX }).map((e) => (e.body as Bodies["decision"]).keep).filter((d) => d?.ask === "rule" && d.id === x.keepId && d.rule).map((d) => d!.rule!.trim()));
+      // When each came in, and whose it is (D1192: the brief its task opened with is as old as the task).
+      const came = wordsOfKeep(log, x);
       const brief = x.from.kind === "routine" ? o.routines.get(x.from.routineId)?.brief : undefined;
       const lines = [
         ...partsOf(x.said),
@@ -1297,7 +1304,8 @@ export function createKeeps(o: {
         ...(x.limits?.trim() ? [x.limits.trim()] : []),
       ];
       for (const text of lines) {
-        out.push({ id: `R${out.length + 1}`, at: came.get(text) ?? x.briefAt ?? x.createdAt, text, ...(taken.has(text) ? { suggested: true as const } : {}) });
+        const c = came.get(text);
+        out.push({ id: `R${out.length + 1}`, at: c?.at ?? x.briefAt ?? x.createdAt, text, ...(c?.suggested ? { suggested: true as const } : {}), ...(c?.began ? { began: true as const } : {}) });
       }
     }
     return out;
@@ -1354,7 +1362,7 @@ export function createKeeps(o: {
         // The words can't take the rule: nothing is asked its Go couldn't do.
         const rule = "rule" in a ? a.rule : undefined;
         if (rule && [...cur.said, ...rule].length + 2 > KEEP_SAID_MAX) return put({ ...cur, moving: base });
-        const told = "said" in a ? a.said.flatMap((id) => lines.filter((x) => x.id === id).map(({ at, text }) => ({ at, text }))) : undefined;
+        const told = "said" in a ? toldOf(a.said.flatMap((id) => lines.filter((x) => x.id === id))) : undefined;
         // The reading before found the same rules and asked nothing, and still nothing finishes: now it is looked into.
         const again = !!m?.held && m.asked !== m.at && m.under === under;
         const quiet = !rule && !("end" in a && a.end) && !again;
@@ -1388,6 +1396,15 @@ export function createKeeps(o: {
   /** The person's newest line since this start, and the one each open card was last looked at under. */
   let wordSeq = 0;
   const cardRead = new Map<string, number>();
+  /** D1192: what a round hears first: what the person has said, newest first, then how the work began (left out where the brief follows). */
+  function standingWords(k: KeepBody, taskId: string, l: LangTag, opening: boolean): string[] {
+    const said = saidText(wordsOf(taskId), l, whenWords);
+    // A file's rules are its words as they are, whatever was said to the task since.
+    if (k.spec) return [fill(words(W, l).standingSaid, { said: k.said }), said].filter(Boolean);
+    const began = partsOfKeep(log, k).filter((p) => p.began);
+    if (!said) return opening || !began.length ? [fill(words(W, l).standingSaid, { said: k.said })] : [];
+    return [said, opening && began.length ? beganText({ at: began[0]!.at, text: began.map((p) => p.text).join("\n\n") }, l, whenWords) : ""].filter(Boolean);
+  }
   /** D1130: a card nobody answered yet, after the person said or changed something: is it still true? */
   function lookAgain(k: KeepBody, card: OpenAsk, work: string | null | undefined) {
     const back = (told?: { at: string; text: string }[]) => {
@@ -1410,10 +1427,23 @@ export function createKeeps(o: {
       if (a.moving) return back();
       const told = "said" in a ? lines.filter((x) => a.said.includes(x.id)) : [];
       // Only a word said since takes it back: one it was already read against changes nothing.
-      if (told.some((x) => x.id.startsWith("W") && x.at > askedAt)) back(told.map(({ at, text }) => ({ at, text })));
+      if (told.some((x) => x.id.startsWith("W") && x.at > askedAt)) back(toldOf(told));
     });
   }
-  const toldLines = (k: KeepBody, l?: LangTag) => (k.moving?.told && k.moving.under === underOf(k) ? k.moving.told.map((x) => fill(words(W, l ?? lang()).toldLine, { at: whenWords(x.at), said: x.text })) : []);
+  /** D1192: how the work began is no answer to what holds it now: never said back as something the person said since. */
+  function toldOf(lines: KeepMovingLine[]) {
+    const later = lines.filter((x) => !x.began).map(({ at, text }) => ({ at, text }));
+    return later.length ? later : undefined;
+  }
+  /** What a round is told again (a reading before D1192 may hold the opening brief: left out). */
+  function toldNow(k: KeepBody): { at: string; text: string }[] {
+    if (!k.moving?.told || k.moving.under !== underOf(k)) return [];
+    if (k.from.kind !== "loop") return k.moving.told;
+    // What its record says already isn't said twice.
+    const had = [openingOf(log, k.from.taskId)?.text ?? "", ...wordsOf(k.from.taskId).map((x) => x.text)];
+    return k.moving.told.filter((x) => !had.some((t) => t.includes(x.text)));
+  }
+  const toldLines = (k: KeepBody, l?: LangTag) => (((told) => told.map((x) => fill(words(W, l ?? lang()).toldLine, { at: whenWords(x.at), said: x.text })))(toldNow(k)));
   /** A round at work hears it now; a resting one at its next wake (rulesFor). */
   function tellNow(k: KeepBody, told: { at: string; text: string }[]) {
     const card = k.from.kind === "loop" ? tasks.get(k.from.taskId) : undefined;
@@ -2539,7 +2569,7 @@ export function createKeeps(o: {
       return { ok: false, error: `This rule lives in its file, ${k.spec.repo}/${k.spec.path}: it changes there, by a pull request.`, file: k.spec };
     // D598: a piece of work handed to it: mail at its address on this home, never an edit of its rules.
     if (c0.hand !== undefined) {
-      if (f.kind !== "helper") return { ok: false, error: f.kind === "loop" ? "It works in rounds on one task: a piece of work for its next round is next_round (look_now starts it now)." : "Each of its runs starts from its brief; open a task for this piece of work instead." };
+      if (f.kind !== "helper") return { ok: false, error: f.kind === "loop" ? "It works in rounds on one task: a piece of work for its next round is also with once (look_now starts it now)." : "Each of its runs starts from its brief; open a task for this piece of work instead." };
       const text = c0.hand.trim().slice(0, 4000);
       if (!text) return { ok: false, error: "hand: the work, in the user's words (what it is and what to do)." };
       if (k.life !== "on") return { ok: false, error: k.life === "paused" ? "It is paused: resume it first (action resume), or open a task for this yourself." : "It has ended; open a task for this yourself." };
@@ -3211,7 +3241,7 @@ export function createKeeps(o: {
       const k = id ? byId.get(id) : undefined;
       // Only work carried on item after item (D1113), never a look that waits for something to come true.
       if (!goOnAsk || !k || k.life !== "on" || !k.end?.work || openAsksOfKeep(k).length) return false;
-      return goOnAsk({ title: k.title, said: k.said, work: k.end.work, reports });
+      return goOnAsk({ title: k.title, said: saidNow(k), work: k.end.work, reports });
     },
     goalFor(of) {
       const id = byFrom.get(`routine:${of.routineId}`) ?? byClock.get(of.routineId);
@@ -3285,7 +3315,11 @@ export function createKeeps(o: {
       o.onChange?.();
       return ask;
     },
-    standingFor(taskId, l) {
+    wordsOf,
+    saidFor(taskId, l) {
+      return this.standingFor(taskId, l, false) ?? (saidText(wordsOf(taskId), l ?? lang(), whenWords) || undefined);
+    },
+    standingFor(taskId, l, opening = true) {
       const id = byFrom.get(`loop:${taskId}`);
       const k = id ? byId.get(id) : undefined;
       if (!k || k.life !== "on") return undefined;
@@ -3293,7 +3327,7 @@ export function createKeeps(o: {
       return [
         rungNow(k) ? w.ringLine : "",
         fill(w.standingHead, { title: k.title }),
-        fill(w.standingSaid, { said: k.said }),
+        ...standingWords(k, taskId, l ?? lang(), opening),
         // D650: only a testable end is said; a rule or a no-end is not the loop's condition.
         endSentenceOf(k) ? fill(w.standingUntil, { until: endSentenceOf(k)! }) : "",
         k.speaks ? fill(w.speaksLine, { speaks: k.speaks }) : "",
@@ -3393,7 +3427,7 @@ export function registerKeepTools(
   mcp.register(
     "partner",
     "keep_change",
-    "One Auto's settings, named by its id in [keeps] or keep_list, or its task's id: stop, pause or change one thing Ducter looks after (a loop in rounds, a routine, a watch, a helper), on their word; never by task_send to its task, never rule_save. action stop is an END, never a pause: \"别跑了\", \"别看了\", \"不用跟了\" all stop it for good (its card reads ended, its rounds stop); pause (until ISO, else until resumed) is only when they say 先停一下 / pause, and resume, look_now, every (minutes: \"改成每小时\" → 60); or set speaks / title in their words, cap (a helper's pieces a day), computer and agent (a [devices] name, an agent, or \"auto\"; \"以后让 Codex 来做\" is agent), address (a helper's name in Bridge). Their words, how long they hold: this round only (\"这轮先审 #551\") is next_round (look_now starts it now); from now on (\"以后只发 /lgtm\") is also; an end Ducter can test (\"盯到 #10932 合并\" → a PR that merges) is until, which stops it for good: never a rule (\"绝不手动合并\") and never a one-round ask. A piece of work for a helper (an issue to triage, mail to answer, a PR to watch) is hand: one of its tasks takes it. A teammate's ask to hand it work in a chat-app thread (their @-mention: \"把 #12 交给 PR 保姆\" / \"can the babysitter take #12\") is hand with from (the chat app and their name, from the thread): with no rule for that teammate and this Auto nothing is handed and the user gets the card; either way you write no line to anyone; the user's \"以后 {name} 交来的都接\" / \"Whatever {name} hands it\" is takes_from, one rule per teammate + Auto shown on its page (removable there), and the next one is handed at once. A Slack #channel the user gives it (\"把 #报销 交给报销核对\") is channel, never hand: its posts go to it. A doorbell (\"给这个看守一个 webhook\") is doorbell true: a secret URL a CI or a script rings to wake a round now; false turns it off. Never say the URL in chat: it is on its page. An Auto whose rules live in a repository file changes at once too, when the user said it; Ducter opens the pull request. Then one line; after a teammate's hand, none.",
+    "One Auto's settings, named by its id in [keeps] or keep_list, or its task's id: stop, pause or change one thing Ducter looks after (a loop in rounds, a routine, a watch, a helper), on their word; never by task_send to its task, never rule_save. action stop is an END, never a pause: \"别跑了\", \"别看了\", \"不用跟了\" all stop it for good (its card reads ended, its rounds stop); pause (until ISO, else until resumed) is only when they say 先停一下 / pause, and resume, look_now, every (minutes: \"改成每小时\" → 60); or set speaks / title in their words, cap (a helper's pieces a day), computer and agent (a [devices] name, an agent, or \"auto\"; \"以后让 Codex 来做\" is agent), address (a helper's name in Bridge). What they say about its work (a rule, a correction) is also: it lasts; with once true, this round only (\"这轮先审 #551\"; look_now starts it now); an end Ducter can test (\"盯到 #10932 合并\" → a PR that merges) is until, which stops it for good: never a rule (\"绝不手动合并\") and never a one-round ask. A piece of work for a helper (an issue to triage, mail to answer, a PR to watch) is hand: one of its tasks takes it. A teammate's ask to hand it work in a chat-app thread (their @-mention: \"把 #12 交给 PR 保姆\" / \"can the babysitter take #12\") is hand with from (the chat app and their name, from the thread): with no rule for that teammate and this Auto nothing is handed and the user gets the card; either way you write no line to anyone; the user's \"以后 {name} 交来的都接\" / \"Whatever {name} hands it\" is takes_from, one rule per teammate + Auto shown on its page (removable there), and the next one is handed at once. A Slack #channel the user gives it (\"把 #报销 交给报销核对\") is channel, never hand: its posts go to it. A doorbell (\"给这个看守一个 webhook\") is doorbell true: a secret URL a CI or a script rings to wake a round now; false turns it off. Never say the URL in chat: it is on its page. An Auto whose rules live in a repository file changes at once too, when the user said it; Ducter opens the pull request. Then one line; after a teammate's hand, none.",
     {
       type: "object",
       properties: {
@@ -3403,8 +3437,8 @@ export function registerKeepTools(
         after_round: { type: "boolean", description: "every: count the minutes from when each round ends (\"一轮做完隔 30 分钟\" / \"30 min after each round\"), never while one runs" },
         until_iso: { type: "string", description: "pause: until when" },
         until: { type: "string" },
-        next_round: { type: "string" },
         also: { type: "string" },
+        once: { type: "boolean" },
         speaks: { type: "string", description: "when it tells them things, their words; work rules: also" },
         title: { type: "string" },
         cap: { type: "number" },
@@ -3422,7 +3456,7 @@ export function registerKeepTools(
       },
       required: ["id"],
     },
-    async (a: { id?: string; action?: string; minutes?: number; after_round?: boolean; until_iso?: string; until?: string; next_round?: string; also?: string; speaks?: string; title?: string; cap?: number; computer?: string; agent?: string; address?: string; hand?: string; from?: { chat?: string; who?: string; thread?: string; messageId?: string }; takes_from?: { chat?: string; who?: string }; doorbell?: boolean; writes?: boolean; channel?: string; keep_anyway?: boolean; rule?: { file?: string; find?: string; replace?: string; said?: string } }, ctx?: { role: string; taskId?: string; persona?: string; personSaid?: boolean }) => {
+    async (a: { id?: string; action?: string; minutes?: number; after_round?: boolean; until_iso?: string; until?: string; /** Before D1192, its one-round ask: still read, as once. */ next_round?: string; also?: string; once?: boolean; speaks?: string; title?: string; cap?: number; computer?: string; agent?: string; address?: string; hand?: string; from?: { chat?: string; who?: string; thread?: string; messageId?: string }; takes_from?: { chat?: string; who?: string }; doorbell?: boolean; writes?: boolean; channel?: string; keep_anyway?: boolean; rule?: { file?: string; find?: string; replace?: string; said?: string } }, ctx?: { role: string; taskId?: string; persona?: string; personSaid?: boolean }) => {
       const me = persona();
       const k = find(String(a.id ?? ""));
       if (!k) return { ok: false, error: `nothing called ${a.id} is looked after; see keep_list` };
@@ -3498,12 +3532,14 @@ export function registerKeepTools(
       // D620: the doorbell. The plain URL is never in this answer (it would enter the chat and
       // the Log): the page shows it, once. A helper has no rounds to ring (its address is its door).
       const bell = typeof a.doorbell === "boolean" ? (a.doorbell ? "on" : "off") : undefined;
+      // D1192: their words last unless they were said to be for one round.
+      const onceAsk = typeof a.also === "string" && a.once === true ? a.also : typeof a.next_round === "string" ? a.next_round : undefined;
       const r = await keeps.change(k.keepId, {
         ...(act ? { act } : {}),
         ...(action === "every" ? { everyMinutes: Number(a.minutes), ...(a.after_round === true ? { afterRound: true } : {}) } : {}),
         ...(typeof a.until === "string" ? { until: a.until } : {}),
-        ...(typeof a.next_round === "string" ? { next: a.next_round } : {}),
-        ...(typeof a.also === "string" ? { also: a.also } : {}),
+        ...(onceAsk !== undefined ? { next: onceAsk } : {}),
+        ...(typeof a.also === "string" && a.once !== true ? { also: a.also } : {}),
         ...(typeof a.speaks === "string" ? { speaks: a.speaks } : {}),
         ...(typeof a.title === "string" ? { title: a.title } : {}),
         ...(a.cap !== undefined ? { cap: Number(a.cap) } : {}),
@@ -3538,7 +3574,7 @@ export function registerKeepTools(
       const s = keeps.sheets(me).find((x) => x.id === k.keepId);
       // D540: where the one-off ask went: its round under way has it now, or its next round's wake carries it first.
       // D540: the ask echoed with where it went, so the line back says what happens to it this round.
-      const ask = typeof a.next_round === "string" ? a.next_round.trim() : "";
+      const ask = onceAsk?.trim() ?? "";
       if (ask) {
         const starts = action === "look_now" || !r.keep.next ? "now" : s?.nextAt ? `at its next round (${s.nextAt})` : "at its next round";
         return { ok: true, life: r.keep.life, roundAsk: ask, starts, nextRound: r.keep.next ? "kept: that round's wake carries it first" : "told: the round under way has it now", tell: `Say in one line that it takes this ask first, ${starts}: name what it will do (the PR, the item), not the schedule.` };

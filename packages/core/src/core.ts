@@ -1237,7 +1237,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D711: one owner of the cadence. A task that is one round of a Keep's own clock (a
     // routine's run) is never a loop of its own: the loop keeper must not arm a second round.
     roundOf: (taskId) => !!keepsRef?.isRound(taskId),
-    // D540: a round's wake carries the person's one-off ask for it (keep_change next_round) and,
+    // D540: a round's wake carries the person's one-off ask for it (keep_change also, once) and,
     // for a review task, the standing permission to post reviews with its means.
     roundNote: (taskId, l) => {
       const ask = keepsRef?.takeNext(taskId);
@@ -1638,6 +1638,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     return opts.truth === false ? final : truthDecorate(final);
   });
   if (opts.work?.judge) work.setJudge(opts.work.judge);
+  work.untils.setSaid((taskId) => keepsRef?.wordsOf(taskId, { atReport: true }) ?? []);
 
   let proactiveRef: Proactive | undefined;
   // D388: `ducter proactive replay`, one at a time (set once the engine and its sources exist).
@@ -2586,6 +2587,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   const freshLook = createFreshLook({
     log,
     tasks,
+    said: (id) => keepsRef?.wordsOf(id, { atReport: true }),
     rules: () => rules.list(),
     home: () => devicesView?.harnessesNow(),
     ask: (who, prompt) => createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => who, dataDir, cheap: false, dir: "fresh-look", timeoutMs: 120_000, system: "You answer with one line of JSON and nothing else. You never use tools." })(prompt),
@@ -3697,8 +3699,9 @@ export function startCore(opts: CoreOptions = {}): Core {
       if (text) void runner?.send(id, text, undefined, "ducter").catch((err) => console.warn(`[core] couldn't tell ${id} about its Keep's app:`, (err as Error).message));
     }, 0);
   });
-  // D593: a round whose context was compacted hears the Keep again first.
-  api.keepNow = (taskId) => keeps.standingFor(taskId);
+  api.inRounds = (taskId) => keeps.standingFor(taskId) !== undefined;
+  // D1192: any task, in rounds or not, hears what the person has said since its brief.
+  api.saidNow = (taskId) => keeps.saidFor(taskId);
   // D511: the partner's keep_list and keep_change (keep_make is the partner's own, with its receipt card).
   // D631 (#243): the caller (the hub sets it with actAs), never the captured default, so each
   // partner lists and changes its own Keeps, and another partner's is a plain refusal.

@@ -3896,11 +3896,12 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         text: { type: "string" },
         mode: { type: "string", enum: ["steer", "queue", "end"] },
         media: { type: "array", items: { type: "string" }, description: "Pictures to pass on with the text, by id (see task_open)." },
+        once: { type: "boolean", description: "true: a one-time step (\"再跑一次测试\"); else their words last" },
         asks: { type: "array", items: { type: "string" }, description: "As task_open's: the things of a many-things message this task takes on." },
       },
       required: ["taskId", "text"],
     },
-    async (args: { taskId: string; text: string; mode?: "steer" | "queue" | "end"; media?: unknown; asks?: unknown }) => {
+    async (args: { taskId: string; text: string; mode?: "steer" | "queue" | "end"; media?: unknown; asks?: unknown; once?: unknown }) => {
       await Bun.sleep(5); // let the streamed text land first
       // D391: one of two alike that task_find found this turn, and the user named neither: ask first.
       const alike = ambiguousFor(args.taskId);
@@ -3959,7 +3960,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         if (theirs) core.stalls?.asked(args.taskId); // D1164: the user's word, carried by you
         // The partner's own words in the conversation: the one partner-origin input that answers
         // the task's open decision. Every automated wake or watcher news leaves this unset.
-        const r = await runner.send(args.taskId, redactSecrets(args.text, t?.userTexts ?? []) + asksBrief(sendWords), args.mode, undefined, undefined, named.media.length ? named.media : undefined, { conversation: true });
+        const r = await runner.send(args.taskId, redactSecrets(args.text, t?.userTexts ?? []) + asksBrief(sendWords), args.mode, undefined, undefined, named.media.length ? named.media : undefined, { conversation: args.once === true ? "once" : true });
         linesUnder(t, args.taskId, sendWords);
         // D1028: the person's own message started this turn, so this is their work in that task now.
         if (theirs && !core.log.read({ stream: `task:${args.taskId}`, kinds: ["task_owner"], limit: 1 }).length)

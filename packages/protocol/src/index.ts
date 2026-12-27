@@ -852,6 +852,8 @@ export interface Bodies {
      *  automated wake or watcher news. Only this kind of partner message may answer the person's
      *  open decision (`answeredByMessage`); every other partner-origin input is a fact for the task. */
     conversation?: true;
+    /** D1192: passed on for one time only, as the partner said: gone from what still holds once that turn of work ends. */
+    once?: true;
     text?: string;
     clientId?: string; // a user's task_send carries the client's id (resends are deduped by it)
     media?: MediaRef[]; // D206: pictures sent into the task with the text
