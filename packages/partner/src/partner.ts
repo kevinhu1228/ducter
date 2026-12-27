@@ -3416,9 +3416,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   };
   // D1198: what a task is told has two voices. The person's words come from the Log, whole; the
   // partner's own go beside them as a note marked as its own (protocol/src/marked-note.ts).
-  const wordsOfTurn = (t: TurnState | null | undefined, earlier: unknown): { words: MarkedWords[]; came: string[]; missing: string[] } => {
+  const wordsOfTurn = (t: TurnState | null | undefined, earlier: unknown, task?: string): { words: MarkedWords[]; came: string[]; missing: string[] } => {
     const messageAt = (seq: number) => core.log.read({ fromSeq: seq, limit: 1 }).find((e) => e.seq === seq && e.kind === "user_msg");
-    const now = turnWords(t?.triggers ?? [], ctx.decision, messageAt);
+    const now = turnWords(t?.triggers ?? [], ctx.decision, messageAt, task);
     const before = namedEarlier(core.log, "channel", earlier, new Set((t?.triggers ?? []).map((e) => e.seq)));
     const clean = (s: string) => redactSecrets(s, t?.userTexts ?? []);
     return { words: [...before.words, ...now.words].map((w) => ({ ...w, text: clean(w.text) })), came: now.came.map(clean), missing: before.missing };
@@ -4005,7 +4005,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         // The partner's own words in the conversation: the one partner-origin input that answers
         // the task's open decision. Every automated wake or watcher news leaves this unset.
         const text = redactSecrets(args.text ?? "", t?.userTexts ?? []).trim();
-        const told = t?.wordsTo?.has(args.taskId) ? wordsOfTurn(null, args.earlier) : wordsOfTurn(t, args.earlier);
+        const told = t?.wordsTo?.has(args.taskId) ? wordsOfTurn(null, args.earlier) : wordsOfTurn(t, args.earlier, args.taskId);
         if (!text && !told.words.length && !told.came.length && !named.media.length) return { ok: false, error: "Nothing to send: this task has the user's words of this turn already, or none go with it. Say what you add in text." };
         // A command for its agent goes as typed (D534).
         const marked = /^\/\S+$/.test(text) ? text : markWords({ words: told.words, came: told.came, note: text, who: partnerName() });

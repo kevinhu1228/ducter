@@ -18,6 +18,7 @@ opens a task with or sends it is one text with its parts marked:
 - A note never holds the words retold, nor a limit, ban or step the person didn't give. One that slips in is read as the
   partner's suggestion, and nothing in a note is ever the person's permission.
 - No facts to add: no note. Words with nothing beside them are the usual brief.
+- Two replies read together, or one message quoting two tasks: each task gets what was said on its own words.
 - The words go to a task once a turn; a second send in the same turn is a note alone. A start no message has comes back to
   the partner as not passed on, never guessed.
 - No text inside can open or close a mark, so a note, a mail or a page can't write words of the person's.

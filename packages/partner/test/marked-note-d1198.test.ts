@@ -6,6 +6,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readMarks } from "../../protocol/src/marked-note.ts";
+import { turnWords } from "../src/own-words.ts";
 import { createPartner } from "../src/index.ts";
 import { FakeClock, fakeCore, fakeRunner, type Script } from "./fakes.ts";
 
@@ -92,4 +93,19 @@ test("words go to a running task once a turn; a second send in it is the partner
   expect(second!.note).toBe("The feed moved to /v2.");
   expect(empty.ok).toBe(false);
   expect(w.fr.sent).toHaveLength(2);
+});
+
+test("two replies read together, each on another task's words: each task gets its own; a lone reply goes wherever it is sent", () => {
+  const msg = (seq: number, text: string, taskId: string, more: object = {}) => ({ seq, ts: "2026-12-20T03:00:00.000Z", origin: "user", kind: "user_msg", body: { text, reply: { seq: 1, quote: "it", taskIds: [taskId] }, ...more } }) as never;
+  const said = (events: never[], task: string) => turnWords(events, () => undefined, undefined, task).words.map((w) => w.text);
+  const two = [msg(5, "add keys() too", "a"), msg(6, "make this configurable", "b")];
+  expect(said(two, "a")).toEqual(["> it\n\nadd keys() too"]);
+  expect(said(two, "b")).toEqual(["> it\n\nmake this configurable"]);
+  expect(said(two, "c")).toHaveLength(2);
+  expect(said([two[0]!], "b")).toHaveLength(1);
+  // One message that quotes both tasks, a note on each.
+  const quotes = [{ seq: 1, quote: "the cache", note: "keys() too", taskIds: ["a"] }, { seq: 2, quote: "the interval", note: "configurable", taskIds: ["b"] }];
+  const one = [{ seq: 7, ts: "2026-12-20T03:00:00.000Z", origin: "user", kind: "user_msg", body: { text: "both today", quotes } } as never];
+  expect(said(one, "a")).toEqual(["> the cache\nkeys() too\n\nboth today"]);
+  expect(said(one, "c")[0]).toContain("configurable");
 });
