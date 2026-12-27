@@ -40,8 +40,10 @@ These pages are for using Ducter. If you want to build it or change it, start wi
   fast, and acting on several at once.
 - **[@ and / when you write](at-and-slash.md):** point at a task, a file, a partner or a PR with
   @, and use Ducter's actions, your skills or an agent's own commands with /.
-- **[Waiting, keep going, Autos](waiting-and-routines.md):** "tell me when…", "keep fixing
-  until it works", and "every Monday…".
+- **[Waiting, keep going](waiting-and-routines.md):** "tell me when…", "keep fixing until it
+  works", reminders, and what happens when an AI agent's limit runs out.
+- **[Auto](auto.md):** say it once and it keeps doing it: every Monday, whenever something changes,
+  or whenever your agents hand it work.
 - **[Auto as code, for teams](auto-as-code.md):** keep what Ducter does on its own in one repository
   your team reviews, and change it from Ducter or from git (coming soon).
 - **[Past tasks and Auto](past-tasks.md):** find any task you had before by a few words,

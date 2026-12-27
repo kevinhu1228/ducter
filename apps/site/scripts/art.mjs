@@ -47,6 +47,8 @@ const jobs = [
   ["ab_phone_later", app("ab_phone_later"), [128, 256]],
   ["ab_call_later", app("ab_call_later"), [128, 256]],
   ["slot_empty", clay("slot_empty"), [160, 320]],
+  // Auto's lantern, lit (D1185).
+  ["auto_lamp", clay("auto_lamp"), [128, 256]],
   // Each AI agent's own coin: its mark in clay (D183; masters by tools/art/coins.py).
   ["coin_claude_code", clay("coin_claude_code"), [96, 192]],
   ["coin_codex", clay("coin_codex"), [96, 192]],

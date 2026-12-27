@@ -1491,8 +1491,11 @@ h1 .line.quiet { margin-top: 0.22em; font-size: 0.56em; line-height: 1.08; lette
 .fold-body p { margin: 0; color: var(--ink-2); font-size: var(--t16); line-height: 1.6; max-width: 40em; text-wrap: pretty; }
 .fold-more { font-family: var(--display); font-weight: 700; font-size: var(--t15); color: var(--ink); text-underline-offset: 3px; }
 @media (max-width: 459px) { .fold summary { padding: 14px 16px; } .fold-body { margin: 0 16px; } }
-.faq .more { margin-top: 24px; }
-.faq .more a { font-weight: 700; color: var(--ink); }
+.faq .more, #auto .more { margin-top: 24px; }
+.faq .more a, #auto .more a { font-weight: 700; color: var(--ink); }
+/* D1185: Auto's lantern over its heading. */
+.auto-lamp { width: 72px; margin-bottom: 14px; }
+.auto-lamp img { width: 100%; height: auto; display: block; }
 /* a phone-sized screen, in a soft clay bezel */
 .phone-shot { justify-self: center; width: min(320px, 72vw); padding: 10px; border-radius: 46px; background: var(--ink); box-shadow: var(--base-window); }
 .phone-shot .appshot img { border-radius: 36px; box-shadow: none; }

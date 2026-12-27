@@ -103,6 +103,11 @@ away: 放心). Its false "dark = broken" is answered in the design (out always w
 **No images were generated**; the clay-art prompt is in `design/standing-work.md` §8. Next: render the lantern
 and the track, rate again with images and the author.
 
+**2026-12-27, with images (VERIFIED: our own run; models as readers, not people).** The lantern, the track and the
+repeat sign were rendered in clay and rated again: nine naive reads, six ratings, out of 50. Lantern 37.0 (first in
+five of six), track 26.8, repeat sign 26. Two false readings came from the first art and were fixed in it: a
+drop-shaped flame read as oil or water, and a lit mark over an empty list read as "something is on". Decided: D1185.
+
 ## 5. The prototype and shots
 
 `apps/web/demo-standing-work.html` (static, over `static/app.css`'s Pebble tokens; `?mark=` switches the three

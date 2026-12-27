@@ -45,6 +45,12 @@ reply in your own words, from your Mac or your phone. If that answer can be undo
 reply, it goes ahead after half an hour; anything else waits for you. Any task opens to every step,
 its changes and its browser, whenever you want to look.
 
+<table>
+  <tr>
+    <td><img src="apps/site/public/art/auto_lamp-128.webp" width="56" align="left" alt=""><b>Some work never ends, so say it once.</b> <i>"Every Monday at 9, draft my weekly report." "Tell me when the Lisbon fare drops under 600 euros."</i> That's an <b>Auto</b>: its lantern stays lit while it's on duty, and a round with nothing new stays quiet (<a href="https://ducter.ai/docs/auto">Auto</a>).</td>
+  </tr>
+</table>
+
 ## Why Ducter
 
 - **Your attention is what it saves.** Ten tasks running means nothing for you to read until one
@@ -169,7 +175,7 @@ has the whole story.
 
 [ducter.ai/docs](https://ducter.ai/docs), starting with
 [Getting started](https://ducter.ai/docs/getting-started). Then [Tasks](https://ducter.ai/docs/on-hand),
-[Waiting and routines](https://ducter.ai/docs/waiting-and-routines),
+[Auto](https://ducter.ai/docs/auto), [Waiting, keep going](https://ducter.ai/docs/waiting-and-routines),
 [Your devices](https://ducter.ai/docs/devices), [Your phone](https://ducter.ai/docs/phone),
 [Questions people ask](https://ducter.ai/docs/faq) and
 [When something goes wrong](https://ducter.ai/docs/troubleshooting).

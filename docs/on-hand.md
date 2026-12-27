@@ -475,80 +475,10 @@ you pull it down.
 
 ## Auto
 
-Ask once, in a sentence, and Ducter keeps at it: "keep an eye on the Dec 20 Tokyo fare every morning,
-tell me under ¥2,000, stop once I book", "every Monday at 9, draft my weekly report", or "make a
-Auto my agents hand PRs to, and watch them until they can merge". Your partner says it in one line
-and puts a card under it: when it runs, when it tells you, until when, and **Open**, **Edit**, **Undo**.
-
-They are all on one page, **Auto**, in the list on the left (on a phone, in the menu of places, the button with nine dots). One sentence says how
-they are: **7 on duty, all well.** Under it each has a row: its name, what it last brought you and when, and when it is
-back. One that needs you stands first, and one that had trouble says what went wrong. Paused ones fold at the end. **New Auto** starts one.
-A question from one also stands under **Needs you** in Tasks.
-
-Something you ask to be followed until it is done, like one pull request until it merges, isn't an Auto: it is that
-task, waiting, in Tasks.
-
-Rounds with nothing new keep going quietly, and a task that is finished ends by itself. A pause
-Ducter itself makes (the month's usage is used up) is an ask under **Needs you**, in words and with the number ("This month's usage is
-used up (20M). Raise it?"), never a code.
-
-Tap one to open its own page: what you said, what waits for you (answered right there), what it holds
-(each pull request with its own title and checks), every round (newest first, each in one plain line
-of what happened; **Details** shows what the task reported; the quiet ones fold into one line),
-and **How it runs**. An Auto that takes work handed in and also has times of its own shows both on its card: **Also on time** with its times, and **Then it** with what it does then. To go back to all of them, tap **Auto** at the top (or press Esc). Type what to change in the box under the rounds ("make it every hour", "tell me
-under ¥1,800"), or use **Pause** (an hour, until tomorrow morning, a week, or until you resume),
-**Run now**, and, last, **End**, which asks once and ends it for good. To change one rule yourself, tap it under **How it runs**. A round never ends it by itself: it ends when the end you gave it can be read and holds, or when you end it. "Stop looking" ends it; **Pause** is only for a while.
-
-To give an Auto one more piece of work, say so: "hand mem#11393 to the PR Babysitter: review it, /lgtm if it's fine". Your tasks can hand it work too, once their pull request is ready. When a task handed it over, that task keeps one quiet line under its last report: 交给 {helper}，等它接手, then {helper} 接手了, then what came of it. The helper's page groups what it holds in one card: 等接手 first, then 在做, then 退回了 or 没接. A 等接手 row has 让它现在接 and 不用跟了; after 不用跟了, the sending task's line says 不用 {helper} 跟了. It shows up there as soon as one of its tasks takes it, and only then does your partner say the helper is on it; until then it says the work is handed over and waiting to be taken. If nothing takes it within ten minutes, your partner says so once and offers to do it directly. Handing the same item over again adds what is new to that one piece of work; it never becomes two. If the helper can't take it, the reason goes back to whoever handed it over, where it came from. Something you add from now on ("the Babysitter owns each PR to the end") reaches the work the helper already holds, at once.
-
-### Ready check
-
-Before its first real round, an Auto checks that everything it will need is there on each computer it
-will use: the tools, the sign-ins, the repositories, the computers it reaches over SSH. It only looks;
-it changes nothing. Its page shows the result under **Ready check**:
-
-- when everything is there, one quiet line: **Everything it needs is there**;
-- when something is missing, **n things missing**, by computer. What only you can do (a sign-in, a
-  browser step) is under **Only you**, with the exact line to run, where to run it, and **Copy**. What
-  Ducter can set up itself is under **I can do it**, with one **Go** per computer: it sets those up
-  on that computer, then checks again.
-
-It checks again by itself when its rules change, and when a round fails because something on a
-computer is missing. **Check again** on its page, or asking your partner, checks right away. While
-something is missing, its rounds wait instead of failing, and the page says so once. A computer's card
-under your devices says which Auto on it isn't ready yet.
-
-### Its rules in a file your team reviews
-
-An Auto your team relies on can keep its rules in a file in one of your repositories, so
-teammates read them and change them by pull request. From a terminal on the computer Ducter runs on:
-
-```sh
-ducter keep export "Nowledge Mem PR Babysitter" > .ducter/keeps/pr-babysitter.md
-# commit it and merge it, then:
-ducter keep adopt your-org/your-repo .ducter/keeps/pr-babysitter.md
-```
-
-`adopt` shows the file and what following it changes, and asks once. Ducter reads the file through
-`gh`, signed in on that computer. From then on, its page says **Rules live in**, with the repository,
-the file and the commit, and opens the file when you tap it. Under it, the page says how it stands
-against the file: in step with it, changed in Ducter while a pull request waits, a newer file waiting
-for your yes, or both changed.
-
-When a change to the file is merged, Ducter reads it within ten minutes:
-
-- a change that only does less (fewer a day, a longer wait between rounds) applies, with one line among
-  the rounds naming the commit;
-- a change that lets it do more (new words, a higher limit, a new end) waits under **Needs you** until
-  you tap **Apply the file**; nothing else applies it;
-- a file that doesn't read keeps it running on the last good version, and tells you once why, with
-  **Open a pull request that fixes it**;
-- a deleted file pauses it, with one ask to end it; putting the file back resumes it.
-
-While its rules live in the file, saying a new rule to your partner gets you a reply that the rule lives
-in the file, and an offer to draft the pull request. **Pause**, **Run now**, a one-round ask and handing
-it work still happen at once. [Auto as code, for teams](auto-as-code.md) tells how the same rules can
-live in one repository your team changes from either side, once that is built.
+Work Ducter keeps doing on its own, like a report every Monday or following each pull request it is
+handed, has its own page: **Auto**, in the list on the left (on a phone, in the menu of places, the
+button with nine dots). A question from one also stands under **Needs you** in Tasks. See
+[Auto](auto.md).
 
 ## Groups
 

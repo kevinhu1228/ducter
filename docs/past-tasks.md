@@ -209,4 +209,4 @@ others keep your own order, the one you dragged them into in the sidebar. Paused
 A task that follows one thing until it is done, such as a pull request until it merges, is a task, not an
 Auto: it stands in Tasks. Open it to see how often it looks and its rounds, and to run it now or pause it.
 
-To set up something that runs on its own, see [Waiting, keep going, Autos](waiting-and-routines.md).
+To set up something that runs on its own, see [Auto](auto.md).

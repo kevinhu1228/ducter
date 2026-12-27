@@ -107,6 +107,18 @@ func TestFollowStrip(t *testing.T) {
 }
 
 // With none yet: what one can do and three examples, each kept with a draft already typed.
+// The place's lantern is lit while an Auto is on duty, and out when none is (D1185).
+func TestAutoPlaceLamp(t *testing.T) {
+	app, _ := rosterHome(t, i18n.EN)
+	if got := app.autoPlaceLife(); got != "on" {
+		t.Errorf("two on duty: the lantern is %q, want on", got)
+	}
+	app.Receive(protocol.ServerFrame{T: "on_hand", OnHand: &protocol.OnHand{Keeps: []protocol.KeepSheet{{ID: "k_p", Title: "Watering", Life: "paused", PausedBy: "user"}}}})
+	if got := app.autoPlaceLife(); got != "stopped" {
+		t.Errorf("only a paused one left: the lantern is %q, want out", got)
+	}
+}
+
 func TestAutoPageEmpty(t *testing.T) {
 	app, _ := pastApp(t, i18n.EN)
 	app.draft = "Half a thought"

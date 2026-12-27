@@ -1,10 +1,10 @@
 ---
-title: Waiting, keep going, Autos
-description: Ask Ducter to tell you when something happens, to keep at a task until it works, or to do something every week.
+title: Waiting, keep going
+description: Ask Ducter to tell you when something happens, to keep at a task until it works, or to remind you.
 order: 6
 ---
 
-# Waiting, keep going, Autos
+# Waiting, keep going
 
 Some work is about time: something you are waiting for, a fix that takes a few tries, a report
 you want every Monday. You say it the way you would say it to a colleague. Ducter answers once,
@@ -82,34 +82,7 @@ the conversation with the same button, once. Its own page has every round, which
 which AI agent run it, and how often. You can ask too: "how is my loop doing?" (one line back: how often, the next round, on time or not), "make the review every hour",
 "pause it until tomorrow", "stop it".
 
-You can also change it yourself, on its own page (open it from Tasks › Auto). Under
-**How it runs**, each rule has **Change** beside its name: how often it wakes (a number of minutes,
-or every day or weekdays at a time), when it ends, when it speaks (when there's news, only when you
-need to decide, or after every round), its limit (for one your agents hand work to, how many pieces
-a day before it asks you), which computer and which AI agent do it, and the name your agents find it
-by. A change takes effect at once, and **Undo** under the card puts it back. **You said** can be
-edited too: when you save your new words, Ducter reads which rules they change and shows them
-(every 45 minutes, struck, beside every hour) before anything changes; **Change it** applies them, **Only the words**
-keeps the rules as they are. Every change, yours or your partner's, is written among its rounds
-("You changed every 45 minutes to every hour"); undoing a change takes its line away. Its next round follows it. No change, by hand
-or in words, lets it send, pay or delete without asking you.
-
-## Ring it from outside
-
-> A CI job, a GitHub webhook or a script on another server should say "something changed, look
-> now" rather than wait for the next round.
-
-Open the Auto's page and, under **How it runs**, turn on **Doorbell**. Ducter shows a secret URL
-once, with Copy and a `curl` example. Anything that can reach your Ducter can `POST` to it; the
-request's body is ignored, and only the ring wakes the Auto for a round. A short note in the
-`X-Ducter-About` header (60 characters) is kept on that round so you know who rang; it is shown as
-the caller's words and never as an instruction. Many rings within a minute are one round, and a
-round already running absorbs them.
-
-The URL is a secret: anyone who has it can ring (nothing more). **Make a new URL** stops the old one
-at once; **Turn it off** closes it. It works wherever your Ducter is reachable — on your own network,
-or at the remote address you already use (see [From outside](phone.md#from-outside)); it does not open a new
-tunnel.
+Its page, and changing its rules yourself, are in [Auto](auto.md#change-pause-or-end-it).
 
 ## "Remind me …" and what you said you'd do
 
@@ -123,7 +96,7 @@ asked.
 When you mention something you'll do on a given day, the morning message that day starts with it:
 **On Monday you said you'd renew the passport today.** **How I know** shows the line you wrote.
 It brings back only lines like that, never a question, a guess, or something that repeats. For
-something every week, ask for an Auto (below). It says each one once. If you'd rather it
+something every week, ask for an [Auto](auto.md). It says each one once. If you'd rather it
 didn't, **Don't tell me this kind** is under it.
 
 The morning message also says what is coming back today and what has been waiting on you since
@@ -148,69 +121,9 @@ rests, says what it waits for, and goes on when that comes. **Stop** is on the t
 
 > Give me a weekly report every Monday at 9.
 
-Ducter answers with a card: when (with the next date on a little calendar), what it will do, how it
-will tell you, what it may touch and what it costs. Nothing starts until you press **Go:
-Start**.
-
-Your Autos sit at the bottom of **Tasks**, each with a little desk calendar showing when it
-runs next. **Pause** stops one;
-only you can **Resume** it. Ducter pauses an Auto by itself if three runs in a row don't work,
-or if three things it told or asked you have gone unread for three days (runs that found nothing
-new don't count). That pause ends by itself, with one line, as soon as you read them, here or in
-your chat app. After 30 days it asks whether to keep it.
-
-A run that goes fine stays quiet in the conversation: Ducter tells you only what the run found that
-you asked to hear about. An Auto you asked to report every time, like the weekly report, still
-tells you each run. A run that doesn't work is said once, however many in a row didn't.
-
-Each run uses a little of your AI allowance. If one run uses much more than usual, Ducter stops
-it and asks you.
-
-### When something changes
-
-> Whenever a new file shows up in ~/Downloads/invoices, rename it to the date and vendor.
-
-Ducter can also run an Auto when something changes: files in a folder, a web page, what a
-command prints, or what one of your connected apps shows. It looks for changes itself, without
-using your AI, so nothing is spent until something actually changes. Its card says so under
-**Cost**. When it runs, it is told what is new, what changed and what is gone. If a look ever
-seems wrong (everything vanished at once), Ducter asks **Run it anyway?** before doing anything.
-While nothing has changed, its card says when it last looked: **Looked at 17:40, nothing new**.
-That is an Auto at work, not one that stopped.
-
-### When things don't go to plan
-
-- **It ran late.** If your computer was asleep or Ducter was off at the time, the Auto runs
-  once when it's back, not once per missed time. It knows it's late and adjusts: a morning brief
-  at 3 pm says so. The Auto shows **12 min late** under its last run.
-- **A run didn't work.** If it failed before doing anything, Ducter tries once more about 12
-  minutes later (**Tries again 9:12**).
-- **An account needs signing in again**, or your allowance ran out. Ducter tells you once what to
-  do and keeps trying by itself, less and less often (**Can't run for now: needs signing in
-  again**). Once it works again, it carries on, and Ducter tells you.
-
-An Auto keeps the computer and AI agent its rounds have been using: once a round has gone fine on
-one, later rounds go there too, even if you change where new tasks start. To move it, say so ("run
-auto-sync on haswell") or change it on its page.
-
-### Places worth your reply
-
-> Every morning, find the Hacker News, X and Reddit threads about agent memory worth joining.
-
-An Auto like this brings back a few places, not everything it read: five at most unless you ask
-for more, the best fit first, then the newest and the liveliest. Under your partner's message each
-one shows what's being asked there (tap it to open the thread), why it fits you, and where it is,
-how many points and replies it has and how old it is. One it already showed you on an earlier day
-doesn't come back.
-
-Some come with **看草稿 / Draft**, a reply you could post. **拷贝草稿 / Copy draft** puts it on your
-clipboard; you paste it there and make it your own. Ducter never posts, replies, votes or sends a
-message for you, and nothing on the card can. In a chat app the same places come as plain lines
-with their links.
-
-With **Hacker News** installed under **Settings › Plugins › Sites**, Ducter reads it itself (see
-[Sites](plugins.md#sites)); X and Reddit are read as in
-[Reading X, Reddit and Hacker News](accounts.md#reading-x-reddit-and-hacker-news).
+Work that comes back by itself, on a schedule or whenever something changes, is an **Auto**. Ask for
+one in a sentence; [Auto](auto.md) tells how it starts, what you hear from it, and how to change,
+pause or end it.
 
 ## When an AI agent's limit runs out
 

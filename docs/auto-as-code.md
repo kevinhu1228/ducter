@@ -9,7 +9,7 @@ order: 6.5
 > **Coming soon.** This page describes how a team will keep this work in a repository. Today the things
 > Ducter keeps doing on its own are under **Tasks › Auto**, and what works now is one file per
 > Auto, read one way: see
-> [Its rules in a file your team reviews](on-hand.md#its-rules-in-a-file-your-team-reviews).
+> [Its rules in a file your team reviews](auto.md#its-rules-in-a-file-your-team-reviews).
 > The `ducter auto` commands, changing a file by talking, and the checks on GitHub are not built yet.
 
 An **Auto** is work Ducter keeps doing without being asked again: it takes each pull request it is

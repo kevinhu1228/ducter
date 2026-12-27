@@ -21,7 +21,8 @@ site change is checked locally (`astro build`, the shots in this note) before it
   opened at full width beside every other task, `task-open`), **Ducter is for you if** with **Before / With Ducter**, **For the
   rest of your day: a partner that looks out for you**, **On your computers, and as far as you let
   it reach** (the Isles, still drawn, then **Everything it can reach**: twelve cards into the docs),
-  **It only asks when it matters** (On hand on a phone), **Reach it from anywhere** (Mac, iPhone and
+  **It only asks when it matters** (On hand on a phone), **Say it once. It keeps doing it.** (D1185: Auto under
+  its lantern, its page on a phone, `#auto`), **Reach it from anywhere** (Mac, iPhone and
   iPad, Android, a server, then a fifth card for the chat apps: iMessage, WeChat, Feishu / Lark,
   DingTalk, WeCom, Telegram, Slack, the same seven the reach card names), **It remembers you** (Memory),
   **Nothing goes out without your OK** (Done for you, and what it never does), **Open source, and
@@ -69,8 +70,8 @@ site change is checked locally (`astro build`, the shots in this note) before it
   double as talk decks, `design/neo-corp-auto.html`, `design/context-loop.html` and `design/stand-in.html`, copied as they are into `public/talks/` at
   build time by `scripts/talks.mjs` (generated and gitignored, like `public/skills/`), so each has a
   stable address to open or to iframe (`?bare=1` hides the controls; `#id` or `?scene=` opens one
-  slide). Nothing links to them from the home or the docs: they are builder material, reached by their
-  address. Each is one self-contained file; change the design page, and the next site build carries it.
+  slide). D1185: the Auto docs page links to the Auto talk, for a reader who wants the thinking behind it; the
+  other two stay builder material, reached by their address (listed in `design/README.md`, or here). Each is one self-contained file; change the design page, and the next site build carries it.
 
 ## Release facts
 
@@ -109,7 +110,8 @@ clock is set with a time zone override so the note says a morning time.
 `DEMO_LANG=en bun apps/web/demo-site.ts` (`hero-*` stays until the og pipeline stops reading it;
 `many-phone` left with D718's wide hero); `whole` (D681, the hero below 1000 px: a Mac and a phone in one framed composition, the same as the README's hero, 1600 × 947 from the 2× scratchpad capture); `memory` (`#settings=memory`, the sheet clipped) and
 `done-for-you` (Done for you opened from On hand, clipped) from `DEMO_LANG=en DEMO_MEM=ready
-DEMO_DID=1 bun apps/web/demo.ts`. Resized to WebP (quality 82); each is under 70 KB. Retake them
+DEMO_DID=1 bun apps/web/demo.ts`. `auto-phone` (D1185, 390 × 800 at 2×, `#auto`) from
+`DEMO_SITE=1 DEMO_LANG=en bun apps/web/demo-auto.ts`. Resized to WebP (quality 82); each is under 70 KB. Retake them
 when the screens they show change, then redraw the share image (below).
 
 `shots/onhand-2x.png` (2880 × 2000 PNG, 348 KB) is not a page image: it is the 2x source for the
@@ -308,7 +310,7 @@ evidence is (private research, 2026-11-25).
   "servers" and decide it isn't theirs before anything says what changes for them. Now the promise
   comes first, one real job follows in three steps right under the hero, then a list to recognise
   yourself in and the pain before the features.
-- **The bands** re-alternate around the new sections: hero and How it goes plain, many deep, fit
+- **The bands** (since D1185 `auto` is plain after asks, then where deep and memory plain) re-alternate around the new sections: hero and How it goes plain, many deep, fit
   plain, what deep, devices plain, asks deep, where plain, memory deep, trust ink, open plain,
   questions deep, the final plain.
 - **The cards** (How it goes, Everything it can reach) and the folds reuse the site's card and the
