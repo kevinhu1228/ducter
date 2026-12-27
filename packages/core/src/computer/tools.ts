@@ -16,7 +16,7 @@ import type { Bodies, Question } from "@ducter/protocol";
 import type { LogStore, TaskRegistry } from "@ducter/protocol/src/internal.ts";
 import type { CoreMcpHub } from "../mcp.ts";
 import type { CuaCall } from "./driver.ts";
-import { allowedNow, blockedMacApp, effectOf, keyEffect, type ComputerAllowed, type Effect } from "./gate.ts";
+import { allowedNow, blockedMacApp, effectOf, keyEffect, messagingApp, type ComputerAllowed, type Effect } from "./gate.ts";
 
 export const COMPUTER_TOOL_NAMES = ["computer_apps", "computer_open_app", "computer_look", "computer_click", "computer_type", "computer_key", "computer_scroll", "computer_menu", "computer_ask_go", "computer_ask_user"] as const;
 
@@ -37,6 +37,7 @@ export interface Element {
   label: string;
   value?: string;
   secure: boolean;
+  /** Where it is in the window's picture, in the picture's own pixels (what computer_click x,y are in). */
   frame?: { x: number; y: number; w: number; h: number };
 }
 
@@ -47,6 +48,8 @@ export interface Snapshot {
   title?: string;
   snapshotId: string;
   elements: Element[];
+  /** Every element of the window was read (no query, nothing cut): what a point in the picture lands on is known. */
+  whole: boolean;
 }
 
 export interface ComputerToolsDeps {
@@ -68,6 +71,8 @@ export interface ComputerTools {
   /** The person's Go on the card this task asked: it covers that one action. */
   allow(taskId: string): void;
   last(taskId: string): Snapshot | undefined;
+  /** The task is over: its session with cua-driver ends (its pointer leaves the screen). */
+  end(taskId: string): void;
 }
 
 const EFFECT_WORDS: Record<Effect, string> = {
@@ -83,6 +88,11 @@ const EFFECT_WORDS: Record<Effect, string> = {
   setting: "changes a system setting",
   record: "starts or stops a screen recording",
 };
+
+/** cua-driver said no before it did anything (driver.ts words it so). */
+const NOT_DONE = /\bnot done: /;
+/** Pressing into one of these only puts the cursor there. */
+const FIELD = /^(TextField|TextArea|SearchField|ComboBox)$/;
 
 const s = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
@@ -105,7 +115,7 @@ const frameOf = (f: any): Element["frame"] => {
 };
 
 /** get_window_state (tree_format elements) → numbered elements; a secure field's value never kept. */
-export function elementsOf(json: any): { snapshotId: string; elements: Element[]; title?: string } {
+export function elementsOf(json: any): { snapshotId: string; elements: Element[]; title?: string; cut: boolean } {
   const sc = json?.structuredContent ?? json;
   const raw: any[] = Array.isArray(sc?.elements) ? sc.elements : [];
   const elements = raw.map((e, i) => {
@@ -113,11 +123,12 @@ export function elementsOf(json: any): { snapshotId: string; elements: Element[]
     const secure = /secure/i.test(role) || /secure/i.test(s(e.subrole)) || e.secure === true || e.is_secure === true;
     const label = s(e.label ?? e.title ?? e.description ?? e.help).replace(/\s+/g, " ").trim().slice(0, 120);
     const value = secure ? undefined : s(e.value).replace(/\s+/g, " ").trim().slice(0, 200) || undefined;
-    const frame = frameOf(e.frame ?? e.bounds);
+    // `frame` is where it is on the Mac's screen; only `screenshot_frame` is in the picture a click by x,y is read from.
+    const frame = frameOf(e.screenshot_frame);
     return { index: n(e.element_index ?? e.index) ?? i, role: role || "element", label, ...(value ? { value } : {}), secure, ...(frame ? { frame } : {}) };
   });
   const title = s(sc?.window?.title ?? sc?.window_title ?? sc?.title) || undefined;
-  return { snapshotId: s(sc?.snapshot_id ?? sc?.snapshotId), elements, ...(title ? { title } : {}) };
+  return { snapshotId: s(sc?.snapshot_id ?? sc?.snapshotId), elements, cut: sc?.truncated === true, ...(title ? { title } : {}) };
 }
 
 /** A window in words: the app, then each element with its [number]. */
@@ -127,6 +138,7 @@ export function windowText(snap: Snapshot): string {
     if (e.secure) return `[${e.index}] password field (the user's own: never read or typed; computer_ask_user)`;
     return `[${e.index}] ${e.role}${e.label ? ` "${e.label}"` : ""}${e.value ? ` = ${e.value}` : ""}`;
   });
+  if (!snap.whole) rows.push("(only part of the window: look again without query, or with another query, for the rest)");
   return [head, ...(rows.length ? rows : ["(no elements could be read: pass picture:true to see the window)"])].join("\n");
 }
 
@@ -135,6 +147,23 @@ export function registerComputerTools(d: ComputerToolsDeps): ComputerTools {
   const snaps = new Map<string, Snapshot>();
   const asked = new Map<string, Omit<ComputerAllowed, "until">>();
   const allowed = new Map<string, ComputerAllowed>();
+  // cua-driver keeps what a window's [numbers] mean per session, and one CLI call is a session of its own: without the
+  // task's name on every call, each click by number is refused as stale (D1188).
+  const sessions = new Map<string, string>();
+  const callOf = (taskId: string): CuaCall => async (tool, args) => {
+    const go = () => {
+      // A label that ended can't be used again (a task that goes on after it finished, a driver idle too long).
+      if (!sessions.has(taskId)) sessions.set(taskId, `ducter-${taskId}-${crypto.randomUUID().slice(0, 8)}`);
+      return d.callFor(taskId)(tool, { ...args, session: sessions.get(taskId)! });
+    };
+    try {
+      return await go();
+    } catch (e) {
+      if (!(e instanceof Error && NOT_DONE.test(e.message) && /session .*has ended/.test(e.message))) throw e;
+      sessions.delete(taskId);
+      return go();
+    }
+  };
   const visible = (ctx: { taskId?: string }) => !!ctx.taskId && d.attached(ctx.taskId);
 
   const ready = (taskId: string) => {
@@ -150,7 +179,7 @@ export function registerComputerTools(d: ComputerToolsDeps): ComputerTools {
       schema,
       async (args, ctx) => {
         ready(ctx.taskId!);
-        return fn(args ?? {}, ctx.taskId!, d.callFor(ctx.taskId!));
+        return fn(args ?? {}, ctx.taskId!, callOf(ctx.taskId!));
       },
       visible,
     );
@@ -167,6 +196,14 @@ export function registerComputerTools(d: ComputerToolsDeps): ComputerTools {
     return app;
   };
 
+  const launch = (call: CuaCall, app: MacApp, open?: string) => call("launch_app", { ...(app.bundle ? { bundle_id: app.bundle } : { name: app.name }), ...(open ? { urls: [open] } : {}) });
+  /** The app's window in front: a dialog over a document before the document; never a menu, nor macOS's own sharing badge. */
+  const windowOf = async (call: CuaCall, pid: number) => {
+    const all: any[] = (await call("list_windows", { pid })).json?.windows ?? [];
+    const wins = all.filter((w) => !w.kind && [0, 8].includes(n(w.layer) ?? 0)).sort((a, b) => (n(b.z_index) ?? -1) - (n(a.z_index) ?? -1));
+    return wins.find((w) => w.on_screen !== false && w.is_on_screen !== false) ?? wins[0];
+  };
+
   const snap = (taskId: string) => {
     const v = snaps.get(taskId);
     if (!v) throw new Error("computer_look at the app's window first");
@@ -178,21 +215,36 @@ export function registerComputerTools(d: ComputerToolsDeps): ComputerTools {
     if (!e) throw new Error(`no [${ref}] in the last computer_look of ${v.app.name}: look again`);
     return e;
   };
-  const at = (v: Snapshot, x: number, y: number) => v.elements.filter((e) => e.frame && x >= e.frame.x && x <= e.frame.x + e.frame.w && y >= e.frame.y && y <= e.frame.y + e.frame.h).sort((a, b) => a.frame!.w * a.frame!.h - b.frame!.w * b.frame!.h)[0];
+  /** What a point in the picture lands on: the smallest thing there, or the nearest named thing around it (never the
+   *  window's own title); a button without a name stays without one. */
+  const at = (v: Snapshot, x: number, y: number) => {
+    const hits = v.elements
+      .filter((e) => e.role !== "Window" && e.frame && x >= e.frame.x && x <= e.frame.x + e.frame.w && y >= e.frame.y && y <= e.frame.y + e.frame.h)
+      .sort((a, b) => a.frame!.w * a.frame!.h - b.frame!.w * b.frame!.h);
+    return hits[0] && (/Button$/.test(hits[0].role) || FIELD.test(hits[0].role)) ? hits[0] : hits.find((e) => e.label);
+  };
   const appKey = (a: MacApp) => a.bundle ?? a.name;
 
   /** The gate: an action whose words commit waits for Go; a Go covers one action. */
-  const gate = (taskId: string, v: Snapshot, label: string, effect: Effect | undefined, how: string) => {
-    if (!effect) return;
-    if (allowedNow(allowed.get(taskId), { app: appKey(v.app), label }, now())) {
+  const gate = async (taskId: string, v: Snapshot, label: string, effect: Effect | undefined, how: string, act: () => Promise<unknown>) => {
+    if (!effect) return void (await act());
+    const go = allowed.get(taskId);
+    if (go && allowedNow(go, { app: appKey(v.app), label }, now())) {
       allowed.delete(taskId); // one Go, one action
+      try {
+        await act();
+      } catch (e) {
+        // Refused before anything happened: the Go still stands. Anything less sure may have gone through, so it's spent.
+        if (e instanceof Error && NOT_DONE.test(e.message)) allowed.set(taskId, go);
+        throw e;
+      }
       return;
     }
     asked.set(taskId, { app: appKey(v.app), label, effect });
     throw new Error(`"${label}" ${EFFECT_WORDS[effect]}: that needs the user's Go first. Call computer_ask_go with what it will do (one plain sentence) and ${how}, then end your turn. After Go, do it once.`);
   };
   const target = (v: Snapshot) => ({ pid: v.app.pid, window_id: v.windowId });
-  const after = (what: string) => `${what}. computer_look again (since:"latest" is kept for you) before the next step.`;
+  const after = (what: string) => `${what}. computer_look again before the next step.`;
 
   reg("computer_apps", "List the apps on the user's Mac (running ones first), by name and bundle id. Apps holding their passwords, money or the Mac's settings are never listed.", { type: "object", properties: {} }, async (_a, taskId, call) => {
     const apps = appsOf((await call("list_apps", {})).json).sort((a, b) => Number(b.running) - Number(a.running) || a.name.localeCompare(b.name));
@@ -207,7 +259,7 @@ export function registerComputerTools(d: ComputerToolsDeps): ComputerTools {
     async (args, taskId, call) => {
       const app = await findApp(call, s(args.app));
       d.note?.(taskId, app.name);
-      await call("launch_app", { ...(app.bundle ? { bundle_id: app.bundle } : { name: app.name }), ...(args.open ? { urls: [s(args.open)] } : {}) });
+      await launch(call, app, args.open ? s(args.open) : undefined);
       return after(`Opened ${app.name}`);
     },
   );
@@ -220,14 +272,18 @@ export function registerComputerTools(d: ComputerToolsDeps): ComputerTools {
       const app = await findApp(call, s(args.app));
       if (!app.running || !app.pid) throw new Error(`${app.name} isn't open: computer_open_app first`);
       d.note?.(taskId, app.name);
-      const wins: any[] = (await call("list_windows", { pid: app.pid })).json?.windows ?? [];
-      const win = wins.find((w) => w.on_screen !== false && w.is_on_screen !== false && (n(w.layer) ?? 0) === 0) ?? wins[0];
+      let win = await windowOf(call, app.pid);
+      if (!win) {
+        // Opened in the background, an app can run with no window until it is asked once more (Calculator does).
+        await launch(call, app);
+        win = await windowOf(call, app.pid);
+      }
       const windowId = n(win?.window_id ?? win?.id);
-      if (windowId == null) throw new Error(`${app.name} has no window open: open one (computer_menu, e.g. ["File","New"]) or computer_open_app with a file`);
-      const r = await call("get_window_state", { pid: app.pid, window_id: windowId, tree_format: "elements", include_screenshot: args.picture === true, ...(args.query ? { query: s(args.query) } : {}) });
+      if (windowId == null) throw new Error(`${app.name} has no window open: computer_open_app with a file, or look again in a moment`);
+      const r = await call("get_window_state", { pid: app.pid, window_id: windowId, tree_format: "elements", max_elements: 500, timeout_ms: 3000, include_screenshot: args.picture === true, ...(args.query ? { query: s(args.query) } : {}) });
       const e = elementsOf(r.json);
       const title = e.title ?? (s(win?.title) || undefined);
-      const v: Snapshot = { app, windowId, ...(title ? { title } : {}), snapshotId: e.snapshotId, elements: e.elements };
+      const v: Snapshot = { app, windowId, ...(title ? { title } : {}), snapshotId: e.snapshotId, elements: e.elements, whole: !args.query && !e.cut };
       snaps.set(taskId, v);
       const text = windowText(v);
       return args.picture === true && r.image ? { content: [{ type: "text", text }, { type: "image", data: r.image, mimeType: "image/png" }] } : text;
@@ -240,21 +296,26 @@ export function registerComputerTools(d: ComputerToolsDeps): ComputerTools {
     { type: "object", properties: { ref: { type: "number" }, x: { type: "number" }, y: { type: "number" }, double: { type: "boolean" }, right: { type: "boolean" } } },
     async (args, taskId, call) => {
       const v = snap(taskId);
-      let label = "";
+      let on: Element | undefined;
       let where: object;
       if (args.ref != null) {
-        const e = el(v, args.ref);
-        label = e.label || e.value || "";
-        where = { element_token: `${v.snapshotId}:${e.index}` };
+        on = el(v, args.ref);
+        where = { element_token: `${v.snapshotId}:${on.index}` };
       } else {
         const x = n(args.x), y = n(args.y);
         if (x == null || y == null) throw new Error("pass ref (a [number] from computer_look), or x and y");
-        label = at(v, x, y)?.label ?? "";
+        if (!v.whole) throw new Error("a click by x,y needs the whole window read first: computer_look with picture:true and no query. If the window is too big for that, click by [number]");
+        on = at(v, x, y);
         where = { x, y };
       }
-      gate(taskId, v, label, effectOf(label), `the element's [number] (ref: ${args.ref ?? "none"})`);
-      d.note?.(taskId, v.app.name);
-      await call(args.double ? "double_click" : "click", { ...target(v), ...where, ...(args.right ? { button: "right" } : {}) });
+      const label = on?.label || on?.value || "";
+      // Nothing says what it is: in a mail or chat app that can be Send, so it asks.
+      const effect = on && FIELD.test(on.role) ? undefined : label ? effectOf(label) : messagingApp(v.app) ? "send" : undefined;
+      const words = label || (args.ref != null ? `unnamed [${args.ref}]` : `a spot with no name (${Math.round(args.x)}, ${Math.round(args.y)})`);
+      await gate(taskId, v, words, effect, args.ref != null ? `the element's [number] (ref: ${args.ref})` : `x: ${args.x}, y: ${args.y}`, () => {
+        d.note?.(taskId, v.app.name);
+        return call(args.double ? "double_click" : "click", { ...target(v), ...where, ...(args.right ? { button: "right" } : {}) });
+      });
       return after(`Clicked${label ? ` "${label}"` : ""} in ${v.app.name}`);
     },
   );
@@ -267,10 +328,13 @@ export function registerComputerTools(d: ComputerToolsDeps): ComputerTools {
       const v = snap(taskId);
       const e = args.ref != null ? el(v, args.ref) : undefined;
       if (e?.secure) throw new Error(`[${e.index}] is a password field. Signing in is the user's: call computer_ask_user with what to sign in to, then end your turn.`);
-      if (args.submit) gate(taskId, v, "Return", keyEffect(v.app, "return"), `key:"return"`);
-      d.note?.(taskId, v.app.name);
-      await call("type_text", { ...target(v), ...(e ? { element_token: `${v.snapshotId}:${e.index}` } : {}), text: s(args.text).slice(0, 5000) });
-      if (args.submit) await call("press_key", { ...target(v), key: "return" });
+      const text = s(args.text).slice(0, 5000);
+      const type = async () => {
+        d.note?.(taskId, v.app.name);
+        await call("type_text", { ...target(v), ...(e ? { element_token: `${v.snapshotId}:${e.index}` } : {}), text });
+        if (args.submit) await call("press_key", { ...target(v), key: "return" });
+      };
+      await gate(taskId, v, "Return", args.submit ? keyEffect(v.app, "return") : undefined, `the same text and submit`, type);
       return after(`Typed${args.submit ? " and pressed Return" : ""} in ${v.app.name}`);
     },
   );
@@ -285,10 +349,10 @@ export function registerComputerTools(d: ComputerToolsDeps): ComputerTools {
       if (!key) throw new Error("which key?");
       const mods: string[] = Array.isArray(args.modifiers) ? args.modifiers.map(s).filter(Boolean) : [];
       const label = [...mods, key].join("+");
-      gate(taskId, v, label, keyEffect(v.app, key, mods), `key:"${label}"`);
-      d.note?.(taskId, v.app.name);
-      if (mods.length) await call("hotkey", { ...target(v), keys: [...mods, key] });
-      else await call("press_key", { ...target(v), key });
+      await gate(taskId, v, label, keyEffect(v.app, key, mods), `key:"${label}"`, () => {
+        d.note?.(taskId, v.app.name);
+        return mods.length ? call("hotkey", { ...target(v), keys: [...mods, key] }) : call("press_key", { ...target(v), key });
+      });
       return after(`Pressed ${label} in ${v.app.name}`);
     },
   );
@@ -315,9 +379,10 @@ export function registerComputerTools(d: ComputerToolsDeps): ComputerTools {
       const path: string[] = Array.isArray(args.path) ? args.path.map(s).filter(Boolean).slice(0, 16) : [];
       if (!path.length) throw new Error("pass the menu path");
       const label = path[path.length - 1]!;
-      gate(taskId, v, label, effectOf(label), `menu:${JSON.stringify(path)}`);
-      d.note?.(taskId, v.app.name);
-      await call("invoke_menu", { ...target(v), path });
+      await gate(taskId, v, label, effectOf(label), `menu:${JSON.stringify(path)}`, () => {
+        d.note?.(taskId, v.app.name);
+        return call("invoke_menu", { ...target(v), path });
+      });
       return after(`Chose ${path.join(" › ")} in ${v.app.name}`);
     },
   );
@@ -363,5 +428,12 @@ export function registerComputerTools(d: ComputerToolsDeps): ComputerTools {
       allowed.set(taskId, { ...a, until: now() + GO_MS });
     },
     last: (taskId) => snaps.get(taskId),
+    end(taskId) {
+      for (const m of [snaps, asked, allowed]) m.delete(taskId);
+      const session = sessions.get(taskId);
+      if (!session) return;
+      sessions.delete(taskId);
+      void (async () => d.callFor(taskId)("end_session", { session }))().catch(() => {}); // an older worker has no such tool: its driver ends it when idle
+    },
   };
 }
