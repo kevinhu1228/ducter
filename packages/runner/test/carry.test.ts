@@ -3,7 +3,7 @@
 // the task as its own session; an agent Ducter can't write a session for gets it as text. Real git,
 // a real worker host behind a fake link, session files in scratch folders.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { LogEvent, Place } from "@ducter/protocol";
@@ -267,7 +267,7 @@ function computers(o: { old?: boolean } = {}) {
     onOnline: () => () => {},
   } as unknown as WorkerLink;
   core.workers = { link: (d) => (d === "w1" ? link : undefined), list: () => [] };
-  const make = () => createRunner(core, { harness: here, newId: () => "tskcarry", parkIdleMs: 0, accountHome: (h) => homes("home-user")(h) });
+  const make = () => createRunner(core, { harness: here, newId: () => "tskcarry", parkIdleMs: 0, scratchBig: 1024, accountHome: (h) => homes("home-user")(h) });
   return { here, there, make, homes };
 }
 const step = (body: object) => core.log.append({ persona: "p1", stream: "task:tskcarry", origin: "task", kind: "task_event", body: { taskId: "tskcarry", ...body } as never });
@@ -377,4 +377,22 @@ test("a task's own folder: its files come, what a build makes again doesn't, a c
   sh(join(d, "app"), "remote", "add", "origin", "https://user:tok@example.com/a.git");
   const got = await takeFiles(d);
   expect(got).toMatchObject({ files: 1, tar: expect.any(String), clones: [{ name: "app", origin: "https://example.com/a.git" }] });
+});
+
+test("D1196: what a task built on the computer it left goes at the next look, once nothing is written there; its files stay", async () => {
+  const s = await atWork();
+  const built = (n: string, hours: number) => {
+    const p = join(dir, "main/scratch/tskcarry", n);
+    mkdirSync(p, { recursive: true });
+    writeFileSync(join(p, "CACHEDIR.TAG"), "Signature: 8a477f597d28d172789f06886806bc55");
+    writeFileSync(join(p, "lib.a"), "x".repeat(20_000));
+    const at = new Date(Date.now() - hours * 3600_000);
+    utimesSync(p, at, at);
+    return p;
+  };
+  const [old, fresh] = [built("rs/target", 7), built("js/target", 1)];
+  writeFileSync(join(dir, "main/scratch/tskcarry/notes.md"), "mine\n");
+  expect(await s.runner.moveTask!(s.id, { device: "w1", name: "Worker" })).toMatchObject({ ok: true });
+  await s.runner.sweepArchive!();
+  expect([existsSync(old), existsSync(fresh), existsSync(join(dir, "main/scratch/tskcarry/notes.md"))]).toEqual([false, true, true]);
 });

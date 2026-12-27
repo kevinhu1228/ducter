@@ -174,6 +174,7 @@ const ID_PATTERNS = [
   /\b[\w-]+\.(?:ts|tsx|js|json|md|py|rs|go|swift|sql|db|toml|yaml|yml|sh)\b/g, // file names
   /\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/g, // hashes
   /\b(?:t|task|job|dec|w)_[a-z0-9]{4,}\b/gi, // Ducter ids
+  /\b[a-z]{2,10}-[a-z]{2,10}-[a-z]{2,10}\b/g, // a task's three words (D1197)
   /\b[A-Z][A-Z0-9]*-\d+\b/g, // ticket-style ids (ABC-12)
   /\bv?\d+\.\d+(?:\.\d+)+\b/g, // versions
   /(?:\$|¥)?\d+(?:\.\d+)?\s?(?:K|M|ms|min|GB|MB|%|元|万|tokens?)(?![\w])/g, // numbers with units

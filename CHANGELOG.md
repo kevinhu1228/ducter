@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.315 - 2026-12-28
+
+<!-- whats-new
+zh: 任务编号换成好念的词，话里直接叫它的标题
+en: Tasks get names you can say, and are called by their titles
+-->
+
+**Tasks you can name**
+- A new task's folder is three plain words, like `calm-otter-lamp`, instead of eight random characters. Tasks you
+  already have keep theirs.
+- When a message, a report or a question mentions a task, it says the task's title, never its code.
+
+**Less left on your disk**
+- When a task moves to another computer, what it built on the old one is cleared after a few hours. Its files stay.
+- Copies of a repository that a task put together by hand are cleared like any other once their work is safe elsewhere.
+
 ## 0.1.314 - 2026-12-28
 
 <!-- whats-new
