@@ -3,7 +3,7 @@
 // what they said last, who had it, and what they were shown last, the cheapest model put 93 of 98 with
 // the right work, was unsure of 4 and wrong on 1. Without who had the last ones it was 86.
 // D1199: with several tasks on one thing (one makes it, one reviews it) work.v1 named both, or said it wasn't
-// sure, and nearly everything went to the partner: 2 of 36 real messages went straight, 24 with work.v2. Asking it how
+// sure, and nearly everything went to the partner: 2 of 36 real messages went straight, 21 with work.v2. Asking it how
 // sure it is only added noise (the letter was right with the doubt beside it), so it isn't asked. eval/straight/run.ts checks a change.
 //
 // It decides meaning only, never a permission: a task with a question open, words from anyone else, a
