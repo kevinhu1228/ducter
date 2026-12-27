@@ -1,5 +1,5 @@
 // Today's Ducter: a real core, runner and partner on this computer, in the run's own data folder.
-import { statSync, readdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Bodies, LogEvent } from "../../../protocol/src/index.ts";
 import type { SessionSpec } from "../../../protocol/src/internal.ts";
@@ -20,7 +20,7 @@ export const ducter: Start = async (w) => {
   process.env.DUCTER_DATA_DIR = dataDir; // what falls back to it must never find ~/.ducter
   // A task is told what to keep when it compacts; the partner has its own folder; the rest are looks.
   const roleOf = (s: SessionSpec): Role => (s.preCompactNote !== undefined ? "maker" : s.noTools ? "look" : s.cwd.startsWith(join(dataDir, "partner")) ? "partner" : "look");
-  const port = watch(createOarHarnessPort({ dataDir }), w.trace, w.now, w.model, roleOf);
+  const port = watch(createOarHarnessPort({ dataDir }), w.trace, w.now, w.model, roleOf, { keep: w.sittings });
   // The reader of whose a message is, as core makes it (core.ts workReader), its session opened ahead (D1200).
   let reader: HarnessAsk | undefined;
   const reads = modelBackend((door, system) => {
@@ -39,7 +39,7 @@ export const ducter: Start = async (w) => {
   registerTaskTools(core);
   const runner = createRunner(core, { harness: port, isolateUserConfig: true, archiveSweepMs: 0, parkIdleMs: 0, taskModel: w.model });
   core.setRunner(runner);
-  const partner = createPartner(core, runner, { harness: "claude-code", model: w.model, persistState: false, memory: undefined, bridge: null, onError: (e) => console.error("[one-work partner]", (e as Error)?.message ?? e) });
+  const partner = createPartner(core, runner, { harness: "claude-code", model: w.model, persistState: w.sittings, memory: undefined, bridge: null, onError: (e) => console.error("[one-work partner]", (e as Error)?.message ?? e) });
   core.setPartner(partner);
 
   let thinking = 0; // messages the partner hasn't answered or let go of
@@ -66,13 +66,6 @@ export const ducter: Start = async (w) => {
       if (b.role === "user" && b.from === "partner" && b.conversation && b.text) w.trace.written.push({ at, maker: b.taskId, text: b.text });
     }
   });
-  const newest = (dir: string): number => {
-    let at = 0;
-    for (const p of ["build.mjs", "dist", ...(() => { try { return readdirSync(join(dir, "dist")).map((f) => join("dist", f)); } catch { return []; } })()]) {
-      try { at = Math.max(at, statSync(join(dir, p)).mtimeMs); } catch { /* not there */ }
-    }
-    return at;
-  };
   return {
     async say(text) {
       thinking++;
@@ -80,7 +73,7 @@ export const ducter: Start = async (w) => {
       void partner.idle().finally(() => thinking--);
     },
     async compact() {
-      for (const t of core.tasks.list()) if (t.residency === "warm") await runner.send(t.taskId, "/compact", "turn", "user").catch((e) => console.warn("[one-work] not compacted:", (e as Error).message));
+      for (const t of core.tasks.list()) if (t.residency === "warm") await runner.send(t.taskId, "/compact", undefined, "user").catch((e) => console.warn("[one-work] not compacted:", (e as Error).message));
     },
     atWork: () => port.atWork(),
     resting: () => {
@@ -91,8 +84,7 @@ export const ducter: Start = async (w) => {
     answer() {
       for (const id of cards) if (core.decisions.isPending(id)) core.decisions.decide(id, "go");
     },
-    // Where the work was touched last: the repository, or a task's own copy of it.
-    work: () => [w.repo, ...core.tasks.list().map((t) => (t.place as { worktree?: string }).worktree).filter((d): d is string => !!d)].sort((a, b) => newest(b) - newest(a))[0]!,
+    places: () => [w.repo, ...core.tasks.list().map((t) => (t.place as { worktree?: string }).worktree).filter((x): x is string => !!x && existsSync(x))],
     async stop() {
       reader?.rest();
       await partner.close().catch(() => {});
