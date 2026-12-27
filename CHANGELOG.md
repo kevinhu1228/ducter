@@ -3,8 +3,8 @@
 ## 0.1.310 - 2026-12-27
 
 <!-- whats-new
-zh: Ducter 重启得更快，用得越久越明显；更新后第一次启动会多花一点时间
-en: Ducter restarts faster, most of all after months of use; the first start takes longer
+zh: Ducter 重启得更快，用得越久越明显；这次更新后第一次启动会慢一些
+en: Ducter restarts faster after months of use; the first start is slower, once
 -->
 
 **Starting up**
