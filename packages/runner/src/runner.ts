@@ -2088,7 +2088,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
     // A finished or held task goes back to work.
     if (woke || currentAttention(t) !== "working") setState(t, "working", "hot");
     const media = batch.flatMap((o) => o.media ?? []);
-    if (!(await sendTurn(t, text, from, !g, media.length ? media : undefined, batch.find((o) => o.conversation)?.conversation, batch))) for (const o of batch) o.done = "prompted";
+    if (!(await sendTurn(t, text, from, !g, media.length ? media : undefined, batch.some((o) => o.conversation === true) || (batch.some((o) => o.conversation) && "once"), batch))) for (const o of batch) o.done = "prompted";
   }
 
   /**
