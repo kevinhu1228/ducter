@@ -64,3 +64,28 @@ test("a Log written before the index, or with an older one, gets this version's 
     expect(sqlOf()).toBe(want);
   }
 });
+
+// D1190: every kind but the task events is read from one place, kept by kind, never row by row across the file.
+test("reads by kind come whole from the facts index: same events, same order, same limits", () => {
+  const path = at();
+  const log = openLog({ path, persona: "p" });
+  const say = (kind: "user_msg" | "ai_msg", text: string, supersedes?: number) =>
+    log.append({ stream: "channel", origin: "user", kind, body: { text } as never, ...(supersedes ? { supersedes } : {}) }).seq;
+  const u1 = say("user_msg", "one");
+  ev(log, "a", { note: 1 });
+  const a1 = say("ai_msg", "two");
+  const u2 = say("user_msg", "three", u1);
+  const t = ev(log, "a", { note: 2 });
+  const both = { kinds: ["user_msg", "ai_msg"] as ("user_msg" | "ai_msg")[] };
+  expect(seqs(log.read({ ...both, fromSeq: 0, limit: 100 }))).toEqual([u1, a1, u2]);
+  expect(seqs(log.read({ ...both, limit: 2 }))).toEqual([a1, u2]);
+  expect(seqs(log.read({ ...both, beforeSeq: u2 }))).toEqual([u1, a1]);
+  expect(seqs(log.read({ ...both, text: "three" }))).toEqual([u2]);
+  expect(seqs(log.read({ kinds: ["user_msg", "task_event"], limit: 2 }))).toEqual([u2, t]);
+  expect(log.read({ kinds: ["user_msg"], limit: 1 })[0]).toEqual(log.read({ fromSeq: u2, limit: 1 })[0]!);
+  log.close();
+  const db = new Database(path);
+  const plan = (db.query("EXPLAIN QUERY PLAN SELECT * FROM events INDEXED BY events_facts WHERE kind IN (?) AND kind <> 'task_event' ORDER BY seq").all("user_msg") as { detail: string }[]).map((r) => r.detail).join(" ");
+  db.close();
+  expect(plan).toContain("COVERING INDEX events_facts");
+});

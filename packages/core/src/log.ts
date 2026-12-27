@@ -59,21 +59,29 @@ export function textOf(body: unknown): string {
  * them all, once per reader, was half of its 42 s start. A partial index holds just the marked ones.
  * A reader asking for a key that isn't here still gets its answer, from the walk.
  */
-export const MARKED_KEYS = ["sessionId", "accountMoved", "compaction_ended", "switched", "folder", "owed", "carried", "handedBack", "unsent", "open", "letGo", "settled", "heard", "waits", "goOn", "stands", "line"] as const;
+export const MARKED_KEYS = ["sessionId", "accountMoved", "compaction_ended", "switched", "folder", "owed", "carried", "handedBack", "unsent", "open", "letGo", "settled", "heard", "waits", "goOn", "stands", "line", "stall"] as const;
 export const MARKED_TEXT = "review_report";
 // Literal, never bound: SQLite uses a partial index only when the query repeats its condition word for word.
 const MARKED = `kind = 'task_event' AND (${[...MARKED_KEYS.map((k) => JSON.stringify(k)), MARKED_TEXT].map((x) => `instr(body, '${x}') > 0`).join(" OR ")})`;
 const MARKED_INDEX = `CREATE INDEX events_marked ON events(seq) WHERE ${MARKED}`;
 const markedKeys: ReadonlySet<string> = new Set(MARKED_KEYS);
 
+/**
+ * D1190: everything that isn't a task event, whole, kept together by kind. A start rebuilds its state from these, and
+ * in the file they lie scattered among the task events and the search text (hel: 100 MB in 2.7 GB): once the machine
+ * had let the file go from memory, each row was its own trip to the disk (14.6 s of reads; 1.0 s from here).
+ */
+const FACTS = "kind <> 'task_event'";
+const FACTS_INDEX = `CREATE INDEX events_facts ON events(kind, seq, ts, persona, stream, origin, body, supersedes) WHERE ${FACTS}`;
+
 /** The index as this version means it: made once, made again when the marks change. False: read without it. */
-function markedIndex(db: Database): boolean {
+function ownIndex(db: Database, name: string, sql: string): boolean {
   try {
-    const now = (db.query("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'events_marked'").get() as { sql: string } | null)?.sql;
-    if (now !== MARKED_INDEX) db.transaction(() => db.exec(`DROP INDEX IF EXISTS events_marked; ${MARKED_INDEX};`))();
+    const now = (db.query("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?").get(name) as { sql: string } | null)?.sql;
+    if (now !== sql) db.transaction(() => db.exec(`DROP INDEX IF EXISTS ${name}; ${sql};`))();
     return true;
   } catch (err) {
-    console.warn(`[log] the index of marked events couldn't be made, so a start reads every one: ${(err as Error).message}`);
+    console.warn(`[log] the index ${name} couldn't be made, so a start reads slower: ${(err as Error).message}`);
     return false;
   }
 }
@@ -138,7 +146,8 @@ export function openLog(opts: { path: string; persona: string; clock?: Clock }):
     })();
   }
 
-  const hasMarked = markedIndex(db);
+  const hasMarked = ownIndex(db, "events_marked", MARKED_INDEX);
+  const hasFacts = ownIndex(db, "events_facts", FACTS_INDEX);
 
   const insert = db.prepare(
     "INSERT INTO events (seq, ts, persona, stream, origin, kind, body, supersedes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -232,7 +241,9 @@ export function openLog(opts: { path: string; persona: string; clock?: Clock }):
       // D1178: every task's events at once, for marks the index holds. One task's own go by its stream.
       const marked = hasMarked && !stream && kinds?.length === 1 && kinds[0] === "task_event" && (has?.length ? has.every((k) => markedKeys.has(k)) : text === MARKED_TEXT);
       if (marked) where.push(MARKED);
-      const from = marked ? "events INDEXED BY events_marked" : "events";
+      const facts = hasFacts && !stream && !!kinds?.length && !kinds.includes("task_event");
+      if (facts) where.push(FACTS);
+      const from = marked ? "events INDEXED BY events_marked" : facts ? "events INDEXED BY events_facts" : "events";
       const cond = where.length ? `WHERE ${where.join(" AND ")}` : "";
       // With a start point read forward; otherwise return the latest `limit` events, oldest first.
       const sql =

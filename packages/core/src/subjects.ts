@@ -101,25 +101,40 @@ export function createSubjects(d: SubjectsDeps): Subjects {
   // Rebuilt from the Log so a restart keeps every card and the one already-done subject stays quiet.
   // A card whose key changed (a task joined its hand-off's PR) replaces the old one: one per subject.
   const withdrawn: SubjectCard[] = [];
+  // D1190: hel's 41,000 cards are of 1,100 tasks: each task is asked about once, and its one card found by its id.
+  const early = new Map<string, boolean>();
+  const isEarly = (taskId: string): boolean => {
+    let is = early.get(taskId);
+    if (is === undefined) {
+      const task = tasks.get(taskId);
+      early.set(taskId, (is = !!task && neverStarted(task)));
+    }
+    return is;
+  };
+  const keyOf = new Map<string, string>();
+  const dropOthers = (c: SubjectCard) => {
+    const k = c.taskId ? keyOf.get(c.taskId) : undefined;
+    if (k !== undefined && k !== c.key && byKey.get(k)?.taskId === c.taskId) byKey.delete(k);
+  };
   for (const e of log.read({ fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["subject_card"] })) {
     const b = e.body as Bodies["subject_card"];
     const c = b.card;
     if (!c) continue;
     if (b.removed) {
       byKey.delete(c.key);
-      for (const [k, v] of byKey) if (k !== c.key && c.taskId && v.taskId === c.taskId) byKey.delete(k);
+      dropOthers(c);
       // Already withdrawn by an earlier start: never append the same withdrawal again.
       for (let i = withdrawn.length - 1; i >= 0; i--) if (withdrawn[i]!.key === c.key || (!!c.taskId && withdrawn[i]!.taskId === c.taskId)) withdrawn.splice(i, 1);
       continue;
     }
     // D120/#304: an early open replaced before its brief was never a task and never a card.
-    const task = c.taskId ? tasks.get(c.taskId) : undefined;
-    if (task && neverStarted(task)) {
+    if (c.taskId && isEarly(c.taskId)) {
       withdrawn.push(c);
       continue;
     }
-    for (const [k, v] of byKey) if (k !== c.key && v.taskId && v.taskId === c.taskId) byKey.delete(k);
+    dropOthers(c);
     byKey.set(c.key, c);
+    if (c.taskId) keyOf.set(c.taskId, c.key);
   }
   // Clean an older Log once: a card already drawn for an early open that never started is withdrawn.
   for (const c of withdrawn) log.append({ stream: channelOf(c.taskId ? tasks.get(c.taskId)?.persona : undefined), origin: "system", kind: "subject_card", body: { card: c, removed: true } });

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.310 - 2026-12-27
+
+<!-- whats-new
+zh: Ducter 重启得更快，用得越久越明显；这次更新后第一次启动会慢一些
+en: Ducter restarts faster after months of use; the first start is slower, once
+-->
+
+**Starting up**
+- After an update or a restart, a home with a long history is back sooner. It used to look all over its history file for
+  what it needs; now that is kept in one place.
+- The first start after this update takes longer, once, while that place is made. It uses a little more disk: about 7%
+  of the history file.
+
 ## 0.1.309 - 2026-12-27
 
 <!-- whats-new
