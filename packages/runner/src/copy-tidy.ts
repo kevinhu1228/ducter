@@ -132,7 +132,7 @@ async function gives(url: string, sha: string): Promise<boolean> {
   const tmp = await mkdtemp(join(tmpdir(), "ducter-ask-")).catch(() => undefined);
   if (!tmp) return false;
   try {
-    const ok = (await git(tmp, ["init", "-q", "--bare"])).ok && (await git(tmp, ["fetch", "-q", "--depth=1", "--no-tags", "--filter=tree:0", "--", url, sha], 30_000)).ok;
+    const ok = (await git(tmp, ["init", "-q"])).ok && (await git(tmp, ["fetch", "-q", "--depth=1", "--no-tags", "--filter=tree:0", "--", url, sha], 30_000)).ok;
     if (ok) there.add(key);
     return ok;
   } finally {
