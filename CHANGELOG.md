@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.316 - 2026-12-28
+
+<!-- whats-new
+zh: 说到正在做的事，话会直接交给做它的那个任务
+en: What you say about work under way goes straight to the task doing it
+-->
+
+**Your words reach the one doing the work.** With one task making something and another reviewing it, what you said about it nearly always went to Ducter first, which passed it on. It now goes straight to the task that makes it, and words about the review go to the reviewer. The line under your message still shows who has it, and a tap changes that.
+
+**The iPhone app is built with the iOS 27 SDK.** Apple's note about the older one after each upload should stop.
+
 ## 0.1.315 - 2026-12-28
 
 <!-- whats-new

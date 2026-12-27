@@ -60,7 +60,8 @@ So the lead can be replaced, moved or restarted at any time without the work cha
 | In a part | That part, as today (D585). The lead learns of it. If it should hold for all, the lead says so and applies it, with Undo |
 | In the conversation, a reply or plainly | One cheap read says which work it is about, before any turn of the partner's. One work and sure: there, untouched, with a line that shows where it went and a tap that changes it. Anything else: the partner |
 
-The read was wrong once in 98 and unsure nine times (research/333 §7), so it is always shown and never silent.
+The read was wrong once in 98 and unsure nine times (research/333 §7), so it is always shown and never silent. In real use
+it then named both the maker and the reviewer of one thing and gave nearly all to the partner; D1199 fixed that.
 
 **What comes back** says which task it is about, always. The conversation holds the answers to what was asked and
 what needs the person; the rest of a task's news is one line that updates in place. Opening the task shows the
@@ -196,7 +197,8 @@ from the one doing it. *How it starts:* by itself, with the first follow-up. No 
 | It is in the middle of a step | 还没看到 / Not seen yet until its next step, then Seen, then its answer. What it was saying before it read them is not taken for the answer |
 | An agent that takes nothing mid-turn | The words wait in Ducter's line and open its next turn; the line says not seen until then |
 | Two messages in a row | One line per conversation: the second is never read before the first is placed. One answer can answer both |
-| About two tasks, or partly for Ducter | The partner, which can tell each |
+| Two tasks on one thing, one making it and one reviewing it | What it should be goes to the one making it; words about the review to the reviewer (D1199) |
+| About two things, or partly for Ducter | The partner, which can tell each |
 | "How is everything?", something new, small talk | The partner |
 | A question of the task's is open | The partner, which can answer that card with their words |
 | A reply to a task's message or card | Read with the quote; an answer to a card stays an answer |
