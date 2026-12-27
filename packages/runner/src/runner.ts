@@ -1714,7 +1714,9 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
    * stay first in line, and of them only an answer (its card says it) and the last are named. One line for the person per cause: the same cause again is on record only.
    */
   function notSent(t: TaskRt, batch: readonly Owed[], err: unknown, o: { text?: string; raw?: object; all?: boolean } = {}) {
-    const back = batch.filter((x) => t.owed.includes(x) && (o.all ? !x.answer : !x.keep));
+    // D1194: what they said in the conversation has another way to go too: the partner's, who hears it from `letGo`.
+    const elsewhere = (x: Owed) => x.from === "user" && !!x.conversation && !x.answer && !x.maybe;
+    const back = batch.filter((x) => t.owed.includes(x) && (o.all ? !x.answer : !x.keep || elsewhere(x)));
     t.owed = t.owed.filter((x) => !back.includes(x));
     for (const x of back) x.err = err;
     if (!o.text && !back.length && !o.raw) return;

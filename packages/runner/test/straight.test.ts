@@ -19,14 +19,17 @@ let dir: string;
 let stops: (() => unknown)[] = [];
 beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), "ducter-straight-"))));
 afterEach(async () => {
+  broken.queues = broken.dies = false;
   for (const s of stops.splice(0).reverse()) await s();
   rmSync(dir, { recursive: true, force: true });
 });
 
 /** Real agents say back what they were told mid-turn at the step they read it (research/116); the scripted one doesn't. */
+const broken = { queues: false, dies: false };
 const echoing = (port: HarnessPort): HarnessPort => ({
   ...port,
   start: async (o) => {
+    if (broken.dies) throw new Error("the agent can't start");
     const s = await port.start(o);
     const told: { input: string; inputId?: string }[] = [];
     return new Proxy(s, {
@@ -36,9 +39,11 @@ const echoing = (port: HarnessPort): HarnessPort => ({
           return async function* () {
             for await (const e of x.events()) {
               yield e;
+              if (broken.dies) return; // its process is gone
               if (e.tool) for (const w of told.splice(0)) yield { role: "system", raw: { kind: "user_echo", ...w } } as HarnessEvent;
             }
           };
+        if (k === "canSteer" && broken.queues) return false;
         const v = Reflect.get(x, k, x);
         return typeof v === "function" ? v.bind(x) : v;
       },
@@ -248,4 +253,28 @@ test("by hand, never to a task that waits for an answer: words are no answer to 
   await h.core.mcp.call({ role: "task", taskId: "t2" }, "report_to_main", { state: "needs_input", summary: "Which?", questions: [{ id: "q", text: "Which?", blocking: true, reversible: true }] });
   await waitFor(() => !!h.core.tasks.get("t2")?.pendingDecisionId, "its question");
   await expect(h.core.straightMove!(m.seq, "t2")).rejects.toThrow("can't take it now");
+});
+
+test("in its line behind a running turn, and then its agent dies and can't start: the partner has them, and the task doesn't say them later", async () => {
+  let go = () => {};
+  const h = await home(async (t) => {
+    await new Promise<void>((r) => (go = r));
+    await t.tool("Edit", "{}", () => "ok");
+  });
+  broken.queues = true;
+  await h.runner.send("t1", "Go on", "turn", "user", "box1");
+  await waitFor(() => h.inputs.length === 2, "at work");
+  const m = h.say("Make it green");
+  await waitFor(() => h.line(m.seq)?.[0]?.straight === "sent", "in its line");
+  await Bun.sleep(20);
+  expect(h.woke.some((e) => e.seq === m.seq)).toBe(false);
+  broken.dies = true;
+  go();
+  await waitFor(() => h.woke.some((e) => e.seq === m.seq), "the partner's");
+  expect(h.line(m.seq)).toEqual([]);
+  broken.dies = false;
+  await h.runner.send("t1", "Try again", "turn", "user", "box2");
+  await waitFor(() => h.inputs.length === 3, "started again");
+  expect(h.inputs[2]).not.toContain("Make it green");
+  go();
 });

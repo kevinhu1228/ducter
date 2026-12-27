@@ -1204,9 +1204,17 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       /* first run */
     }
   }
+  // D435: what waits while no agent can answer (its own agent held, nobody else signed in that can
+  // take over), answered in order when the hold's time comes. A restart finds the same triggers unanswered
+  // in the Log (handledSeq), or by name when something newer was done (`late`), and holds them again.
+  const deferred: LogEvent[] = [];
+  const defer = (es: LogEvent[]) => {
+    deferred.push(...es);
+    saveState();
+  };
   const saveState = () => {
     if (!persist) return;
-    const late = queue.map((e) => e.seq).filter((n) => n > 0 && n <= (handledSeq ?? 0));
+    const late = [...new Set([...deferred, ...queue].map((e) => e.seq))].filter((n) => n > 0 && n <= (handledSeq ?? 0));
     try {
       writeFileSync(stateFile, JSON.stringify({ sessionId: lastSessionId, lastActivity, handledSeq, promptHash: lastPromptHash, contextTokens, ...(inflight ? { inflight } : {}), ...(late.length ? { late } : {}), ...(promises.length ? { promises } : {}), ...(recent.length ? { recent } : {}) }));
     } catch (err) {
@@ -3134,10 +3142,6 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     }
   }
 
-  // D435: what waits while no agent can answer (its own agent held, nobody else signed in that can
-  // take over), answered in order when the hold's time comes. Not in state.json: a restart finds
-  // the same triggers unanswered in the Log (handledSeq) and holds them again.
-  const deferred: LogEvent[] = [];
   /** D435: tries of the same triggers on one agent after another, so a home where every one fails never spins. */
   const HOLD_TRIES = 4;
   const heldWords = (h: NonNullable<ReturnType<NonNullable<CoreApi["brainHold"]>["now"]>>): string => {
@@ -3162,9 +3166,12 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     const key = batch[0]?.seq ?? 0;
     const n = (tries.get(key) ?? 0) + 1;
     tries.set(key, n);
-    if (r.now?.waits || (r.now && n >= HOLD_TRIES)) return void deferred.push(...batch);
+    if (r.now?.waits || (r.now && n >= HOLD_TRIES)) return defer(batch);
     // Another agent answers now (or the hold isn't on what it thinks with: tried again as it is).
-    if (n < HOLD_TRIES) return void queue.unshift(...batch);
+    if (n < HOLD_TRIES) {
+      queue.unshift(...batch);
+      return saveState();
+    }
     onError(new Error(`partner turn failed on ${hit.harness} ${n} times; left for the next trigger`));
   }
   /** D440: nothing on the home can think at all yet (no agent signed in, no key it can use). */
@@ -3189,7 +3196,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       // D440: nothing to think with at all: everything waits for the first key or sign-in, in order.
       if (blindNow()) {
         tellBlind(queue);
-        deferred.push(...queue.splice(0));
+        defer(queue.splice(0));
         break;
       }
       // D446: a task on the home already waits for this agent's reset: read the account before the
@@ -3204,7 +3211,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       // D435: nobody can answer now: everything waits for the hold's time, in order.
       const hold = holdable() ? core.brainHold!.now() : undefined;
       if (hold?.waits) {
-        deferred.push(...queue.splice(0));
+        defer(queue.splice(0));
         break;
       }
       // Settlement batch (I-results rule 3, research/16): tasks that finish within a moment of
@@ -8615,8 +8622,10 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     // being read whose it is.
     const waited = new Set([...lateSeqs, ...(inflight?.seqs ?? [])]);
     const older = new Set(waited);
+    const cutReads = new Set<number>();
     for (const e of core.log.read({ stream: "channel", beforeSeq: core.log.head() + 1, limit: 500, kinds: ["straight"] })) {
       const b = e.body as Bodies["straight"];
+      b.reading ? cutReads.add(b.msgSeq) : cutReads.delete(b.msgSeq);
       if (b.reading) older.add(b.msgSeq);
       else if (b.taskId || !waited.has(b.msgSeq)) older.delete(b.msgSeq);
     }
@@ -8643,6 +8652,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         requeuing = true;
         todo.forEach((e) => api.onTrigger(e));
         requeuing = false;
+        saveState();
+        // Kept by name from here: the Log says they are Ducter's, so the next start doesn't find them being read again.
+        for (const msgSeq of cutReads) core.log.append({ stream: "channel", origin: "system", kind: "straight", body: { msgSeq, by: "read" } });
         kick();
       });
   } else if (persist) {

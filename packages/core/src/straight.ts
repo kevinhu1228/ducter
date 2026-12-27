@@ -244,6 +244,8 @@ export function createStraight(d: StraightDeps): Straight {
       if (e.kind !== "task_event") return;
       const b = e.body as Bodies["task_event"];
       if (saidTo(b)) last.set(b.taskId, b);
+      // A turn stopped before it answered, and they go on in the task's own box: what it says next is about that.
+      if (b.role === "user" && b.from === "user" && !isStraight(b.clientId) && d.tasks.get(b.taskId)?.attention === "blocked") for (const h of openOf(b.taskId)) if (readOf(h)?.read) close(h);
       const raw = b.raw as { settled?: unknown; read?: unknown; letGo?: unknown } | undefined;
       if (!raw || (!raw.settled && !raw.read && !raw.letGo)) return;
       const has = (x: unknown, seq: number) => Array.isArray(x) && x.includes(seq);

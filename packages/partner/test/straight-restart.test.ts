@@ -55,7 +55,6 @@ test("a restart while it was being read, or waiting its turn behind newer things
   const q = boot();
   await q.idle();
   expect(heard.sort()).toEqual(["and the weather", "how is it all going"]);
-  who(reading.seq, {});
   await q.close();
   heard.length = 0;
   await boot().idle();
