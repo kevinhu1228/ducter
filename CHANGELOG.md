@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.312 - 2026-12-27
+
+<!-- whats-new
+zh: 你中途改过的要求，任务会一直记着
+en: What you change along the way stays with the task until it is done
+-->
+
+**Tasks go by what you said last**
+- When you correct a task, the correction now lasts. Before, one said while the task was working could be forgotten a
+  round later, and the task went back to what you first asked for.
+- A task that has worked for a long time, starts again or moves to another computer is told what you have said since,
+  newest first. What you first asked for comes after that, as how it began.
+- "Just this once" still means once.
+- Whether a goal is reached is now judged by what you have said about it since, too.
+
 ## 0.1.311 - 2026-12-27
 
 <!-- whats-new

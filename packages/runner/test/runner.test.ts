@@ -1171,6 +1171,25 @@ describe("small windows (D135): save before a compaction, the brief and progress
     await runner.dispose();
   });
 
+  test("D1192: what the person has said since goes before the brief after a compaction, and into a new session; once is logged as once", async () => {
+    const fake = new FakePort();
+    const now = "NOW: by person, no more polish";
+    const runner = createRunner(Object.assign(Object.create(core), { saidNow: () => now }) as typeof core, { harness: fake, newId: nextId });
+    const card = await runner.openTask({ persona: "p1", title: "t", brief: "THE BRIEF" });
+    await runner.whenStarted(card.taskId);
+    const s = fake.sessions[0]!;
+    s.emit(compacted);
+    await waitFor(() => compactions(card.taskId).length === 1);
+    await runner.send(card.taskId, "run it again", undefined, undefined, undefined, undefined, { conversation: "once" });
+    await runner.send(card.taskId, "keep it small", undefined, undefined, undefined, undefined, { conversation: true });
+    const text = s.sent[1]!.text;
+    expect(text.indexOf(now)).toBeGreaterThan(-1);
+    expect(text.indexOf(now)).toBeLessThan(text.indexOf("<brief>"));
+    const inputs = taskEvents(card.taskId).filter((b) => b.role === "user" && b.conversation);
+    expect(inputs.map((b) => [b.text, b.once])).toEqual([["run it again", true], ["keep it small", undefined]]);
+    await runner.dispose();
+  });
+
   test("between turns: the brief and progress go first in the next turn, logged apart from the partner's words", async () => {
     const fake = new FakePort();
     const runner = createRunner(core, { harness: fake, newId: nextId });

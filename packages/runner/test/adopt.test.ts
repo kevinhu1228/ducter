@@ -11,6 +11,7 @@ import { blocksOf } from "@ducter/protocol/src/transcript.ts";
 import type { HarnessEvent, HarnessPort, HarnessSession, SessionSpec } from "@ducter/protocol/src/internal.ts";
 import { createRunner, registerTaskTools } from "../src/index.ts";
 import { ADOPTED } from "../src/brief.ts";
+import { saidSoFar, saidText } from "../../core/src/said-so-far.ts";
 import { createFakeCore, waitFor, type FakeCore } from "./fake-core.ts";
 
 class FakeSession implements HarnessSession {
@@ -65,6 +66,8 @@ beforeEach(() => {
   folder = join(dir, "hawdb");
   mkdirSync(folder, { recursive: true });
   core = createFakeCore(join(dir, "data"));
+  // D1192: what they said in it is the task's record, read as the real core reads it.
+  Object.assign(core, { saidNow: (id: string) => saidText(saidSoFar(core.log, id), "en", (at) => at) || undefined });
   registerTaskTools(core);
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));

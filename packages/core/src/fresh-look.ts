@@ -23,6 +23,7 @@ import { createHash } from "node:crypto";
 import type { RunThreadWord } from "@ducter/protocol";
 import { HARNESS_IDS, HARNESSES, OUTWARD_ASK, TASK_STEP_ACTIONS, harnessName, LOOK_ASK_OPENING, LOOK_FINDING_CHARS, LOOK_FINDINGS_MAX, isNoLookKind, lookStepOf, type Attention, type Bodies, type HarnessId, type LangTag, type RuleView, type FreshLook, type WorkKind } from "@ducter/protocol";
 import type { LogStore, TaskRegistry } from "@ducter/protocol/src/internal.ts";
+import { saidSoFar, type SaidWord } from "./said-so-far.ts";
 
 /** A change this small (lines added and removed, one file) is a trivial edit: no look. */
 export const TRIVIAL_LINES = 3;
@@ -92,8 +93,19 @@ export function pickLooker(worker: string, home: { harness: string; loggedIn?: b
 }
 
 const fence = (tag: string, s: string) => `<${tag}>\n${s.replace(new RegExp(`</?${tag}>`, "gi"), "")}\n</${tag}>`;
-const toldLines = (i: LookInput) =>
-  (i.told ?? []).slice(-6).map((t) => (typeof t === "string" ? `Later, the person said: ${t.slice(0, 600)}` : `Later, the person's assistant told the agent, for them: ${t.relayed.slice(0, 600)}`));
+/** The last six, oldest first: the newest at length, the others by their start; what isn't here is said (D1192). */
+const toldLines = (i: LookInput) => {
+  const all = i.told ?? [];
+  const last = all.slice(-6);
+  const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n).trimEnd()}… (cut)` : s);
+  return [
+    ...(all.length > last.length ? [`(${all.length - last.length} earlier things they said later than the request are not shown: never count something as missing or unasked because of them.)`] : []),
+    ...last.map((t, n) => {
+      const max = n === last.length - 1 ? 3000 : 600;
+      return typeof t === "string" ? `Later, the person said: ${cut(t, max)}` : `Later, the person's assistant told the agent, for them: ${cut(t.relayed, max)}`;
+    }),
+  ];
+};
 /** D1116: a step Ducter holds for the person's tap (a push, a pull request made ready) is asked whatever they said before. */
 const HELD_RULE =
   "The agent is asking the person for a step that this app never lets it take without their tap, even when they already agreed to it. So asking is right and is not a point: never say it is needless or that the agent should just do it.";
@@ -236,6 +248,8 @@ export interface Also {
 
 /** What the look needs from the rest of Ducter (fakes in tests). */
 export interface LookDeps {
+  /** D1192: what the person has said about a task (keeps.wordsOf); absent: read from its Log. */
+  said?: (taskId: string) => SaidWord[] | undefined;
   log: LogStore;
   tasks: TaskRegistry;
   rules: () => RuleView[];
@@ -387,11 +401,8 @@ export function createFreshLook(d: LookDeps): FreshLookApi {
     const opens = d.log.read({ stream: stream(taskId), kinds: ["task_open"], beforeSeq: d.log.head() + 1, limit: 20 });
     const open = opens.find((e) => (e.body as Bodies["task_open"]).brief?.trim())?.body as Bodies["task_open"] | undefined;
     const card = d.tasks.get(taskId);
-    const told = d.log
-      .read({ stream: stream(taskId), kinds: ["task_event"], beforeSeq: d.log.head() + 1, limit: 2000 })
-      .map((e) => e.body as Bodies["task_event"])
-      .filter((b) => b.role === "user" && (b.from === "user" || b.from === "partner") && b.text?.trim())
-      .map((b) => (b.from === "user" ? b.text!.trim() : { relayed: b.text!.trim() }));
+    // D1192: the one record of what they said, never Ducter's own wakes and tries.
+    const told = (d.said?.(taskId) ?? saidSoFar(d.log, taskId, [], { atReport: true })).map((x) => (x.own ? x.text : { relayed: x.text })).reverse();
     const diff = what === "code" || what === "outward" ? await d.diff?.(taskId).catch(() => undefined) : undefined;
     const sends = body.questions.map((q) => `${q.text}${q.default ? `\n(Go: ${q.default})` : ""}`);
     const lang = open?.language;

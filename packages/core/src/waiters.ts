@@ -51,7 +51,7 @@ export interface Verdict {
   asks?: boolean;
 }
 /** `parts` (D1175): a goal is judged part by part: [] the first time, then the same list again. */
-export type Judge = (q: { condition: string; question: string; data: string; previous?: string; parts?: GoalPart[] }) => Promise<Verdict>;
+export type Judge = (q: { condition: string; question: string; data: string; previous?: string; parts?: GoalPart[]; /** D1192: what the person has said about the work, newest first. */ said?: { at: string; text: string; own: boolean }[] }) => Promise<Verdict>;
 
 export interface ArmInput {
   reason: string;

@@ -235,13 +235,42 @@ model, and its harness compacts it at 160K (`Settings.windows.tasks`, env `DUCTE
    call `checkpoint` now (steered into the running turn, else first in the next one). On
    Claude Code a `PreCompact` hook (through `--settings`, so the worktree stays clean) adds
    compact instructions: keep the ask, the latest checkpoint, files and commits, the next step.
-2. **After.** On `compaction_ended` the runner sends the brief again and the latest
-   checkpoint (steered, else as the next turn's prefix, logged as the runner's own input).
+2. **After.** On `compaction_ended` the runner sends what the person has said since (below), the
+   brief again as how the task began, and the latest checkpoint (steered, else as the next turn's
+   prefix, logged as the runner's own input).
 3. **Logged.** Each compaction is a `task_event` (`raw.kind: "compaction_ended"`,
    `compactions: n`, `before`, and `after` when the agent says it: Claude Code's
    `pre_tokens`/`post_tokens`, pi's `tokensBefore`); otherwise the first reading after it is a
    `context` line with `after: true` (D288). The transcript's hairline says
    **压缩了上下文 · 152k → 31k / Context compacted · 152k → 31k**.
+
+**What the person has said so far (D1192, `core/src/said-so-far.ts`, research/331).** A task is held to
+what the person has said, not to its first brief. One reading of its Log gives what still holds, newest
+first, each with its time:
+- their own words in the task (typed there, or a reply on its card);
+- what the partner passed on with `task_send`, or a teammate thread's owner said, marked **passed on**: it
+  says what the work is to be and is never a permission;
+- what was added to an Auto the task runs or ran in.
+
+Never in it: Ducter's own wakes, tries, news and notes, a command to the agent, and the opening brief. Words
+sent with `once` count only until that turn of work ends (a report that isn't progress, or a rest).
+
+As an agent hears it (`saidText`): the rule in one paragraph (the newer holds, all hold over the brief, what
+is done stays done), then the newest whole, older ones cut at 600 characters with the `log_read` that gives
+the rest, 6,000 characters for them together, and one line counting any that don't fit and where they are.
+What came from an Auto is never cut: a task can't read that stream, and an Auto's words have a ceiling of
+their own. With nothing said since the brief, nothing is added.
+
+| Who hears it | Where |
+|---|---|
+| each round of a task in rounds | `keeps.standingFor`, before the brief as how it began |
+| after a compaction, any task | `core.saidNow`, `afterCompaction` |
+| a new session, another agent, another computer | `carryOver`, `carryLines`, `startedAfresh`, `carriedOn` |
+| the goal's judge, after each try | `until.ts`, `judge.ts` |
+| the fresh look, and the readings of an Auto's rounds | `fresh-look.ts`, `keeps.ts` |
+
+A reader of a report still counts the `once` words that turn was asked. Each word names its task, so the
+words of several tasks can be read as one record (`newestFirst`; `one-work.md`, D1193, phase 2: not built).
 
 **The context meter (D288, research/94).** The runner logs a `context` reading
 (`contextTokens`, `contextWindow`, `compactAt`) as the context moves: every 5% of the window,

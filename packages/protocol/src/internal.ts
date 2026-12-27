@@ -259,8 +259,10 @@ export interface CoreApi {
    * woken. Absent in tests and stubs.
    */
   endTask?(taskId: string, reason?: string): Promise<"done" | "dropped" | "ended">;
-  /** D593: the Keep a task in rounds is, as it stands now (the person's words verbatim, its end, the round's own ask), said first again after its context is compacted; absent when it isn't one. */
-  keepNow?(taskId: string): string | undefined;
+  /** D593: whether an Auto drives this task in rounds: its wake already says what the person asks now. */
+  inRounds?(taskId: string): boolean;
+  /** D1192: what the person has said about a task that still holds, newest first, for any task: said again before its brief after a compaction, in a new session and on another computer; absent when nothing was said since the brief. */
+  saidNow?(taskId: string): string | undefined;
   /** D522: one short, tool-less question on the cheapest model of the agent the partner thinks with, for a new task's branch words (runner/src/branch-name.ts); absent in tests and stubs (then: the fallback name). */
   branchAsk?(prompt: string): Promise<string>;
   /** D654 (private research, 2026-11-27 §3.2): a place's project identity, read once in core: the
@@ -1430,6 +1432,7 @@ export interface Runner {
   // media (D206): pictures that go with the text (an agent that can't see them gets a line saying so).
   // conversation: the partner's own words in the conversation (task_send), the only partner-origin
   // input that may answer the person's open decision; wakes and watcher news leave it unset.
+  // "once" (D1192): the same, for one time only: it is no lasting word about the work.
   // D1155: resolving means the words are taken: on the Log, and said to the task once, in order,
   // whatever happens to its session, its computer's link or this home meanwhile ("queued" while they
   // wait; its card says why when it can't carry on). Rejecting means they never will be.
@@ -1438,7 +1441,7 @@ export interface Runner {
   // answer (#363): the person's answer to the task's own question, carried by Ducter (a Go, a
   // reply on the card): never given up, whatever refuses it. logged: the seq of an answer logged
   // before D1155 and not delivered (a restart's re-send).
-  send(taskId: string, text: string, mode?: "steer" | "queue", from?: "user" | "partner" | "ducter", clientId?: string, media?: MediaRef[], opts?: { conversation?: boolean; answer?: boolean; logged?: number; keep?: boolean }): Promise<{ delivered: Delivery }>;
+  send(taskId: string, text: string, mode?: "steer" | "queue", from?: "user" | "partner" | "ducter", clientId?: string, media?: MediaRef[], opts?: { conversation?: boolean | "once"; answer?: boolean; logged?: number; keep?: boolean }): Promise<{ delivered: Delivery }>;
   // D325: the person's held words (TaskCard.held): change one, take it back, or say it now.
   // Throws when that id is no longer held (it already went).
   held?(taskId: string, id: string, op: "edit" | "drop" | "now", text?: string): Promise<{ delivered?: Delivery }>;

@@ -246,7 +246,7 @@ describe("D650: stop, the head's line, reviews and the rhythm", () => {
     // Words of the person's while it is read: the round they start says for itself.
     say = "over";
     core.log.append({ stream: "task:t_done", origin: "task", kind: "report", body: { taskId: "t_done", state: "done", summary: "#11230 已合并。", questions: [], evidence: [] } });
-    core.log.append({ stream: "task:t_done", origin: "user", kind: "task_event", body: { taskId: "t_done", role: "user", text: "再看一眼 nightly。" } });
+    core.log.append({ stream: "task:t_done", origin: "user", kind: "task_event", body: { taskId: "t_done", role: "user", from: "user", text: "再看一眼 nightly。" } });
     await flush();
     expect(going()).toEqual(["on", "on"]);
     await done("#11230 已合并到 main，nightly 也好了。\n不用再看了。");

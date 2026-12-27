@@ -518,14 +518,14 @@ export const SAVE_BEFORE_COMPACT =
   "Your context is nearly full and will be compacted soon. Call `checkpoint` now with where the work stands, what is done and what comes next (files, commits, open questions), then carry on with the task.";
 
 /** D135: the next input after a compaction: the brief again and the latest saved progress. */
-export function afterCompaction(brief: string | null, progress: string | undefined, keep?: string): string {
+export function afterCompaction(brief: string | null, progress: string | undefined, now?: string): string {
   const b = brief?.trim() ? `<brief>\n${brief.trim()}\n</brief>` : "(The brief is in your instructions.)";
   const p = progress?.trim()
     ? `Latest saved progress (your last checkpoint):\n${progress.trim()}`
     : "No progress was saved before it: check git status, git log and the files to see where the work stands.";
-  // D593: a task in rounds hears what the person asks now first, above the brief it started from.
-  const k = keep?.trim() ? `${keep.trim()}\n\n` : "";
-  return `Your context was just compacted: what came before is now a summary. Here again are the task and where it stood, so nothing is lost.\n\n${k}${b}\n\n${p}\n\nCarry on ${k ? "from there, as the person asks now (above)" : "with the brief from there"}; don't start over. Keep calling checkpoint after each meaningful step.`;
+  // D593, D1192: what the person has said since comes first, and the brief after it as how the work began.
+  const k = now?.trim() ? `${now.trim()}\n\nHow this task began: its opening brief. Where it differs from what is above, what is above holds.\n` : "";
+  return `Your context was just compacted: what came before is now a summary. Here again are the task and where it stood, so nothing is lost.\n\n${k}${b}\n\n${p}\n\nCarry on ${k ? "from there, by what the person has said (above)" : "with the brief from there"}; don't start over. Keep calling checkpoint after each meaningful step.`;
 }
 
 /** D142: appended to the held first turn once the user answered whether the task may change a
@@ -622,8 +622,8 @@ export function handedNote(note: string, ongoing?: string): string {
  */
 export interface CarryOver {
   report?: { state: string; summary: string; questions: string[] };
-  /** The person's messages into the task since that report, oldest first. */
-  said?: string[];
+  /** D1192: what the person has said that still holds, newest first, as core words it. */
+  now?: string;
   /** The last thing the agent said (its last assistant text). */
   lastWords?: string;
   branch?: { commits: number; files?: number; adds?: number; dels?: number; uncommitted: boolean };
@@ -632,8 +632,8 @@ export interface CarryOver {
 function carryLines(c: CarryOver | undefined): string {
   if (!c) return "";
   const out: string[] = [];
+  if (c.now) out.push(c.now);
   if (c.report) out.push([`Its last report (${c.report.state}): ${c.report.summary}`, ...c.report.questions.map((q) => `- It asked: ${q}`)].join("\n"));
-  if (c.said?.length) out.push(`What the user said to it since (oldest first):\n${c.said.map((x) => `- ${x}`).join("\n")}`);
   if (c.lastWords) out.push(`The last thing it said: ${c.lastWords}`);
   if (c.branch) {
     const diff = c.branch.files !== undefined ? `, ${c.branch.files} file${c.branch.files === 1 ? "" : "s"} changed (+${c.branch.adds ?? 0} -${c.branch.dels ?? 0})` : "";
@@ -656,16 +656,16 @@ export function handedBack(from: string, progress: string[], carry?: CarryOver):
  * rejected the resume, or it was archived and its session is gone): focus-window-states
  * parked -> hot, "start a new session in the same window from brief + checkpoint".
  */
-export function startedAfresh(progress: string[], report?: CarryOver["report"]): string {
+export function startedAfresh(progress: string[], report?: CarryOver["report"], now?: string): string {
   const where = progress.length ? `\n\nWhere it stood (saved progress, oldest first):\n${progress.map((p) => `- ${p}`).join("\n")}` : "";
   // D804: its last report too (what it last told the person it had done), as a hand-over carries.
-  return `Your earlier session on this task couldn't be resumed, so this is a new session on the same task and place. Check where the work stands (git status, git log, the files), then continue with the brief from there. Don't start over.${where}${report ? `\n\nYour last report (${report.state}): ${report.summary}${report.questions.map((q) => `\n- You asked: ${q}`).join("")}` : ""}\n\nReport via report_to_main when done, blocked, or needing a decision.`;
+  return `Your earlier session on this task couldn't be resumed, so this is a new session on the same task and place. Check where the work stands (git status, git log, the files), then continue with the brief from there. Don't start over.${where}${now ? `\n\n${now}` : ""}${report ? `\n\nYour last report (${report.state}): ${report.summary}${report.questions.map((q) => `\n- You asked: ${q}`).join("")}` : ""}\n\nReport via report_to_main when done, blocked, or needing a decision.`;
 }
 
 /** D394: a repeating task's round in a fresh session: its last session had compacted (research/158). */
-export function freshRound(progress: string[]): string {
+export function freshRound(progress: string[], now?: string): string {
   const where = progress.length ? `\n\nWhere it stood (your latest saved progress, oldest first):\n${progress.map((p) => `- ${p}`).join("\n")}` : "";
-  return `This is the next round of work that repeats. To keep each round small, it runs in a new session on the same task and place: what earlier rounds found is in your saved progress below and in the files you keep in your working place. Read those first, do this round from there (don't redo what is unchanged), call checkpoint with where it stands, then wait_for the next round.${where}`;
+  return `This is the next round of work that repeats. To keep each round small, it runs in a new session on the same task and place: what earlier rounds found is in your saved progress below and in the files you keep in your working place. Read those first, do this round from there (don't redo what is unchanged), call checkpoint with where it stands, then wait_for the next round.${now ? `\n\n${now}` : ""}${where}`;
 }
 
 /**
