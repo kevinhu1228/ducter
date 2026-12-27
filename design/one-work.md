@@ -82,6 +82,49 @@ An Auto stays its own object: it starts work, and each piece it takes on is a wo
    scenarios (D175).
 4. **What the person sees**: parts, what changed since they last looked, what they said yes to.
 
+## 4a. The project a person sees (proposal, waiting for the author)
+
+The author asked (2026-12-27) for something like a project that doesn't replace the personal partner or add a
+confusing level.
+
+**Who and what are two questions.** The partner is *who* you talk to and stays one across work and life. A
+project is *what* is being done. A separate coordinator for each project would make the person carry facts
+between them, so there is none: inside a project it is the same partner, reading that project's record.
+
+**The word.** 项目 / Project today means a repository (D654). Proposed: the word goes to the piece of work, which
+is what people mean by it, and a repository is called 代码仓库 / Repository and becomes a filter and a line of
+facts. The sidebar's groups and repository projects become one kind of row, so a level goes away.
+
+**How it starts.** Never with a form. Work that needs a second task, or that the person calls big, becomes a
+project by itself, with one line in the conversation and Undo. Finished tasks can be put in one later.
+Everything else stays a plain task or a plain answer, and no project is ever asked for.
+
+**What its page shows, in this order:**
+1. What we take it to be, in two or three sentences the person can correct in place.
+2. The one thing to look at or decide now, if there is one.
+3. The parts, one line each: where it is, and what changed since the person last looked.
+4. The composer. Tasks, files and the words that hold are one press away.
+
+**Talking.** Words said on the page belong to the project. They are also in the one conversation, under their
+subject, whose lens already exists. Words said in the conversation join a project when the partner can tell
+which; the message shows which one it took, and a tap changes it. When it can't tell, it asks.
+
+**How context moves**, the part that decides whether serious work is possible:
+
+| Way | Rule |
+|---|---|
+| Person to project | A word is kept once, whole, and holds until a newer one replaces it |
+| Project to task | A new task reads the record. A running one is given each new word at its next step, and says which words it has read |
+| Task to project | A result comes with the thing itself (version, picture, test output), never only a sentence about it. The partner accepts it into the record; a report alone moves no part |
+| Task to task | Through the record: the current version of each file or finding, with who made it. Never by asking the person to carry it |
+| Partner across projects | Each project's short state, not its tasks' reports; the whole record is read on entering it |
+
+Words that change instructions only for *new* tasks would leave the weekend's fault in place.
+
+**Proof before the page is built.** One made-up job of several tasks on two computers over several compactions,
+with the direction changed twice midway. Pass: every running task works to the newest words, no file is asked
+for twice, and the result meets the last direction. It runs with today's Ducter first, as the baseline.
+
 ## 5. What must stay true
 
 - Relayed words say what the work is to be and are never a permission (D780, D1189).
