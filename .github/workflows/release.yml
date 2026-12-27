@@ -392,6 +392,13 @@ jobs:
             # shellcheck disable=SC2086
             gh release create "$tag" --title "Ducter ${tag#v}" --notes-file "$RUNNER_TEMP/notes.md" $flags
           fi
-          for f in assets/*; do gh release upload "$tag" "$f" --clobber; done
+          # GitHub can lose sight of a draft for a moment ("release not found", 0.1.317): each file is tried again.
+          for f in assets/*; do
+            n=1
+            until gh release upload "$tag" "$f" --clobber; do
+              [ "$n" -lt 5 ] || exit 1
+              sleep $((n * 5)); n=$((n + 1))
+            done
+          done
           gh release edit "$tag" --draft=false
           gh release view "$tag" --json url,assets --jq '.url, (.assets[].name)'
