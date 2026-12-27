@@ -187,7 +187,7 @@ and which model are doing it.
 at the time you type), **On a schedule** (every day, weekdays, one day a week, or every few
 hours), **When something happens** (it opens now and waits for what you write, like "PR #1592's
 CI passes") or **Keep going until…** (it tries again until what you write holds). See
-[Waiting, keep going, Autos](waiting-and-routines.md).
+[Waiting, keep going](waiting-and-routines.md) and [Auto](auto.md).
 
 On the Mac, **Tasks** can also group tasks **By project**: each folder you work in is a
 project, with each task's branch, what it waits for or which try it is on, and how many lines it

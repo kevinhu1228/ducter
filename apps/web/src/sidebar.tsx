@@ -14,7 +14,7 @@ import { Btn, Chev, CrossMark, Field, FindOpener, IconBtn, MoreButton, OnHandMar
 import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
 import { attention, finished, title, type Task } from "./store.ts";
 import { shortTitle } from "./transcript.tsx";
-import { K, KeepMark, keepBeatWords, openKeep, prefetchKeep, runOf, runWords } from "./keep.tsx";
+import { AutoPlaceMark, K, KeepMark, keepBeatWords, openKeep, prefetchKeep, runOf, runWords } from "./keep.tsx";
 import { atHandCount, COMPUTERS, doorItems, goAllTasks, L, lensGroups, lensName, lensOf, ongoingCount, onTheWay, OTHER, projectStart, prTrouble, readLens, setLens, waitsForYou, wayCount, soon } from "./onhand.tsx";
 import { openPast } from "./past.tsx";
 import { openDid } from "./did.tsx";
@@ -1004,7 +1004,7 @@ export function Sidebar() {
         <SidebarApps />
         <div class="sb-places">
           <SidebarPlace id="all" name={t("onhand.all")} n={atHandCount()} keys={keyHint("⌘2")} glyph={<OnHandMark />} on={raised === "place:all"} onOpen={goAllTasks} />
-          <SidebarPlace id="auto" name={t("keep.section")} n={autos} glyph={<KeepMark life="on" size={20} />} on={raised === "place:auto"} onOpen={() => openPast("", "ongoing")} />
+          <SidebarPlace id="auto" name={t("keep.section")} n={autos} glyph={<AutoPlaceMark />} on={raised === "place:auto"} onOpen={() => openPast("", "ongoing")} />
         </div>
       </div>
       <div class="sb-list" ref={list}>

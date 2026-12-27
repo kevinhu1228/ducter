@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.309 - 2026-12-27
+
+<!-- whats-new
+zh: Auto 有了自己的样子：一盏小灯，值班时亮着，停下就灭
+en: An Auto has a face of its own: a small lantern, lit while it is on duty
+-->
+
+**Autos**
+- Each Auto now has a small clay lantern. It is lit while the Auto is on duty and dark while it is paused or over, so one
+  look at the list tells you which ones are working for you.
+- A page of its own in the docs explains what an Auto is, how to start one by saying it, and how to change or stop it:
+  https://ducter.ai/docs/auto
+
 ## 0.1.308 - 2026-12-27
 
 <!-- whats-new

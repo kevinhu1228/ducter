@@ -5,7 +5,7 @@
 // Keep's own page in the board's place (never Settings, never Bridge): its life, 你说的, 在等你,
 // 手上的, 每一轮 (silent rounds folded), a talk box, and 怎么做 with 暂停 and 停下. The receipt
 // card under the partner's words when one is made is here too.
-import { KEEP_SPEC_FIELD_WORDS, cutAtWord, foldRounds, noOrphan, keepBeat, shortSha, type HandoffLine, type KeepCard, type KeepChange, type KeepEdit, type KeepEditLine, type KeepField, type KeepItem, type KeepItemRun, type KeepPage, type KeepProposal, type KeepRound, type KeepSheet, type KeepSpecFact, type KeepSpecField, type ServerFrame } from "@ducter/protocol";
+import { KEEP_SPEC_FIELD_WORDS, cutAtWord, foldRounds, noOrphan, autosOnDuty, keepBeat, shortSha, type HandoffLine, type KeepCard, type KeepChange, type KeepEdit, type KeepEditLine, type KeepField, type KeepItem, type KeepItemRun, type KeepPage, type KeepProposal, type KeepRound, type KeepSheet, type KeepSpecFact, type KeepSpecField, type ServerFrame } from "@ducter/protocol";
 import { Fragment, type ComponentChildren } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
@@ -323,33 +323,32 @@ const RULE_OF: Record<KeepField, string> = { every: "keep.rule.wakes", at: "keep
 // ---------- the mark ----------
 
 /**
- * The mark (§8): a lantern, lit while on, a beat when a round did something, dim when paused, out
- * with a tick when done, out when stopped. A flat placeholder until the clay art is rated: the one
- * place a Keep's mark is drawn, so the art (or the track) takes its place here alone.
+ * An Auto's mark (§8, D1185): a clay lantern, a light left on while someone looks after something for
+ * you. Lit on duty, its flame moving while a round is under way and brighter once after a round did
+ * something; dim when paused; out with a tick when done, out when stopped. Three layers of one picture
+ * (unlit body, window, flame), so every state is the same lantern. The one place it is drawn.
  */
-export const MARK: "lantern" = "lantern";
-export function KeepMark({ life, size = 40, beat }: { life: KeepSheet["life"]; size?: number; beat?: boolean }) {
-  const out = life === "done" || life === "stopped";
-  const glow = life === "on" ? 1 : life === "paused" ? 0.32 : 0;
+export function KeepMark({ life, size = 40, beat, busy }: { life: KeepSheet["life"]; size?: number; beat?: boolean; busy?: boolean }) {
+  const on = life === "on";
   return (
-    <span class={`kp-mark${beat && life === "on" ? " beat" : ""}`} style={{ width: `${size}px`, height: `${size}px` }} aria-hidden="true">
-      <svg viewBox="0 0 40 40" width={size} height={size}>
-        <path d="M15 7.5a5 5 0 0 1 10 0" fill="none" stroke="var(--ink-muted)" stroke-width="2" stroke-linecap="round" />
-        <path d="M12.5 12h15l-2-4h-11z" fill="var(--ink-soft)" />
-        <rect x="11" y="12" width="18" height="21" rx="5" fill={out ? "var(--sunken)" : "var(--waiting-surface)"} stroke="var(--ink-soft)" stroke-width="2" />
-        <circle class="kp-glow" cx="20" cy="23" r="8" fill="var(--waiting-dot)" opacity={glow * 0.55} />
-        <path d="M17.5 25.5c0-3 2.5-4 2.5-7 1.6 2 2.5 3.6 2.5 6a2.5 2.5 0 0 1-5 1z" fill={out ? "var(--faint)" : "var(--accent)"} opacity={out ? 0.5 : glow || 0.35} />
-        <path d="M10 33h20" stroke="var(--ink-soft)" stroke-width="3" stroke-linecap="round" />
-        {life === "done" && (
-          <>
-            <circle cx="31" cy="31" r="7" fill="var(--done-dot)" stroke="var(--surface)" stroke-width="2" />
-            <path d="M27.8 31.2l2.2 2.1 4-4.3" fill="none" stroke="var(--done-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-          </>
-        )}
-      </svg>
+    <span class={`kp-mark ${life}${on && busy ? " busy" : on && beat ? " beat" : ""}`} style={{ width: `${size}px`, height: `${size}px` }} aria-hidden="true">
+      <img src="app/art/auto_off.webp" alt="" draggable={false} />
+      <img class="kp-glow" src="app/art/auto_glow.webp" alt="" draggable={false} />
+      <span class="kp-win">
+        <img class="kp-flame" src="app/art/auto_flame.webp" alt="" draggable={false} />
+      </span>
+      {life === "done" && (
+        <svg viewBox="0 0 16 16">
+          <circle cx="8" cy="8" r="7" fill="var(--done-dot)" stroke="var(--surface)" stroke-width="2" />
+          <path d="M4.8 8.2l2.2 2.1 4-4.3" fill="none" stroke="var(--done-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      )}
     </span>
   );
 }
+
+/** The lantern of the place itself: lit while any Auto is on duty, out when none is. */
+export const AutoPlaceMark = () => <KeepMark life={A.S.beforeAutos || autosOnDuty(A.S.onHand?.keeps) > 0 ? "on" : "stopped"} size={20} />;
 
 // ---------- the words of a Keep ----------
 
@@ -502,7 +501,7 @@ export function KeepSheetCard({ k, stacked }: { k: KeepSheet; stacked: boolean }
   return (
     <div class={`kp-sheet${k.life === "paused" ? " paused" : ""}`} data-keep={k.id} data-look={A.lookOf(k.persona)}>
       <button class="kp-head" onClick={() => openKeep(k.id)} aria-label={spoken(A.L, t("keep.open", k.title), ...facts.map((f) => f.text), beat)}>
-        <KeepMark life={k.life} beat={beatNow(k)} size={28} />
+        <KeepMark life={k.life} beat={beatNow(k)} busy={k.running} size={28} />
         <span class="kp-tx">
           <span class="kp-title">
             <PartnerMark persona={k.persona} />
@@ -1481,7 +1480,7 @@ function KeepPageOf({ room }: { room: string }) {
       {/* D535: the way back is the header's (‹ 任务 beside the conversation and on a phone). */}
       <div class="kp-main">
         <header class="kp-ph">
-          <KeepMark life={k.life} size={64} beat={beatNow(k)} />
+          <KeepMark life={k.life} size={64} beat={beatNow(k)} busy={k.running} />
           <div>
             <p class="kick">{k.duty === "following" ? t("auto.follow.kicker") : t("keep.kicker", A.nameOf(k.persona))}</p>
             <h1>{noOrphan(k.title)}</h1>

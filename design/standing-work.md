@@ -676,28 +676,27 @@ table with false implications, the rubric, three haiku raters (an LLM proxy for 
 | G. A kettle on a low flame | 13.3 | "a timer that whistles" |
 | C. A string on a finger | 9.3 | "a one-off reminder" |
 
-**Leader: the lantern**, not yet a clear winner over the track (one point on 25, LLM raters). Why it fits
+**The lantern** (decided, D1185). Rated again with real clay renders (nine naive reads, six ratings, models as
+readers): 37.0 of 50 against 26.8 for the track and 26 for the repeat sign, first in five of six. Why it fits
 beyond the scores: a light left on is the oldest picture of someone looking after something while you are
 away (留一盏灯); it says nothing about time, so an arrival-driven helper and a 45-minute loop read the same;
-its states map without a legend: **lit** on, **a brighter beat** a round did something (D498's beat, the same
-language), **dim** paused, **out with a tick** done (goal met), **out** stopped. Its false implications, named:
-"dark means broken" (3 of 3: so *out* always carries the tick or the word 停下了), "a light means online" (the
-words carry health), and no mark carries "needs you" (as D507 found: the words and the needs-you ledge do).
-The track's own false idea, "laps you count, a loading bar", is worse for a babysitter that never laps.
+its states map without a legend.
 
-**Next before it is decided:** render both as clay art, show them on the prototype, rate again with images
-and the author. The prototype draws the lantern as a flat placeholder and can switch marks
-(`?mark=lantern|track|literal`).
+| State | The lantern |
+|---|---|
+| on | lit |
+| a round running | the flame stirs and the glass brightens; still under reduced motion |
+| paused | dim, the flame faint |
+| stopped | out |
+| ended well | out, with the tick |
+| needs you, trouble | not the lantern's to say: the needs-you and failed marks stand in its place |
 
-**Clay art prompt (for when it is chosen; not generated here):**
+False ideas named by the readers, and what was done: "dark means broken" (an ended one always carries the tick
+or its word), "a light means online" (the words carry health), "a drop of oil" (the flame has two tongues). The
+Auto place's own mark goes out when no Auto is on.
 
-> A small clay lantern in the Pebble style of the Ducter app: soft matte polymer clay, hand-pressed, rounded
-> edges, warm beige body with a dark brown cap and handle loop, a frosted glass panel, a tiny orange flame
-> inside glowing softly onto the glass. Three-quarter front view, centred, plain transparent background, soft
-> top-left studio light, a gentle contact shadow, no text. Five matching variants with identical framing: lit
-> (warm glow), lit brighter (a round just did something: a slightly larger halo), dim (paused: the flame small,
-> the glass cooler), out with a small green clay tick token resting at its base (done), out (stopped: no
-> flame, the glass clear). 512 × 512, also legible at 40 px.
+Art: `design/art/assets/alpha/auto_lamp.png` (its prompt beside it in `prompts/`), split into body, glass glow and
+flame by `design/art/assets/tools/lamp-layers.py`, so the states and the motion are drawn from one render.
 
 ## 9. The prototype
 

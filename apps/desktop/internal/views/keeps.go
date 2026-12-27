@@ -2,6 +2,7 @@ package views
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 	"github.com/wey-gu/ducter/apps/desktop/internal/store"
+	"github.com/wey-gu/ducter/apps/desktop/internal/theme"
 )
 
 // D511: Auto (design/standing-work.md §6), as the web's
@@ -151,55 +153,64 @@ func (a *App) keepOfTask(id string) string {
 	return ""
 }
 
-// keepMark is the mark (§8): a lantern, lit while on, dim when paused, out
-// with a tick when done, out when stopped. A flat placeholder until the clay
-// art is rated: the one place a Keep's mark is drawn, so the art (or the
-// track) takes its place here alone.
+// lampBox is where the flame stands in the lantern's square art: its middle and its foot (the web's
+// transform-origin).
+const lampX, lampFoot = 0.529, 0.793
+
+// keepMark is an Auto's mark (§8, D1185): a clay lantern, a light left on while someone looks after
+// something for you. Lit on duty, dim when paused, out with a tick when done, out when stopped. Three
+// layers of one picture, so every state is the same lantern; a change of life fades from one to the
+// other. The one place it is drawn; the web's KeepMark.
 func (a *App) keepMark(c *ui.Context, key, life string, size float32) {
+	a.keepMarkIn(c, key, life, size, false)
+}
+
+// keepMarkIn is keepMark with a round under way (busy): its flame is alive.
+func (a *App) keepMarkIn(c *ui.Context, key, life string, size float32, busy bool) {
 	t := a.T
-	out := life == "done" || life == "stopped"
-	glow := float32(0)
+	glow, flame := float32(0), float32(0)
 	switch life {
 	case "on":
-		glow = 1
+		glow, flame = 1, 1
 	case "paused":
-		glow = 0.32
+		glow, flame = 0.22, 0.45
 	}
-	ui.Box(c.Key("kmark:"+key)).Size(size, size).Shrink(0).AccessHidden(true).Draw(func(p *ui.Painter, r ui.Rect) {
-		s := size / 40
-		x := func(v float32) float32 { return r.X + v*s }
-		y := func(v float32) float32 { return r.Y + v*s }
-		var h ui.Path
-		h.MoveTo(x(15), y(7.5)).CubeTo(x(15), y(4.7), x(17.2), y(2.5), x(20), y(2.5)).CubeTo(x(22.8), y(2.5), x(25), y(4.7), x(25), y(7.5))
-		p.StrokePath(&h, 2*s, t.InkMuted)
-		var cp ui.Path
-		cp.MoveTo(x(12.5), y(12)).LineTo(x(27.5), y(12)).LineTo(x(25.5), y(8)).LineTo(x(14.5), y(8)).Close()
-		p.FillPath(&cp, t.InkSoft)
-		body := ui.Rect{X: x(11), Y: y(12), W: 18 * s, H: 21 * s}
-		fill := t.Waiting.Surface
-		if out {
-			fill = t.SurfaceSunken
+	phase := phaseOf("lamp:" + key)
+	b := ui.Box(c.Key("kmark:"+key)).Size(size, size).Shrink(0).AccessHidden(true)
+	glow = b.Animate("glow", glow, 400*time.Millisecond)
+	flame = b.Animate("flame", flame, 400*time.Millisecond)
+	b.Draw(func(p *ui.Painter, r ui.Rect) {
+		layer := func(name string, by float32) {
+			if by > 0.01 {
+				if bmp := theme.Clay(name); bmp != nil {
+					p.ImageRegion(bmp, ui.Rect{}, r, ui.ImageOptions{Tint: ui.RGBA(255, 255, 255, 255).Alpha(by)})
+				}
+			}
 		}
-		p.Fill(body, fill, 5*s)
-		p.Stroke(body, t.InkSoft, 5*s, 2*s)
-		if glow > 0 {
-			p.FillPath(oval(x(20), y(23), 8*s, 8*s), t.Waiting.Dot.Alpha(glow*0.55))
+		layer("auto_off", 1)
+		layer("auto_glow", glow)
+		if busy && life == "on" && !p.Preferences().ReduceMotion {
+			w := float32(math.Sin(2 * math.Pi * cycle(p.Now(), 1200*time.Millisecond, phase)))
+			sway := float32(math.Sin(2 * math.Pi * cycle(p.Now(), 2400*time.Millisecond, phase)))
+			// The flame stands behind the window: however it leaps, it never crosses the cap.
+			var win ui.Path
+			win.MoveTo(r.X, r.Y+r.H*0.414).LineTo(r.X+r.W, r.Y+r.H*0.414).LineTo(r.X+r.W, r.Y+r.H).LineTo(r.X, r.Y+r.H).Close()
+			p.ClipPath(&win, func() {
+				p.Transform(ui.Scaling(1-0.045*w, 1+0.06*w).Then(ui.Rotation(2.5*sway)), r.X+r.W*lampX, r.Y+r.H*lampFoot, func() { layer("auto_flame", flame) })
+			})
+			idleFrame(p)
+		} else {
+			layer("auto_flame", flame)
 		}
-		var fl ui.Path
-		fl.MoveTo(x(17.5), y(25.5)).CubeTo(x(17.5), y(22.5), x(20), y(21.5), x(20), y(18.5)).CubeTo(x(21.6), y(20.5), x(22.5), y(22.1), x(22.5), y(24.5)).
-			CubeTo(x(22.5), y(26), x(21.4), y(27), x(20), y(27)).CubeTo(x(18.6), y(27), x(17.5), y(26.6), x(17.5), y(25.5)).Close()
-		switch {
-		case out:
-			p.FillPath(&fl, t.Faint.Alpha(0.5))
-		case glow > 0:
-			p.FillPath(&fl, t.Accent.Alpha(glow))
-		}
-		p.Fill(ui.Rect{X: x(10), Y: y(31.5), W: 20 * s, H: 3 * s}, t.InkSoft, 1.5*s)
 		if life == "done" {
-			p.FillPath(oval(x(31), y(31), 7*s, 7*s), t.Done.Dot)
+			d := max(size*0.44, 11)
+			q := d / 16
+			ox, oy := r.X+r.W*1.04-d, r.Y+r.H*1.02-d
+			p.FillPath(oval(ox+8*q, oy+8*q, 8*q, 8*q), t.Surface)
+			p.FillPath(oval(ox+8*q, oy+8*q, 6*q, 6*q), t.Done.Dot)
 			var tk ui.Path
-			tk.MoveTo(x(27.8), y(31.2)).LineTo(x(30), y(33.3)).LineTo(x(34), y(29))
-			p.StrokePath(&tk, 2*s, t.Done.Ink)
+			tk.MoveTo(ox+4.8*q, oy+8.2*q).LineTo(ox+7*q, oy+10.3*q).LineTo(ox+11*q, oy+6*q)
+			p.StrokePath(&tk, 2*q, t.Done.Ink)
 		}
 	})
 }
@@ -506,7 +517,7 @@ func (a *App) keepCard(c *ui.Context, key string, w float32, body func()) {
 func (a *App) keepMain(c *ui.Context, k *protocol.KeepPage, w float32) {
 	t := a.T
 	ui.Row(c.Key("ph")).Gap(18).AlignItems(ui.Start).Margin(0, 0, 12, 0).Children(func() {
-		a.keepMark(c, "page", k.Life, 64)
+		a.keepMarkIn(c, "page", k.Life, 64, k.Running)
 		ui.Column(c.Key("tx")).Gap(2).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 			kick := a.L.T("keep.kicker", a.ownerName(k.Persona))
 			if !k.IsAuto() {

@@ -138,7 +138,7 @@ import { PinsSheet, PinStrip } from "./pins.tsx";
 import { ConvFindSheet } from "./conv-find.tsx";
 import { AppCardView, AppRefGlyph, appNameNow, AppSheet, openApp, openShelf, ShelfCard } from "./apps.tsx";
 import { FollowStrip } from "./auto-roster.tsx";
-import { K, KeepMark, KeepReceipt, keepUp, openKeep } from "./keep.tsx";
+import { AutoPlaceMark, K, KeepReceipt, keepUp, openKeep } from "./keep.tsx";
 import { AppsShelf, PinnedApps } from "./apps-shelf.tsx";
 import { PileSheet } from "./pile.tsx";
 import { HandSheet, PlanCard, ReviewSheet, SetCard } from "./handover.tsx";
@@ -2519,7 +2519,7 @@ export function Places({ here, onHand = true }: { here?: "devices" | "onhand" | 
           ...update,
           ...(onHand || here === "onhand" ? [{ key: "onhand", label: t("nav.onhand"), glyph: <OnHandMark />, on: here === "onhand" && !K.open, go: () => A.goTasks() }] : []),
           // D1154: with no sidebar to hold it, Auto is a place here too, never only at the foot of All tasks.
-          { key: "auto", label: t("keep.section"), glyph: <KeepMark life="on" size={20} />, on: here === "onhand" && !!K.open, go: () => A.openPast?.("", "ongoing") },
+          { key: "auto", label: t("keep.section"), glyph: <AutoPlaceMark />, on: here === "onhand" && !!K.open, go: () => A.openPast?.("", "ongoing") },
           { key: "apps", label: t("apps.place"), glyph: <AppsMark />, on: here === "apps", go: () => openShelf() },
           { key: "devices", label: t("nav.devices"), glyph: <DevicesMark />, on: here === "devices", go: () => A.openSettings("devices") },
           { key: "settings", label: t("nav.settings"), glyph: <Gear />, on: here === "settings", go: () => A.openSettings() },

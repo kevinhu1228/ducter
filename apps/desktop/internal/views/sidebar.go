@@ -587,7 +587,7 @@ func (a *App) sidebarTop(c *ui.Context, b store.Board) {
 			a.goAllTasks()
 		}
 		// Always there, so its page is found with none on it too (D1153); its number is how many are on duty.
-		if a.sidebarPlace(c, sbAuto, a.L.T("keep.section"), a.ongoingCount(), "", func(ui.Color) { a.keepMark(c, "auto", "on", 20) }) {
+		if a.sidebarPlace(c, sbAuto, a.L.T("keep.section"), a.ongoingCount(), "", func(ui.Color) { a.keepMark(c, "auto", a.autoPlaceLife(), 20) }) {
 			a.OpenOngoing()
 		}
 	})
@@ -1858,4 +1858,12 @@ func (a *App) sbEsc() bool {
 	a.oh.groupRename, a.oh.groupDraft = "", ""
 	sb.focusFor = ""
 	return true
+}
+
+// autoPlaceLife is the lantern of Auto's own place: lit while any Auto is on duty, out when none is.
+func (a *App) autoPlaceLife() string {
+	if a.beforeAutos() || a.ongoingCount() > 0 {
+		return "on"
+	}
+	return "stopped"
 }

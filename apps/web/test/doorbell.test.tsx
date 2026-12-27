@@ -263,8 +263,9 @@ describe("D621: the doorbell on a Keep's page", () => {
   test("a ring's round shows the caller's label as text, never as markup", async () => {
     const { root, done } = await draw(page());
     expect(root.textContent).toContain("门铃：「<img src=x onerror=alert(1)>」");
-    // The label never became an element or an attribute: no img, no onerror anywhere.
-    expect(root.all().some((e) => e.localName === "img")).toBe(false);
+    // The label never became an element or an attribute: the only pictures are the Auto's own lantern (D1185), and no onerror anywhere.
+    const srcs = root.all().filter((e) => e.localName === "img").map((e) => e.attrs.src ?? String((e as unknown as { src?: unknown }).src));
+    expect(srcs.filter((x) => !/^app\/art\/auto_(off|glow|flame)\.webp$/.test(x))).toEqual([]);
     expect(root.all().some((e) => Object.keys(e.attrs).some((a) => a.startsWith("on")))).toBe(false);
     done();
   });

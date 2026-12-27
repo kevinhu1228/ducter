@@ -93,6 +93,10 @@ import waitPr from "../../../apps/web/static/art/wait_pr.webp" with { type: "fil
 import waitCi from "../../../apps/web/static/art/wait_ci.webp" with { type: "file" };
 import waitMail from "../../../apps/web/static/art/wait_mail.webp" with { type: "file" };
 import waitClock from "../../../apps/web/static/art/wait_clock.webp" with { type: "file" };
+// D1185: an Auto's lantern, in layers.
+import autoOff from "../../../apps/web/static/art/auto_off.webp" with { type: "file" };
+import autoGlow from "../../../apps/web/static/art/auto_glow.webp" with { type: "file" };
+import autoFlame from "../../../apps/web/static/art/auto_flame.webp" with { type: "file" };
 import waitFile from "../../../apps/web/static/art/wait_file.webp" with { type: "file" };
 // D115 (legible): the goal's lights for a keep-going loop; the routine's calendar.
 import goalLightOn from "../../../apps/web/static/art/goal_light_on.webp" with { type: "file" };
@@ -200,6 +204,9 @@ const ASSETS: Record<string, [string, string]> = {
   "art/wait_ci.webp": [waitCi, "image/webp"],
   "art/wait_mail.webp": [waitMail, "image/webp"],
   "art/wait_clock.webp": [waitClock, "image/webp"],
+  "art/auto_off.webp": [autoOff, "image/webp"],
+  "art/auto_glow.webp": [autoGlow, "image/webp"],
+  "art/auto_flame.webp": [autoFlame, "image/webp"],
   "art/wait_file.webp": [waitFile, "image/webp"],
   "art/goal_light_on.webp": [goalLightOn, "image/webp"],
   "art/goal_light_off.webp": [goalLightOff, "image/webp"],
