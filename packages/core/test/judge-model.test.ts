@@ -59,3 +59,51 @@ test("the judge runs on each harness's registered cheap model, else the brain's 
   expect(judgeModel("pi", undefined)).toBeUndefined();
   for (const h of HARNESS_IDS) if (HARNESSES[h].cheapModel) expect(judgeModel(h, "x")).toBe(HARNESSES[h].cheapModel!);
 });
+
+// D1200: the read a person waits on has its session opened ahead; each question still has one of its own.
+test("a session opened ahead takes the next question, once; one that died, or another model's, is not used", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ducter-ready-"));
+  try {
+    const opened: { model?: string; sent: number; closed: number; dead: boolean }[] = [];
+    let model = "a";
+    const port = {
+      async start(spec: SessionSpec) {
+        const s = { model: spec.model, sent: 0, closed: 0, dead: false };
+        opened.push(s);
+        return {
+          id: "s",
+          canSteer: false,
+          busy: () => false,
+          send: async () => void s.sent++,
+          interrupt: async () => {},
+          close: async () => void s.closed++,
+          async *events() {
+            while (!s.sent && !s.dead) await Promise.resolve();
+            if (!s.dead) yield { role: "assistant", text: `from ${opened.indexOf(s) + 1}`, turnEnd: true } as HarnessEvent;
+          },
+        };
+      },
+      available: async () => [],
+    } as unknown as HarnessPort;
+    const ask = createHarnessAsk({ harness: () => port, pick: () => ({ harness: "codex", model }), dataDir: dir, cheap: false });
+    ask.ready();
+    ask.ready(); // asked for twice: still one
+    expect(opened).toHaveLength(1);
+    expect((await ask("q")).text).toBe("from 1");
+    expect((await ask("q")).text).toBe("from 2"); // none waiting: as before
+    ask.ready();
+    opened[2]!.dead = true;
+    expect((await ask("q")).text).toBe("from 4");
+    ask.ready();
+    model = "b";
+    expect((await ask("q")).text).toBe("from 6");
+    expect(opened.map((s) => s.model)).toEqual(["a", "a", "a", "a", "a", "b"]);
+    ask.ready();
+    ask.rest();
+    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(opened.every((s) => s.closed === 1)).toBe(true); // nothing left open
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

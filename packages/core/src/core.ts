@@ -70,7 +70,8 @@ import { registerCoreTools } from "./tools.ts";
 import { countdownAsk, countdownMinutes } from "./ask-countdown.ts";
 import type { Waiters } from "./waiters.ts";
 import { createWork, type Work } from "./work.ts";
-import { createHarnessAsk, createHarnessJudge, judgeModel, type LookUsed } from "./judge.ts";
+import { WORK_SYSTEM } from "./straight-read.ts";
+import { createHarnessAsk, createHarnessJudge, judgeModel, type HarnessAsk, type LookUsed } from "./judge.ts";
 import { appTaskRows } from "./app-tasks.ts";
 import { createAppReads } from "./app-reads.ts";
 import { createSkillAutos } from "./skill-autos.ts";
@@ -905,10 +906,13 @@ export function startCore(opts: CoreOptions = {}): Core {
   // agent on its cheapest model by default (tool-less, its own folder, once the runner is up); Jev
   // only when offered, switched on and given the person's own key. Every read is logged
   // (`decide_read`, the looks stream), never with the words. Under test only a passed backend reads.
+  // D1200: the person waits on this one, so its session is opened ahead (`readyToRead`, below).
+  let workAsk: HarnessAsk | undefined;
   const decideModel = modelBackend(
-    (door, system) => createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => brainInUse(), dataDir, cheap: true, dir: door === "door" ? "channel-door" : door === "answer" ? "thread-answer" : door === "route" ? "route-read" : "mention-read", timeoutMs: DECIDE_TIMEOUT_MS, system }),
+    (door, system) => door === "work" ? workReader() : createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => brainInUse(), dataDir, cheap: true, dir: door === "door" ? "channel-door" : door === "answer" ? "thread-answer" : door === "route" ? "route-read" : "mention-read", timeoutMs: DECIDE_TIMEOUT_MS, system }),
     () => judgeModel(brainInUse().harness, brainInUse().model),
   );
+  const workReader = () => (workAsk ??= createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => brainInUse(), dataDir, cheap: true, dir: "work-read", timeoutMs: DECIDE_TIMEOUT_MS, system: WORK_SYSTEM }));
   const decideJev = jevBackend(createJev({ key: () => settings.jevKey(), ...(process.env.DUCTER_JEV_MODEL ? { model: process.env.DUCTER_JEV_MODEL } : {}) }));
   const decideGemini = geminiDecisionBackend(
     createGeminiDecision({
@@ -1880,6 +1884,15 @@ export function startCore(opts: CoreOptions = {}): Core {
     now: () => clock.now(),
   });
   log.subscribe((e) => straight.onEvent(e));
+  // D1200: the person is here (an app came up, they read or said something) and what they say next is read
+  // first for whose it is: that read's session is opened now, not when they wait for it.
+  const readyToRead = () => {
+    if (process.env.NODE_ENV === "test" || opts.decide || !runner || settings.decideBackend() !== "model") return;
+    if (straight.expects()) workReader().ready();
+  };
+  log.subscribe((e) => {
+    if (e.kind === "read_receipt" || (e.kind === "decide_read" && (e.body as Bodies["decide_read"]).door === "work")) setTimeout(readyToRead, 0);
+  });
   // D653 (research/244 rules 1 and 8): one living card per subject, and who speaks. The card
   // is kept before the wake below decides, so a repeated done/progress only revises it.
   let handoffsForSubjects: ReturnType<typeof createHandoffs> | undefined;
@@ -3960,6 +3973,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   // D1159: Merge on a task's open PR, and the merges that wait until they can.
   const prMerges = createPrMerges({ log, tasks, clock, gh: opts.prMergeGh ?? (process.env.NODE_ENV === "test" ? { run: async () => ({ code: 127, out: "", err: "", missing: true as const }) } : {}), link: (dev) => workersRef?.link(dev) });
   const ws = createWsHandler({
+    opened: () => readyToRead(),
     prMerges,
     standIn: { undo: (id) => api.standIn?.undo(id) ?? { ok: false as const, error: "answers for you are not available" }, kinds: () => api.standIn?.kinds() ?? [], prepared: () => api.standIn?.prepared() ?? [], move: (kind, dir) => api.standIn?.move(kind, dir) ?? { ok: false as const, error: "answers for you are not available" } },
     home: {
@@ -5446,6 +5460,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       ws.broadcast({ t: "going_away", why: "restart" });
     },
     async stop() {
+      workAsk?.rest();
       clearTimeout(goingFirst);
       clearTimeout(pastSoon);
       pastWarm?.();

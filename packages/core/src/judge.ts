@@ -6,7 +6,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { GoalPart, HarnessId, TurnTokens, Usage } from "@ducter/protocol";
 import { HARNESSES } from "@ducter/protocol/src/harnesses.ts";
-import type { HarnessPort } from "@ducter/protocol/src/internal.ts";
+import type { HarnessPort, HarnessSession } from "@ducter/protocol/src/internal.ts";
 import type { Judge, Verdict } from "./waiters.ts";
 
 /**
@@ -128,20 +128,33 @@ export function parseVerdict(text: string, had?: GoalPart[]): Verdict {
   return { met: j.met, reason: typeof j.reason === "string" ? j.reason.slice(0, 120) : "", ...(progress ? { progress } : {}), ...(left !== undefined ? { left } : {}), ...(left !== undefined && done !== undefined ? { done } : {}), ...(parts ? { parts } : {}), ...(j.asks === true ? { asks: true } : {}) };
 }
 
+export interface HarnessAsk {
+  (prompt: string): Promise<{ text: string; tokens: number }>;
+  /**
+   * D1200: somebody may soon wait on the next question: open its session now and keep it, unasked, until
+   * the question comes or `KEPT_MS` pass. Each question still has a session of its own.
+   */
+  ready(): void;
+  /** Lets a kept session go. */
+  rest(): void;
+}
+/** How long a session opened ahead waits for its question. */
+export const KEPT_MS = 15 * 60_000;
+
 /**
  * One short, tool-less turn on a harness: the prompt in, its text and token count out. cheap: the
  * harness's smallest capable model (triage, D165 stage 2); else the model the partner thinks with
  * (the bar, stage 3).
  */
-export function createHarnessAsk(opts: { harness: () => HarnessPort | undefined; pick: () => { harness: HarnessId; model?: string }; dataDir: string; cheap: boolean; dir?: string; timeoutMs?: number; system?: string; onUsed?: LookUsed }): (prompt: string) => Promise<{ text: string; tokens: number }> {
+export function createHarnessAsk(opts: { harness: () => HarnessPort | undefined; pick: () => { harness: HarnessId; model?: string }; dataDir: string; cheap: boolean; dir?: string; timeoutMs?: number; system?: string; onUsed?: LookUsed }): HarnessAsk {
   const cwd = join(opts.dataDir, opts.dir ?? "judge");
-  return async (prompt) => {
-    const port = opts.harness();
-    if (!port) throw new Error("no AI agent to ask yet");
-    mkdirSync(cwd, { recursive: true, mode: 0o700 });
+  const who = () => {
     const { harness, model } = opts.pick();
-    const use = opts.cheap ? judgeModel(harness, model) : model;
-    const session = await port.start({
+    return { harness, use: opts.cheap ? judgeModel(harness, model) : model };
+  };
+  const open = (port: HarnessPort, { harness, use }: ReturnType<typeof who>) => {
+    mkdirSync(cwd, { recursive: true, mode: 0o700 });
+    return port.start({
       harness,
       ...(use ? { model: use } : {}),
       cwd,
@@ -153,10 +166,36 @@ export function createHarnessAsk(opts: { harness: () => HarnessPort | undefined;
       noTools: true,
       disallowedTools: TOOLS_OFF,
     });
+  };
+  let kept: { key: string; session: Promise<HarnessSession>; timer: ReturnType<typeof setTimeout> } | undefined;
+  const keyOf = (w: ReturnType<typeof who>) => `${w.harness}\n${w.use ?? ""}`;
+  const take = () => {
+    const k = kept;
+    kept = undefined;
+    if (k) clearTimeout(k.timer);
+    return k;
+  };
+  const letGo = (k: typeof kept) => void k?.session.then((s) => s.close()).catch(() => {});
+
+  const ask = async (prompt: string) => {
+    const port = opts.harness();
+    if (!port) throw new Error("no AI agent to ask yet");
+    const w = who();
+    const k = take();
+    if (k?.key === keyOf(w)) {
+      // One that died while it waited says nothing: the question goes to a new one.
+      const got = await k.session.then((s) => turn(s, w, prompt)).catch(() => undefined);
+      if (got && (got.text.trim() || got.cut)) return got;
+    } else letGo(k);
+    return turn(await open(port, w), w, prompt);
+  };
+
+  async function turn(session: HarnessSession, { harness, use }: ReturnType<typeof who>, prompt: string): Promise<{ text: string; tokens: number; cut?: true }> {
     let text = "";
     let tokens = 0;
     let used: Usage | undefined;
-    const timer = setTimeout(() => void session.interrupt().catch(() => {}), opts.timeoutMs ?? 90_000);
+    let cut = false;
+    const timer = setTimeout(() => ((cut = true), void session.interrupt().catch(() => {})), opts.timeoutMs ?? 90_000);
     try {
       const reading = (async () => {
         for await (const ev of session.events()) {
@@ -184,8 +223,25 @@ export function createHarnessAsk(opts: { harness: () => HarnessPort | undefined;
       }
     }
     // No count from the harness: a rough one (4 characters a token) so the budget still moves.
-    return { text, tokens: tokens || Math.ceil((prompt.length + text.length) / 4) };
-  };
+    return { text, tokens: tokens || Math.ceil((prompt.length + text.length) / 4), ...(cut ? { cut: true as const } : {}) };
+  }
+
+  return Object.assign(ask, {
+    ready() {
+      const port = opts.harness();
+      if (!port) return;
+      const w = who();
+      const had = take();
+      const key = keyOf(w);
+      if (had && had.key !== key) letGo(had);
+      const session = had?.key === key ? had.session : open(port, w);
+      const k = { key, session, timer: setTimeout(() => kept === k && letGo(take()), KEPT_MS) };
+      (k.timer as { unref?: () => void }).unref?.();
+      kept = k;
+      session.catch(() => kept === k && take());
+    },
+    rest: () => letGo(take()),
+  });
 }
 
 /** D591: told what one of Ducter's own looks used (core logs it as `look_used`). */

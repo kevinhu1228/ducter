@@ -13,8 +13,8 @@ line.
 
 - [ ] **Count a week after it is out** (about 2027-01-05, on the author's server): how long until a task has the words and until
   its first words, how many were moved by hand, how many went to the partner, and answers that say nothing.
-- [ ] **The read's wait before the partner's turn** (2–4 s, 9 at most). Trigger: it is felt, or the count shows most messages are
-  the partner's: keep a warm reader, or start the partner's turn at once and let it act only after the read.
+- [ ] **The read's wait, after D1200** (about 2027-01-05, the author's server): `decide_read`'s `ms` for the door `work`, against 2.5 to
+  4.8 s before. Still felt: start the partner's turn at once and let it act only after the read.
 - [ ] **Count D1198 two weeks after 0.1.317** (about 2027-01-12, the author's server, counts only): how many tasks opened after a
   message hold it whole (0 of 24 before), how many have a note and its length, and how many notes hold a limit.
 
