@@ -10,7 +10,7 @@ that looked like separate faults have one shape: Ducter keeps the *tasks* well a
 
 | Gap | What there is today | What it did |
 |---|---|---|
-| **What is wanted is a message, never a state** | The opening brief, an Auto's words, one round's ask, a goal's condition and parts, a routine's brief, a hand-off's note: each its own copy, read by different places | A correction lasted one round. 121 tasks: 39 were compacted, 474 times; 379 of those started again from the opening brief, and 32 tasks had been told more by then |
+| **What is wanted is a message, never a state** | The opening brief, an Auto's words, one round's ask, a goal's condition and parts, a routine's brief, a hand-off's note: each its own copy, read by different places | A correction lasted one round. 121 tasks: 39 were compacted, 474 times; 379 of those started again from the opening brief, in up to 32 tasks that had been written to since they opened (Ducter's own wakes are counted too, so an upper bound) |
 | **The work has no identity** | A task has one, an Auto has one, a group has one; six tasks on one app were six strangers | They carried four different goal records, and two carried none. Files, versions and findings crossed by asking the person |
 | **The worker marks its own work** | The goal's judge reads the task's report against one sentence | 72 of 80 tries "better" while the thing complained of stayed |
 | **The person is asked for permission, not for direction** | Every card is a gate a step ran into | 25 cards on this work: 24 for files, sign-ins, a push or a place to test. The first to put the direction before the author came after they asked for it, on day three |
