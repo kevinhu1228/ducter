@@ -63,7 +63,7 @@ export function validBranch(s: unknown): string | undefined {
 export function fallbackBranch(taskId: string, number?: string): string {
   const n = validNumber(number);
   if (n) return `ducter/${n}`;
-  const id = taskId.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 12) || "x";
+  const id = taskId.toLowerCase().replace(/[^a-z0-9-]+/g, "").replace(/^-+|-+$/g, "").slice(0, 32) || "x";
   return `ducter/task-${id}`;
 }
 

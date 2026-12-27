@@ -1,6 +1,6 @@
 // @ducter/runner: HarnessPort over OAR, task places (worktrees), task sessions, event normalization.
 export { keepAwake } from "./awake.ts";
-export { createRunner, shortId, slashOf, type Slash } from "./runner.ts";
+export { createRunner, slashOf, type Slash } from "./runner.ts";
 export type { RunnerExt, RunnerOptions } from "./runner.ts";
 export { createOarHarnessPort } from "./oar.ts";
 export { startLoginEnv, rereadLoginEnv, currentLoginEnv } from "./login-env.ts";

@@ -157,6 +157,10 @@ first; still no room, and the card says the disk is full.
 A build folder written to within the last hour is somebody's running build and stays; the next
 sweep looks again. Next.js's `.next` counts as a build folder.
 
+**Left on another computer (D1196).** A task that moved is asked about only where it is now, so the look at sizes
+(four times a day, and when a disk runs low) also clears what a task built on a computer it has left, once nothing
+was written there for six hours. Its files stay.
+
 ## A task's own copies (D1140)
 
 A task clones into its scratch, and makes worktrees of those clones, for a build, a comparison or a
@@ -186,7 +190,7 @@ its own.**
 container mounts; one another copy leans on (borrowed objects, a worktree hanging on it), until that one is gone; one git
 is halfway through something in; one with over 200 MB of files git doesn't have; one with files marked so status hides
 them; one with a repository inside that isn't a plain submodule (its files and commit as the copy's own history
-names them, nothing more); one git can't read. A computer that can't say what is in use (Windows) keeps all of them.
+names them, nothing more, cloned by git or by hand, and that commit on its remote or given by the address in `.gitmodules`, D1196); one git can't read. A computer that can't say what is in use (Windows) keeps all of them.
 Everything is read again right before a copy goes, and a save that can't be checked keeps it.
 
 **Saved work** is `<data>/saved-work`: one bare repository per computer, so ten copies of a project cost one, with

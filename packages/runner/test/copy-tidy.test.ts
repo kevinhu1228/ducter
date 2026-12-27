@@ -134,6 +134,41 @@ test("a submodule as its copy names it goes with it; work inside one keeps the c
   expect(r.kept.cant_tell).toBe(2);
 });
 
+test("a submodule cloned by hand at the commit its copy names goes with it; a commit only here, or another one, keeps it (D1196)", async () => {
+  const lib = join(d, "lib");
+  mkdirSync(lib);
+  g(lib, "init", "-q", "-b", "main");
+  writeFileSync(join(lib, "l.txt"), "lib\n");
+  g(lib, "add", ".");
+  g(lib, "commit", "-qm", "lib");
+  const seed = join(d, "seed");
+  g(seed, "submodule", "--quiet", "add", lib, "forks/lib");
+  g(seed, "commit", "-qm", "with lib");
+  g(seed, "push", "-q", origin, "main");
+  const byHand = (name: string) => {
+    const c = clone("t9", name);
+    g(c, "clone", "-q", lib, "forks/lib");
+    return { c, inner: join(c, "forks/lib") };
+  };
+  const same = byHand("same");
+  const named = byHand("named"); // a commit made here, and named by a commit of the copy's own
+  g(named.inner, "commit", "-q", "--allow-empty", "-m", "only here");
+  g(named.c, "add", "forks/lib");
+  g(named.c, "commit", "-qm", "names it");
+  const other = byHand("other");
+  g(other.inner, "commit", "-q", "--allow-empty", "-m", "moved on");
+  const branch = byHand("branch");
+  g(branch.inner, "switch", "-qc", "side");
+  g(branch.inner, "commit", "-q", "--allow-empty", "-m", "on a side branch");
+  g(branch.inner, "switch", "-q", "main");
+  const stray = clone("t9", "stray"); // no place the copy names
+  g(stray, "clone", "-q", lib, "elsewhere");
+  const r = await go(100);
+  expect(r.gone.map((c) => c.path)).toEqual([same.c]);
+  expect(r.kept.cant_tell).toBe(4);
+  expect([named, other, branch].every((x) => existsSync(x.inner))).toBe(true);
+});
+
 test("a copy another leans on stays while that one does, and goes with it", async () => {
   const main = clone("t1", "main");
   const tree = join(data, "scratch/t1/tree");

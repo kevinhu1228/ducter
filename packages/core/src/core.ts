@@ -147,6 +147,7 @@ import { createMemGlance } from "./mem-glance.ts";
 import { createMemCheck } from "./mem-check.ts";
 import { createMemHealth } from "./mem-health.ts";
 import { scrub as scrubMem } from "./worker-mem.ts";
+import { nameTasks } from "./named.ts";
 import { realMemUpdateSys, runMemPluginUpdate } from "./mem-plugin-update.ts";
 import { createMemRelay, homeClaudeMemPlugin, readMemCredential, recordsFolderOf } from "./mem-relay.ts";
 import { createWorkingMemory } from "./working-memory.ts";
@@ -1972,7 +1973,15 @@ export function startCore(opts: CoreOptions = {}): Core {
   const deviceSignIn = createDeviceSignIn({ log, mcp, decisions, tasks, look: (spec, taskId) => work.look(spec, taskId), ...(opts.keyWaitMs !== undefined ? { waitMs: () => opts.keyWaitMs! } : {}), ...(opts.deviceCheckMs !== undefined ? { everyMs: opts.deviceCheckMs } : {}) });
   {
     const append = log.append.bind(log);
-    log.append = ((input: Parameters<typeof log.append>[0]) => append({ ...input, body: keys.scrub(input.body) })) as typeof log.append;
+    const named = (t: string) => nameTasks(t, (id) => tasks.get(id)?.title);
+    // D1197: words a person reads call a task by its title, wherever they are shown (a chat app too).
+    const shown: Partial<Record<keyof Bodies, string>> = { ai_msg: "text", report: "summary", decision: "question" };
+    const inWords = (kind: keyof Bodies, body: object): object => {
+      const f = shown[kind];
+      const v = f && (body as Record<string, unknown>)[f];
+      return f && typeof v === "string" ? { ...body, [f]: named(v) } : body;
+    };
+    log.append = ((input: Parameters<typeof log.append>[0]) => append({ ...input, body: keys.scrub(inWords(input.kind, input.body)) } as typeof input)) as typeof log.append;
   }
   // D436: the media store is made further down; the browser keeps the checkout picture through this.
   const mediaRef: { store?: ReturnType<typeof createMediaStore> } = {};

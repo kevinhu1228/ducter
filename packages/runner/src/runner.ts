@@ -11,6 +11,7 @@ import { compositeHarnessPort, type AcpAgentsPort } from "./acp-harness.ts";
 import type { AcpPermission } from "@ducter/protocol/src/acp.ts";
 import { autoFreshClone, cwdOf, expandHome, moveProblem, startProblem, type Provisioned, type ResolvedPlace } from "./places.ts";
 import { warmWords } from "./warm-copy.ts";
+import { wordId } from "./word-id.ts";
 import { keepAwake } from "./awake.ts";
 import { RESUME_OPEN_MS, slowOpen } from "./open-wait.ts";
 import { TIDY_DROPPED_MS, TIDY_FINISHED_MS, copyVerdict, taskVerdict, type CopyFacts, type TaskTidyFacts, type TidyPlan, type TidyRow, type TidyVerdict, type TidyWhy, type TidyWindows } from "@ducter/protocol/src/tidy.ts";
@@ -664,12 +665,6 @@ const REPORT_ATTENTION: Record<Bodies["report"]["state"], Attention> = {
   failed: "failed",
 };
 
-export function shortId(): string {
-  // 8 chars of base32-ish lowercase; collision-safe enough for one persona's task list.
-  const alphabet = "abcdefghijkmnpqrstuvwxyz23456789";
-  return Array.from(randomBytes(8), (b) => alphabet[b % alphabet.length]).join("");
-}
-
 /**
  * #371: a repo's path carried to another computer when its origin isn't known: the home folder as
  * ~ (macOS, Linux and Windows homes alike), with / between its parts.
@@ -707,7 +702,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   // D151: a server's browser places run on Ducter's own browser, held by core.
   const browserOpts: BrowserOptions = { ...opts.browser, ...(opts.browser?.ducter ?? core.browser ? { ducter: opts.browser?.ducter ?? core.browser } : {}) };
   const now = opts.now ?? (() => new Date());
-  const newId = opts.newId ?? shortId;
+  const newId = opts.newId ?? (() => wordId((id) => !!core.tasks.get(id)));
   const tasks = new Map<string, TaskRt>();
   // D778 (fencing): a call from a session the task moved on from (another agent or computer
   // took it: a worker back with the session it had, a closing process's last report) is refused,
@@ -3890,7 +3885,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
    * its big files three days old, in no report of its, are counted in the home's log, and nothing is removed yet.
    */
   async function sweepSizes(only?: string) {
-    const at = new Map<string, PlaceOps>();
+    const at = new Map<string, PlaceOps>([["local", localOps]]);
     for (const t of tasks.values()) at.set(t.ops.device?.id ?? "local", t.ops);
     for (const [id, ops] of at) {
       if ((only !== undefined && id !== only) || (ops.device && !ops.device.online())) continue;
@@ -3904,7 +3899,13 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
       for (const s of list) {
         const t = tasks.get(s.task);
         const card = core.tasks.get(s.task);
-        if (!t || !card || (t.ops.device?.id ?? "local") !== id) continue;
+        if (!t || !card) continue;
+        // D1196: it works on another computer now. What it built here is nobody's: no sweep of the task's own reaches it.
+        if ((t.ops.device?.id ?? "local") !== id) {
+          const gone = await ops.scratchTidy(s.task, undefined, SCRATCH_IDLE_MS).catch(() => undefined);
+          if (gone?.removed.length) console.warn(`[tidy] ${s.task}: ${gone.removed.length} build folders it left on ${on} went (${Math.round(gone.bytes / 1048576)} MB)`);
+          continue;
+        }
         if (!ENDED.includes(card.attention)) {
           if (s.bytes < min || s.bytes < (scratchTold.get(s.task) ?? 0) * 1.5) continue;
           scratchTold.set(s.task, s.bytes);

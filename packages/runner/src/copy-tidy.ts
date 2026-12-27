@@ -12,9 +12,10 @@
 //
 // Saved work is one bare repository per computer (`<data>/saved-work/copies.git`, so ten copies of one
 // project cost one) with refs/keep/<id>/…, and `<data>/saved-work/<id>/`: copy.json, changes.diff, deleted.txt, files.tgz.
-import { chmod, lstat, mkdir, readFile, readdir, readlink, realpath, rename, rm, stat, statfs, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { chmod, lstat, mkdir, mkdtemp, readFile, readdir, readlink, realpath, rename, rm, stat, statfs, writeFile } from "node:fs/promises";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
 import { ducterFolder, worktreesRoots } from "@ducter/protocol/src/ducter-folder.ts";
 import { diskKeep } from "@ducter/protocol/src/room.ts";
 
@@ -119,26 +120,62 @@ async function innerRepos(copy: string, dir = copy, depth = 0, out: string[] = [
   return out;
 }
 
+/** From `git remote -v`: a remote that is a folder here says nothing about a commit being anywhere else. */
+const elsewhere = (remotes: string) => /\S/.test(remotes) && !remotes.split("\n").filter(Boolean).some((l) => /^(\/|~|\.|file:)/.test(l.split("\t")[1] ?? ""));
+
+/** Commits an address was asked for and has. A commit doesn't leave an answer true once, so it is asked once. */
+const there = new Set<string>();
+/** Whether `url` gives this commit to whoever asks now: the commit alone, no files, into a folder that goes at once. */
+async function gives(url: string, sha: string): Promise<boolean> {
+  const key = `${url} ${sha}`;
+  if (there.has(key)) return true;
+  const tmp = await mkdtemp(join(tmpdir(), "ducter-ask-")).catch(() => undefined);
+  if (!tmp) return false;
+  try {
+    const ok = (await git(tmp, ["init", "-q"])).ok && (await git(tmp, ["fetch", "-q", "--depth=1", "--no-tags", "--filter=tree:0", "--", url, sha], 30_000)).ok;
+    if (ok) there.add(key);
+    return ok;
+  } finally {
+    await rm(tmp, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
 /**
- * A submodule this copy checked out and nothing more: its files are its commit's, and that commit
- * is the one the copy's own history names, or on its remote. `git submodule update` makes it again.
+ * A submodule this copy checked out and nothing more: its files are its commit's, and
+ * `git submodule update` makes it again. D1196: one a task cloned by hand into its place counts too
+ * (27 GB of copies stayed on one computer for it), at the very commit the copy names. That commit is on
+ * its remote, or the address the copy names for it gives it now: a commit made here and named here is only here.
  * Anything else inside (a clone someone put there, work in a submodule) is not ours to judge.
  */
 async function plainSubmodule(copy: string, at: string, common: string): Promise<boolean> {
   const dirs = await gitDirs(at);
-  if (!dirs || !within(dirs.own, join(common, "modules"))) return false;
+  if (!dirs) return false;
+  const byGit = within(dirs.own, join(common, "modules"));
   const top = (await git(at, ["rev-parse", "--show-superproject-working-tree"])).out.trim();
-  if (!top) return false;
-  const [st, link, stash, remotes] = await Promise.all([
+  if (!top || (!byGit && dirs.own !== dirs.common)) return false;
+  const [st, link, stash, remotes, tip] = await Promise.all([
     git(at, ["status", "--porcelain", "-z", "--untracked-files=all"]),
     git(top, ["ls-files", "-s", "--", at]),
     git(at, ["rev-parse", "-q", "--verify", "refs/stash"]),
-    git(at, ["remote"]),
+    git(at, ["remote", "-v"]),
+    git(at, ["rev-parse", "-q", "--verify", "HEAD"]),
   ]);
   const named = /^160000 ([0-9a-f]{40,64}) /.exec(link.out)?.[1];
-  if (!st.ok || st.out || !named || stash.ok || !remotes.ok) return false;
-  const own = await git(at, ["rev-list", "--count", "HEAD", "--branches", "--not", "--remotes", named]);
-  return own.ok && own.out.trim() === "0";
+  const head = tip.out.trim();
+  if (!st.ok || st.out || !named || stash.ok || !remotes.ok || !head) return false;
+  if (!byGit && head !== named) return false;
+  const own = async (...revs: string[]) => {
+    const n = await git(at, ["rev-list", "--count", ...revs]);
+    return n.ok && n.out.trim() === "0";
+  };
+  if (!(await own("--branches", "--not", "--remotes", head))) return false;
+  if (elsewhere(remotes.out) && (await own(head, "--not", "--remotes"))) return true;
+  if (head !== named) return false;
+  const path = relative(await realpath(top).catch(() => top), await realpath(at).catch(() => at)).split(sep).join("/");
+  const listed = (await git(top, ["config", "-f", ".gitmodules", "--get-regexp", "^submodule\\..*\\.path$"])).out.split("\n").find((l) => l.slice(l.indexOf(" ") + 1) === path);
+  if (!listed) return false;
+  const url = (await git(top, ["config", "-f", ".gitmodules", "--get", listed.slice(0, listed.indexOf(" ")).replace(/\.path$/, ".url")])).out.trim();
+  return !!url && !/^(\.|-)/.test(url) && (await gives(url, named));
 }
 
 /** A copy's own git folder and the one it shares with its worktrees. */
@@ -205,13 +242,11 @@ async function look(task: string, copy: string, now: number): Promise<Facts> {
   const sparse = (await git(copy, ["config", "--bool", "core.sparseCheckout"])).out.trim() === "true";
   if (flags.out.split("\n").some((l) => /^[a-z] /.test(l) || (!sparse && l.startsWith("S ")))) return { ...base, keep: "cant_tell" };
   for (const at of await innerRepos(copy)) if (!(await plainSubmodule(copy, at, dirs.common))) return { ...base, keep: "cant_tell" };
-  // A remote that is a folder here says nothing about a commit being anywhere else.
-  const elsewhere = /\S/.test(remotes.out) && !remotes.out.split("\n").filter(Boolean).some((l) => /^(\/|~|\.|file:)/.test(l.split("\t")[1] ?? ""));
   const has = async (ref: string) => (await git(copy, ["rev-parse", "-q", "--verify", ref])).ok;
   const born = await has("HEAD");
   const stash = !base.linked && (await has("refs/stash"));
   if (born) {
-    const n = await git(copy, ["rev-list", "--count", "HEAD", ...(base.linked ? [] : ["--branches"]), ...(stash ? ["refs/stash"] : []), ...(elsewhere ? ["--not", "--remotes"] : [])]);
+    const n = await git(copy, ["rev-list", "--count", "HEAD", ...(base.linked ? [] : ["--branches"]), ...(stash ? ["refs/stash"] : []), ...(elsewhere(remotes.out) ? ["--not", "--remotes"] : [])]);
     if (!n.ok) return { ...base, keep: "cant_tell" };
     base.commits = Number(n.out.trim());
   }
