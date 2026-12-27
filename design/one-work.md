@@ -218,4 +218,5 @@ messages only when work happened between them. (d) A long run of messages to one
 the last answered one shows it. (e) Tried with real agents, the first run sent nothing straight: the read's session was
 waited for until it closed, 10 s. A scripted agent can't show that, so the live test stays. (f) An answer came in English to
 a Chinese message on an English page; the note now names the language of their words. (g) A turn that ends without a word
-to them, or a task let go of first, left the message with nobody: both go back to the partner now.
+to them, or a task let go of first, left the message with nobody: both go back to the partner now. (h) A question asked just as
+the task finished its own work was marked answered with no answer; it gets the task's last words, or the partner's.

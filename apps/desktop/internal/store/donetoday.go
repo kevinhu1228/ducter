@@ -26,6 +26,7 @@ func IsDoneToday(a protocol.Attention, finished, now time.Time, prOpen bool) boo
 // FinishedAt is when a task last changed: its card's time or its newest
 // event's, whichever is later.
 func (t *Task) FinishedAt() time.Time {
+	t = t.known()
 	var at time.Time
 	if t.Card != nil {
 		at = ParseTime(t.Card.UpdatedAt)

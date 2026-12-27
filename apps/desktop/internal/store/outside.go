@@ -29,6 +29,7 @@ func IsOutside(cmd string) bool { return len(OutwardOf(cmd, "")) > 0 }
 // first. It knows only the events loaded (HistoryLoaded says whether that
 // is all of them).
 func (t *Task) Outside() []OutsideAct {
+	t = t.known()
 	// Kept until the events change: a frame asks for it, and decoding every
 	// event each frame held a long task's page (D290 paints more frames).
 	key := outsideKey{n: len(t.Events)}

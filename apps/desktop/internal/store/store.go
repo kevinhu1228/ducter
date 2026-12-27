@@ -228,6 +228,7 @@ type BrowserStatus struct {
 
 // BrowsingKey is the i18n key for the line that says where it is looking.
 func (t *Task) BrowsingKey() string {
+	t = t.known()
 	if t.Browser != nil && t.Browser.Own {
 		return "browser.looking.own"
 	}
@@ -236,6 +237,7 @@ func (t *Task) BrowsingKey() string {
 
 // Browsing is the host a running task's browser is on, or "".
 func (t *Task) Browsing() string {
+	t = t.known()
 	if t.Browser == nil {
 		return ""
 	}
@@ -249,6 +251,7 @@ func (t *Task) Browsing() string {
 // PhoneDevice is the person's own phone this task works on (D339): the one
 // lent or asked for now (its card), else the one its stream asked for; "".
 func (t *Task) PhoneDevice() string {
+	t = t.known()
 	if t.Card != nil && t.Card.Handset != nil && t.Card.Handset.Device != "" {
 		return t.Card.Handset.Device
 	}
@@ -258,8 +261,19 @@ func (t *Task) PhoneDevice() string {
 	return ""
 }
 
+// known is the task, or an empty one for a task this Mac doesn't hold (one let go of long ago, another
+// partner's): whoever asks a task for its title or state gets nothing, never a crash. A picture's 来自 crashed
+// the app this way on 2026-12-27.
+func (t *Task) known() *Task {
+	if t == nil {
+		return &Task{}
+	}
+	return t
+}
+
 // SendFor returns the user's send that a logged task_event echoes, or nil.
 func (t *Task) SendFor(seq int64) *Send {
+	t = t.known()
 	for _, s := range t.Sends {
 		if s.Seq == seq {
 			return s
@@ -270,6 +284,7 @@ func (t *Task) SendFor(seq int64) *Send {
 
 // Title is the task's title.
 func (t *Task) Title() string {
+	t = t.known()
 	switch {
 	case t.Card != nil && t.Card.Mark != nil && t.Card.Mark.Name != "":
 		return t.Card.Mark.Name // D285: the person's own name for it, everywhere
@@ -285,6 +300,7 @@ func (t *Task) Title() string {
 // carries core's one derived state, that is the answer, unless a newer live task_state has
 // already moved past the card; the old lookup is the fallback for a home without it.
 func (t *Task) Attention() protocol.Attention {
+	t = t.known()
 	if t.TruthNow() != nil {
 		// Issue #293: an ending is off the board, not a stop. Keep the card's own ending word for
 		// anything that opens it (dropped or superseded); both lanes are hidden.
@@ -333,6 +349,7 @@ func attentionOfTruth(s protocol.TruthState) (protocol.Attention, bool) {
 
 // LeftStopped (D1164): the person left it stopped: its one state on every surface, from core's truth.
 func (t *Task) LeftStopped() bool {
+	t = t.known()
 	tr := t.TruthNow()
 	return tr != nil && tr.Left
 }
@@ -341,6 +358,7 @@ func (t *Task) LeftStopped() bool {
 // TruthNow is core's derived state on the card while it is still the answer (D661): a live
 // task_state that moved past the card is newer, and then the card's truth is old news.
 func (t *Task) TruthNow() *protocol.TaskTruth {
+	t = t.known()
 	if t.Card != nil && t.Card.Truth != nil && (t.State == nil || t.State.Attention == t.Card.Attention) {
 		return t.Card.Truth
 	}
@@ -348,6 +366,7 @@ func (t *Task) TruthNow() *protocol.TaskTruth {
 }
 
 func (t *Task) Truth() *protocol.TaskTruth {
+	t = t.known()
 	if t.Card != nil {
 		return t.Card.Truth
 	}
@@ -356,6 +375,7 @@ func (t *Task) Truth() *protocol.TaskTruth {
 
 // Gist is the person-language line of the task's latest report, when the home made one.
 func (t *Task) Gist() *protocol.TaskGist {
+	t = t.known()
 	if t.Card != nil {
 		return t.Card.Gist
 	}
@@ -364,6 +384,7 @@ func (t *Task) Gist() *protocol.TaskGist {
 
 // HeldUnder says another row already shows this task's outside thing; the board leaves it out.
 func (t *Task) HeldUnder() *protocol.HeldUnder {
+	t = t.known()
 	if t.Card != nil {
 		return t.Card.HeldUnder
 	}
@@ -373,6 +394,7 @@ func (t *Task) HeldUnder() *protocol.HeldUnder {
 // Residency is where the task's session is now (provisioning while its place
 // is being made).
 func (t *Task) Residency() protocol.Residency {
+	t = t.known()
 	switch {
 	case t.State != nil:
 		return t.State.Residency
@@ -385,6 +407,7 @@ func (t *Task) Residency() protocol.Residency {
 // Cant (D395) is why it couldn't start where it was to work, and what fixes
 // it: the latest state's, else the card's.
 func (t *Task) Cant() *protocol.CantStart {
+	t = t.known()
 	if t.State != nil {
 		return t.State.Cant
 	}
@@ -396,6 +419,7 @@ func (t *Task) Cant() *protocol.CantStart {
 
 // Reason is why the task is in its state.
 func (t *Task) Reason() string {
+	t = t.known()
 	switch {
 	case t.State != nil && t.State.Reason != "":
 		return t.State.Reason
@@ -407,6 +431,7 @@ func (t *Task) Reason() string {
 
 // Place is where the task works.
 func (t *Task) Place() protocol.Place {
+	t = t.known()
 	switch {
 	case t.Open != nil:
 		return t.Open.Place
@@ -418,6 +443,7 @@ func (t *Task) Place() protocol.Place {
 
 // Report is the last report known.
 func (t *Task) Report() *protocol.Report {
+	t = t.known()
 	if t.LastReport != nil {
 		return t.LastReport
 	}
@@ -436,6 +462,7 @@ func (t *Task) Lent() bool { return t != nil && t.Card != nil && t.Card.Terminal
 // checks at report time; unknown counts as yes). Never on a failed task, nor
 // while the person may be typing into its working copy (D1161).
 func (t *Task) CanIntegrate() bool {
+	t = t.known()
 	p := t.Place()
 	return !t.Lent() && t.Attention() != protocol.Failed && p.Kind == "repo" && p.Branch != "" && protocol.HasBranchChanges(t.Report())
 }
@@ -443,6 +470,7 @@ func (t *Task) CanIntegrate() bool {
 // Who returns who does the task now and why: the latest body_selected,
 // else the card's, else nil (a task from before D89).
 func (t *Task) Who() *protocol.TaskBody {
+	t = t.known()
 	if t.Body != nil {
 		return t.Body
 	}
@@ -455,6 +483,7 @@ func (t *Task) Who() *protocol.TaskBody {
 // Harness, Model, Project, BodyReason come from who does it now, task_open
 // or the card.
 func (t *Task) Harness() string {
+	t = t.known()
 	if w := t.Who(); w != nil {
 		return w.Harness
 	}
@@ -469,6 +498,7 @@ func (t *Task) Harness() string {
 
 // Effort is the reasoning effort the task runs at, when the user picked one (D202).
 func (t *Task) Effort() string {
+	t = t.known()
 	if w := t.Who(); w != nil {
 		return w.Effort
 	}
@@ -482,6 +512,7 @@ func (t *Task) Effort() string {
 }
 
 func (t *Task) Model() string {
+	t = t.known()
 	if w := t.Who(); w != nil {
 		return w.Model
 	}
@@ -495,6 +526,7 @@ func (t *Task) Model() string {
 }
 
 func (t *Task) Project() string {
+	t = t.known()
 	if t.Open != nil {
 		return t.Open.Project
 	}
@@ -507,6 +539,7 @@ func (t *Task) Project() string {
 // ProjectKey (D654, private research, 2026-11-27 §3.2): the project identity core derived. Never a folder
 // name: the Mac reads what the home sent.
 func (t *Task) ProjectKey() string {
+	t = t.known()
 	if t.Open != nil && t.Open.ProjectKey != "" {
 		return t.Open.ProjectKey
 	}
@@ -518,6 +551,7 @@ func (t *Task) ProjectKey() string {
 
 // ProjectName is the name the project row shows, from core (its rename, else the repo's name).
 func (t *Task) ProjectName() string {
+	t = t.known()
 	if t.Open != nil && t.Open.ProjectName != "" {
 		return t.Open.ProjectName
 	}
@@ -531,6 +565,7 @@ func (t *Task) ProjectName() string {
 // ProjectGroup: "computer" for 电脑上的事 / On your computers (an errand or machine set-up), "none"
 // for 不在项目里 / Not in a project; "" when the task has a project key.
 func (t *Task) ProjectGroup() string {
+	t = t.known()
 	if t.Card != nil {
 		return t.Card.ProjectGroup
 	}
@@ -538,6 +573,7 @@ func (t *Task) ProjectGroup() string {
 }
 
 func (t *Task) BodyReason() string {
+	t = t.known()
 	if t.Open != nil && t.Open.BodyReason != "" {
 		return t.Open.BodyReason
 	}
@@ -1481,6 +1517,7 @@ func (s *Store) Evict(id string, keep []protocol.Span) {
 
 // Holds reports whether the task holds the event with seq.
 func (t *Task) Holds(seq int64) bool {
+	t = t.known()
 	i := sort.Search(len(t.Events), func(i int) bool { return t.Events[i].Seq >= seq })
 	return i < len(t.Events) && t.Events[i].Seq == seq
 }

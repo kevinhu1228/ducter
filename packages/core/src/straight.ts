@@ -279,7 +279,6 @@ export function createStraight(d: StraightDeps): Straight {
       // What it asks, or that it failed, is said by its own card and the partner.
       if (end && told.some((r) => r.state !== "done" && r.state !== "progress")) return answered();
       // Its own work came to its end in the same breath: the partner tells that, once.
-      if (end && told.some((r) => r.state === "done" && !r.direct)) return answered();
       const done = told.findLast((r) => r.state === "done" && r.direct);
       const say = (answer: string, media?: MediaRef[]) => {
         d.log.append({ stream: newest.stream, origin: "partner", kind: "ai_msg", body: { text: answer, replyTo: (open.at(-1) ?? newest).msgSeq, by: { taskId }, ...(media?.length ? { media } : {}) } });
@@ -290,6 +289,9 @@ export function createStraight(d: StraightDeps): Straight {
         // Its turn is over and it said nothing to them: someone does.
         if (end) open.forEach(back);
       };
+      // Its own work came to its end in the same breath: the partner tells that, once. What they said meanwhile
+      // still gets its own answer: the task's last words, or the partner's.
+      if (end && told.some((r) => r.state === "done" && !r.direct)) return words.length < THIN ? open.forEach(back) : first();
       if (!opened) return first();
       // The end of a turn their words opened: what came of it, unless that was already said.
       const result = done && words.length < THIN ? done.summary : words || done?.summary || "";

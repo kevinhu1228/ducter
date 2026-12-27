@@ -744,3 +744,19 @@ func TestPasteCommandFillsTheTray(t *testing.T) {
 		t.Errorf("a copied file: tray %d, draft %q", n, app.draft)
 	}
 }
+
+// A picture whose task this Mac doesn't hold (let go of long ago, another partner's) opens like any other,
+// with no 来自 (it closed the app on 2026-12-27).
+func TestPictureOfATaskNotHere(t *testing.T) {
+	app, _, h := mediaApp(t, i18n.EN)
+	pic := h.ref(t, photo(800, 600, 0.3), "t_gone")
+	app.Receive(protocol.ServerFrame{T: "events", Events: []protocol.LogEvent{
+		mev(1, time.Minute, "channel", protocol.OriginPartner, protocol.KindAIMsg, protocol.AIMsg{Text: "Here.", Media: []protocol.MediaRef{pic}}),
+	}})
+	tt := mediaTester(app, 1100, 900)
+	app.OpenViewer("conv", pic.ID)
+	tt.Frame()
+	if got := texts(tt); app.med().viewer == nil || !strings.Contains(got, "Copy") || strings.Contains(got, "From") {
+		t.Errorf("the viewer: %s", got)
+	}
+}

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.314 - 2026-12-27
+## 0.1.314 - 2026-12-28
 
 <!-- whats-new
 zh: 你说的话原样到任务手里，由它直接回你
@@ -13,6 +13,9 @@ en: What you say reaches the task as you said it, and it answers you itself
 - Under your message you see which task has it, and whether it has seen it yet.
 - If it wasn't about that task, tap the line and give it to another one, or to Ducter.
 - Anything else you say is answered by Ducter, as before. Nothing is sent, paid or signed in without asking you.
+
+**The Mac app stays open**
+- Opening a picture from a task this Mac no longer has could close the app. It opens like any other now.
 
 ## 0.1.313 - 2026-12-27
 
