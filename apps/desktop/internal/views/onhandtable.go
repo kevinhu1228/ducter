@@ -736,6 +736,9 @@ func (a *App) tableLine(c *ui.Context, it tableItem, sh tableShape, at rowAt) {
 // tableLabel is a row's spoken name: its state, its title, then the PR's other holders.
 func (a *App) tableLabel(task *store.Task) string {
 	label := spoken(a.L, a.stateWords(task), task.Title())
+	if task.Card == nil { // its events came before its card (a new task, a link just back)
+		return label
+	}
 	for _, h := range task.Card.Holders {
 		if f := a.holderFact(h); f != "" {
 			label = spoken(a.L, label, f)
