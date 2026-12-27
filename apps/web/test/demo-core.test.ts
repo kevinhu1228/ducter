@@ -1,6 +1,7 @@
 // D337 (research/118 #23): demo cores never read this machine's Mem, sound devices or phone.
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { demoOptions } from "../demo-core.ts";
 
@@ -36,4 +37,20 @@ describe("demo cores use the pretend machine (D337)", () => {
     expect(o.bridgeLink!.env).toEqual({});
     expect(o.ownNumber!.listAudio).toBe(listAudio);
   });
+});
+
+test("a demo with no data folder named gets a scratch one, and the real one is refused", () => {
+  const home = mkdtempSync(join(tmpdir(), "demo-home-"));
+  const load = (data?: string) => {
+    const { DUCTER_DATA_DIR: _, ...env } = process.env;
+    const r = Bun.spawnSync([process.execPath, "-e", `await import("./demo-core.ts"); console.log(process.env.DUCTER_DATA_DIR)`], {
+      cwd: dir,
+      env: { ...env, HOME: home, ...(data ? { DUCTER_DATA_DIR: data } : {}) },
+    });
+    return { code: r.exitCode, out: r.stdout.toString().trim().split("\n").at(-1) ?? "" };
+  };
+  const none = load();
+  expect(none.code).toBe(0);
+  expect(none.out).toContain("ducter-demo-data-");
+  expect(load(join(home, ".ducter")).code).not.toBe(0);
 });

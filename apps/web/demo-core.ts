@@ -3,7 +3,15 @@
 // Mem plugin check, no real sound devices or adb (the own-number steps), no real agent sessions
 // (D299's "outside"). A demo that wants one of these passes its own fake, which wins; anything it
 // leaves out is filled with a pretend one here. scripts/demo-core.test.ts keeps every demo on it.
+import { mkdtempSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { startCore as startRealCore, type Core, type CoreOptions } from "@ducter/core";
+
+// A demo never opens this computer's own Ducter: with no data folder named it gets a scratch one (set
+// here, as this file loads, so everything the demo reads it from agrees), and the real one is refused.
+process.env.DUCTER_DATA_DIR ||= mkdtempSync(join(tmpdir(), "ducter-demo-data-"));
+if (resolve(process.env.DUCTER_DATA_DIR) === join(homedir(), ".ducter")) throw new Error("A demo never runs on ~/.ducter: set DUCTER_DATA_DIR to a scratch folder.");
 
 export * from "@ducter/core";
 
