@@ -18,8 +18,8 @@ import { mentionAt, placeToken, refPieces, refSpans, slashAt, tokenOf, type Ment
 import { A } from "./app.ts";
 import { autoTextHeight, mayShrink, wordsHeight } from "./composer-height.ts";
 import { canMeasure, dropsAt, measureFit } from "./composer-fit.ts";
-import { KeyCaps, KeyHint } from "./controls.tsx";
-import { harnessName } from "./format.ts";
+import { Btn, KeyCaps, KeyHint } from "./controls.tsx";
+import { harnessName, spoken } from "./format.ts";
 import { Menu, MenuItem } from "./menu.tsx";
 import { syncBack } from "./wide.ts";
 import { askMentions, closeMentions, M, mentionSections, pickRef, rowKey, runSlash, slashOf, slashSections, type PopRow, type PopSection } from "./mentions.ts";
@@ -793,6 +793,39 @@ export function ComposerBox(p: {
       </div>
       {p.tools}
       {!p.noSend && <SendButton state={state} label={p.sendLabel} onSend={p.onSend} {...(p.sendAlts ? { alts: p.sendAlts } : {})} />}
+    </div>
+  );
+}
+
+/**
+ * D1184: an answer in the person's own words, where a card asks: the composer itself, pressed into
+ * the card (`inset`: no ledge of its own) with its round send, and 取消 / Cancel under it as the quiet
+ * way back. Every card's reply is this one box; a view never builds a field and a button of its own.
+ */
+export function AnswerBox(p: { value: string; onInput: (v: string) => void; onSend: () => void; onCancel?: () => void; label: string; about: string; autoFocus?: boolean; sm?: boolean }) {
+  return (
+    <div class="answer-box">
+      <ComposerBox
+        class="inset"
+        value={p.value}
+        onInput={p.onInput}
+        onSend={p.onSend}
+        label={p.label}
+        placeholder={p.label}
+        sendLabel={spoken(A.L, t("decision.reply.send"), p.about)}
+        autoFocus={p.autoFocus}
+        onKeyDown={(e) => {
+          if (!p.onCancel || e.key !== "Escape" || e.isComposing) return;
+          e.preventDefault();
+          e.stopPropagation();
+          p.onCancel();
+        }}
+      />
+      {p.onCancel && (
+        <span class="dk-quiet">
+          <Btn kind="text" size={p.sm ? "sm" : undefined} label={t("decision.reply.cancel")} about={p.about} onClick={p.onCancel} />
+        </span>
+      )}
     </div>
   );
 }

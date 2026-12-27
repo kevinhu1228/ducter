@@ -818,31 +818,12 @@ func (a *App) callQuestionBody(c *ui.Context, d *store.DecisionState) {
 		}
 	})
 	draft := p.answer[d.DecisionID]
-	send := func(text string) {
-		if text = strings.TrimSpace(text); text != "" {
+	a.answerBox(c, answerOpts{
+		key: "callq-say:" + d.DecisionID, label: a.L.T("call.q.reply"), about: d.Question, draft: &draft, height: t.ControlMD, bg: t.NeedsYou.Surface,
+		onSend: func(text string) {
 			a.Decide(d.DecisionID, "reply", text)
-			p.answer[d.DecisionID] = ""
-		}
-	}
-	ui.Row(c.Key("callq-say:"+d.DecisionID)).Gap(t.S2).Padding(t.S1, t.S1, t.S1, t.S3).Radius(t.RadiusMD).Background(t.Surface).Children(func() {
-		ui.TextArea(c, &draft).Lines(1, 3).MinHeight(0).Placeholder(a.L.T("call.q.reply")).
-			Background(ui.Transparent).Border(0, ui.Transparent).Padding(t.S2, 0).Grow(1).FontSize(t.MD).
-			OnTextKey(func(k ui.TextKey) bool {
-				if k.Key == ui.KeyEnter && k.Mods == 0 {
-					send(k.Text())
-					k.SetText("")
-					return true
-				}
-				return false
-			})
-		st := sendEmpty
-		if strings.TrimSpace(draft) != "" {
-			st = sendReady
-		}
-		if a.sendButton(c, a.L.T("composer.send"), t.ControlMD, st) {
-			send(draft)
 			draft = ""
-		}
+		},
 	})
 	p.answer[d.DecisionID] = draft
 	uiText(c, a.L.T("call.q.foot")).FontSize(t.XS).TextColor(t.NeedsYou.Ink)

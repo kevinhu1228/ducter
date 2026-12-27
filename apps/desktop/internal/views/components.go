@@ -1041,7 +1041,10 @@ func (a *App) decisionButtons(c *ui.Context, d *store.DecisionState, st decision
 func (a *App) decideRow(c *ui.Context, d *store.DecisionState, about string, height float32, bg ui.Color, after, under func()) {
 	// D493: the row and what stands under it keep one step of the scale
 	// apart (12; the Go's ledge takes 4 of it), on every surface.
-	ui.Column(c.Key("dk:" + d.DecisionID)).Gap(a.T.S3).Children(func() { a.decideRowIn(c, d, about, height, bg, after, under, nil) })
+	ui.Column(c.Key("dk:" + d.DecisionID)).Gap(a.T.S3).Children(func() {
+		a.handsetNote(c, d) // D1187: what lending the phone means, over its two buttons
+		a.decideRowIn(c, d, about, height, bg, after, under, nil)
+	})
 }
 
 // decideRowLead is decideRow with lead drawn where Go stands (D599: Open
@@ -1153,44 +1156,17 @@ func (a *App) alwaysLabel(d *store.DecisionState) string {
 }
 
 // replyField is an ask's reply, opened from Reply… in place of its row
-// (D482): the words, then 发送 / Send where Go stood and 取消 / Cancel. Enter
-// sends, Esc closes and goes back to the buttons.
+// (D482, D1184): answerBox, with 取消 / Cancel back to the buttons.
 func (a *App) replyField(c *ui.Context, d *store.DecisionState, about string, height float32, bg ui.Color) {
-	t := a.T
 	id := d.DecisionID
 	draft := a.replyDraft[id]
-	send := func(txt string) {
-		if strings.TrimSpace(txt) == "" {
-			return
-		}
-		a.Decide(id, "reply", strings.TrimSpace(txt))
-		a.replyDraft[id] = ""
-		draft = ""
-	}
-	ui.Column(c.Key("reply:" + id)).Gap(t.S2).Children(func() {
-		ui.TextArea(c, &draft).Lines(1, 4).Placeholder(a.L.T("decision.reply.placeholder")).Label(a.L.T("decision.reply.placeholder")).AutoFocus().
-			Background(t.Sunken).Border(1, t.Line).Radius(t.RadiusSM).Padding(t.S2, t.S3).FontSize(t.MD).TextColor(t.Ink).
-			OnTextKey(func(k ui.TextKey) bool {
-				switch {
-				case k.Key == ui.KeyEnter && k.Mods == 0:
-					send(k.Text())
-					k.SetText("")
-					return true
-				case k.Key == ui.KeyEscape:
-					a.replyOpen[id] = false
-					return true
-				}
-				return false
-			})
-		ui.Row(c.Key("reply-acts:" + id)).Gap(t.S1).AlignItems(ui.Center).Children(func() {
-			if a.buttonFor(c, a.L.T("decision.reply.send"), about, btnPrimary, height, bg) {
-				send(draft)
-			}
-			ui.Box(c).Width(t.S2).Shrink(0)
-			if a.buttonFor(c, a.L.T("decision.reply.cancel"), about, btnText, height, bg) {
-				a.replyOpen[id] = false
-			}
-		})
+	a.answerBox(c, answerOpts{
+		key: "reply:" + id, label: a.L.T("decision.reply.placeholder"), about: about, draft: &draft, height: height, bg: bg, autoFocus: true,
+		onSend: func(text string) {
+			a.Decide(id, "reply", text)
+			draft = ""
+		},
+		onCancel: func() { a.replyOpen[id] = false },
 	})
 	a.replyDraft[id] = draft
 }

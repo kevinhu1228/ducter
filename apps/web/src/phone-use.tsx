@@ -14,8 +14,8 @@ import { A } from "./app.ts";
 import { Coin } from "./coin.tsx";
 import { Btn } from "./controls.tsx";
 import { shownDeviceName } from "./format.ts";
-import { EyeShut } from "./live.tsx";
-import { finished, type Task } from "./store.ts";
+import { EyeNote, EyeShut } from "./live.tsx";
+import { finished, type DecisionState, type Task } from "./store.ts";
 import { registerScreen } from "./workbench-screens.ts";
 
 import { words as byLang } from "@ducter/protocol/src/lang.ts";
@@ -743,10 +743,9 @@ export function PhoneInstallSheet() {
 
 // ---------- a phone task's cards ----------
 
-type Ask = { decisionId: string; taskId?: string; question: string; phone?: import("@ducter/protocol").PhoneAsk; resolved?: { option: string }; pending?: unknown };
 
 /** A Go for one tap (what it will do, where), or the user's own turn on the phone. */
-export function PhoneAskBody({ d, compact }: { d: Ask; compact?: boolean }) {
+export function PhoneAskBody({ d, compact }: { d: DecisionState; compact?: boolean }) {
   const ph = d.phone!;
   const open = !d.resolved && !d.pending;
   // D234: the phone of the computer the task runs on (empty: the home finds it from the task).
@@ -757,18 +756,15 @@ export function PhoneAskBody({ d, compact }: { d: Ask; compact?: boolean }) {
     return (
       <>
         {!compact && <div class="q">{d.question}</div>}
-        <div class="signin-why">
-          <EyeShut />
-          <span>{t("handset.user.why", mine)}</span>
-        </div>
+        {(open || !compact) && <EyeNote words={t("handset.user.why", mine)} />}
         {open ? (
-          <div class={compact ? "tray" : "btns decide"}>
+          <div class={compact ? "ask-acts" : "btns decide"}>
             <Btn kind="primary" size={compact ? "sm" : undefined} label={t("handset.user.done")} onClick={() => A.decide(d.decisionId, "go")} />
             <Btn kind={compact ? "text" : "secondary"} size={compact ? "sm" : undefined} label={t("signin.later")} onClick={() => A.decide(d.decisionId, "hold")} />
           </div>
-        ) : (
-          <div class={compact ? "said" : "resolved"} role="status">
-            {d.resolved?.option === "hold" ? t("signin.resolved.hold") : t("phoneuse.user.done")}
+        ) : compact ? null : (
+          <div class="resolved" role="status">
+            {phoneAskEnd(d)}
           </div>
         )}
       </>
@@ -777,18 +773,15 @@ export function PhoneAskBody({ d, compact }: { d: Ask; compact?: boolean }) {
     return (
       <>
         {!compact && <div class="q">{d.question}</div>}
-        <div class="signin-why">
-          <EyeShut />
-          <span>{t("phoneuse.user.why")}</span>
-        </div>
+        {(open || !compact) && <EyeNote words={t("phoneuse.user.why")} />}
         {open ? (
-          <div class={compact ? "tray" : "btns decide"}>
+          <div class={compact ? "ask-acts" : "btns decide"}>
             <Btn kind="primary" size={compact ? "sm" : undefined} label={t("phoneuse.user.open")} onClick={() => openPhone({ device: home, mode: "signin", decisionId: d.decisionId, ...(d.taskId ? { taskId: d.taskId } : {}) })} />
             <Btn kind={compact ? "text" : "secondary"} size={compact ? "sm" : undefined} label={t("signin.later")} onClick={() => A.decide(d.decisionId, "hold")} />
           </div>
-        ) : (
-          <div class={compact ? "said" : "resolved"} role="status">
-            {d.resolved?.option === "hold" ? t("signin.resolved.hold") : t("phoneuse.user.done")}
+        ) : compact ? null : (
+          <div class="resolved" role="status">
+            {phoneAskEnd(d)}
           </div>
         )}
       </>
@@ -799,16 +792,23 @@ export function PhoneAskBody({ d, compact }: { d: Ask; compact?: boolean }) {
       {open && mine && <div class="dl">{t("handset.go.on", mine)}</div>}
       {open && <div class="dl">{ph.name ? t("phoneuse.go.what", labelHead(ph.label), ph.name) : t("phoneuse.go.what.0", labelHead(ph.label))}</div>}
       {open ? (
-        <div class={compact ? "tray" : "btns decide"}>
+        <div class={compact ? "ask-acts" : "btns decide"}>
           <Btn kind="primary" size={compact ? "sm" : undefined} label={t("phoneuse.go.go")} onClick={() => A.decide(d.decisionId, "go")} />
-          <Btn kind="secondary" size={compact ? "sm" : undefined} label={t("phoneuse.go.hold")} onClick={() => A.decide(d.decisionId, "hold")} />
+          <Btn kind={compact ? "text" : "secondary"} size={compact ? "sm" : undefined} label={t("phoneuse.go.hold")} onClick={() => A.decide(d.decisionId, "hold")} />
           {d.taskId && !mine && <Btn kind="text" size={compact ? "sm" : undefined} label={t("phoneuse.go.look")} onClick={() => openPhone({ device: home, taskId: d.taskId, mode: "watch" })} />}
         </div>
-      ) : (
-        <div class={compact ? "said" : "resolved"} role="status">
-          {d.resolved?.option === "go" ? t("phoneuse.go.done") : t("phoneuse.go.held")}
+      ) : compact ? null : (
+        <div class="resolved" role="status">
+          {phoneAskEnd(d)}
         </div>
       )}
     </>
   );
+}
+
+/** What a phone task's ask came to: its Go or not, or the person's own step done or left. */
+export function phoneAskEnd(d: DecisionState): string {
+  const opt = d.resolved?.option ?? d.pending;
+  if (d.phone?.kind === "user") return opt === "hold" ? t("signin.resolved.hold") : t("phoneuse.user.done");
+  return opt === "go" ? t("phoneuse.go.done") : t("phoneuse.go.held");
 }

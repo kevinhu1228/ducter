@@ -67,5 +67,26 @@ func TestD493Shots(t *testing.T) {
 		shoot("conv", w, 900)
 		h.app.Route = RouteOnHand
 		shoot("onhand", w, 900)
+		// D1184: the same three with Reply… open, empty and with words.
+		for id := range h.app.S.Decisions {
+			h.app.replyOpen[id] = true
+		}
+		for _, words := range []string{"", "先别动，等我晚上回来看一眼登录页再说。另外 M3 上那个旧的实例可以先关掉，免得两边抢端口，关之前看一下有没有人在用。"} {
+			name := "reply"
+			if words != "" {
+				name = "reply-words"
+			}
+			for id := range h.app.S.Decisions {
+				h.app.replyDraft[id] = words
+			}
+			h.app.Route, h.app.TaskID = RouteTask, "t493_mail"
+			shoot(name+"-task", w, 900)
+			h.app.Route = RouteConversation
+			shoot(name+"-conv", w, 900)
+			h.app.Route = RouteOnHand
+			shoot(name+"-onhand", w, 900)
+		}
+		clear(h.app.replyOpen)
+		clear(h.app.replyDraft)
 	}
 }

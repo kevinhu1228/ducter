@@ -67,7 +67,7 @@ Receipt-like, in the conversation, On hand and a push (it needs the person; no d
   page live, as 去付款 does
 - the line **Ducter 不会替你点付款，付款这一下是你自己的。/ Ducter never presses pay. That tap is yours.**
 - **先不买 / Not now** · **去付款 / Go to checkout**
-- answered **你付好了 / You paid** · **先不买了 / Not buying now**
+- answered, the person's own turn (D1187): **付好了 / I've paid** · **暂不购买 / Not now**
 
 The live view for it is the sign-in's (the page's host on top, **它现在看不见这个浏览器**), named for
 assistive tech **在 {site} 付款 / Paying on {site}**, with the band **轮到你付款了。它看不见这个页面，也不会

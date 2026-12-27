@@ -459,7 +459,8 @@ func TestPlanCardGoesWithNotes(t *testing.T) {
 	}
 	tt.Frame()
 	*app.planReply["dplan"] = "#412 单独做"
-	if err := tt.Click("发给它"); err != nil {
+	tt.Frame()
+	if err := tt.Click("发送，记忆提炼：方案"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

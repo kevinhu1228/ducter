@@ -204,6 +204,9 @@ func (a *App) storyOf(task *store.Task) rowStory {
 		if d := a.S.PendingDecision(task.ID); d != nil && d.Stalled != nil && d.Stalled.What != "" {
 			return rowStory{words: d.Stalled.What, tone: "needs"} // D1164: the title is beside it
 		}
+		if line := a.handsetAskLine(a.S.PendingDecision(task.ID)); line != "" {
+			return rowStory{words: line, tone: "needs"} // D1187: the same, for a phone to lend
+		}
 		if t := task.Truth(); t != nil && strings.TrimSpace(t.WaitsFor) != "" {
 			return rowStory{words: t.WaitsFor, tone: "needs"}
 		}

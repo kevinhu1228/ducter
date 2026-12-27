@@ -30,7 +30,7 @@ var zhKeys = Table{
 	"key.go.once":       "交给它，继续",
 	"key.hold":          "不给",
 	"key.resolved":      "已交给 %s",
-	"key.resolved.hold": "你没给",
+	"key.resolved.hold": "不给",
 	"key.task":          "这个任务",
 }
 
@@ -61,7 +61,7 @@ var enKeys = Table{
 	"key.go.once":       "Give it and continue",
 	"key.hold":          "Don't give",
 	"key.resolved":      "Given to %s",
-	"key.resolved.hold": "You didn't give it",
+	"key.resolved.hold": "Don't give",
 	"key.task":          "This task",
 }
 

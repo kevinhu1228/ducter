@@ -203,8 +203,8 @@ var zhAutofill = Table{
 	"pay.why":                 "安全码只用这一次，不存。它看不见卡号。",
 	"pay.go":                  "支付 %s",
 	"pay.hold":                "暂不付款",
-	"pay.resolved":            "你同意付 %s",
-	"pay.resolved.hold":       "没有付款",
+	"pay.resolved":            "支付 %s",
+	"pay.resolved.hold":       "暂不付款",
 	"fill.title.signin":       "第一次用保存的登录信息登录 %[1]s？",
 	"fill.title.detail":       "第一次向 %[1]s 填写你的%[2]s？",
 	"fill.why.signin":         "它替你填用户名和密码，自己看不见。以后在这个网站就不再问。",
@@ -214,8 +214,8 @@ var zhAutofill = Table{
 	"fill.why.page":           "它替你填，自己看不见。以后在这个网页上填这张表就不再问。",
 	"fill.go":                 "可以",
 	"fill.hold":               "暂不使用",
-	"fill.resolved":           "你同意了",
-	"fill.resolved.hold":      "你没同意",
+	"fill.resolved":           "可以",
+	"fill.resolved.hold":      "暂不使用",
 }
 
 var enAutofill = Table{
@@ -416,8 +416,8 @@ var enAutofill = Table{
 	"pay.why":                 "The code is used for this payment only and isn't kept. It never sees the card number.",
 	"pay.go":                  "Pay %s",
 	"pay.hold":                "Not now",
-	"pay.resolved":            "You said Go to %s",
-	"pay.resolved.hold":       "Not paid",
+	"pay.resolved":            "Pay %s",
+	"pay.resolved.hold":       "Not now",
 	"fill.title.signin":       "Sign in to %[1]s with what you saved, for the first time?",
 	"fill.title.detail":       "Give %[1]s your %[2]s for the first time?",
 	"fill.why.signin":         "It fills your user name and password without seeing them. It won't ask again on this site.",
@@ -427,8 +427,8 @@ var enAutofill = Table{
 	"fill.why.page":           "It fills it in without seeing it. It won't ask again for this form on this page.",
 	"fill.go":                 "OK",
 	"fill.hold":               "Not now",
-	"fill.resolved":           "You said OK",
-	"fill.resolved.hold":      "Not used",
+	"fill.resolved":           "OK",
+	"fill.resolved.hold":      "Not now",
 }
 
 func init() {

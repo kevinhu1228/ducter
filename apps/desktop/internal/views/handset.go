@@ -90,6 +90,36 @@ func (a *App) handsetTaskLine(c *ui.Context, task *store.Task) {
 	})
 }
 
+// handsetAskLine is the loan's ask under its task's own title: the title is
+// never said again ("" when d asks something else). The web's handsetAskLine.
+func (a *App) handsetAskLine(d *store.DecisionState) string {
+	if d == nil || d.Handset == nil || d.Handset.Kind == "record" {
+		return ""
+	}
+	k := "handset.ask.line"
+	if d.Handset.Kind == "setup" {
+		k = "handset.setup.line"
+	}
+	name := a.handsetName(d.Handset.Device)
+	if name == "phone" && d.Handset.Name != "" {
+		name = phoneShort(d.Handset.Name)
+	}
+	return a.L.T(k, name)
+}
+
+// handsetNote is what lending the phone means, or the one switch a set-up
+// needs first, over the ask's buttons (D1187), as on the web.
+func (a *App) handsetNote(c *ui.Context, d *store.DecisionState) {
+	if d.Handset == nil || d.Handset.Kind == "record" {
+		return
+	}
+	words := a.L.T("handset.ask.what")
+	if d.Handset.Kind == "setup" {
+		words = a.L.T("handset.setup.what", phoneShort(d.Handset.Name))
+	}
+	uiText(c, keepClauses(words)).FontSize(a.T.SM).LineHeight(1.5).TextColor(a.T.InkSoft)
+}
+
 // handsetName is the person's phone's short name ("Pixel Fold"), or "phone".
 func (a *App) handsetName(device string) string {
 	if a.S.Reach != nil {

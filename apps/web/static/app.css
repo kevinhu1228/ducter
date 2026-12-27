@@ -5479,19 +5479,6 @@ a.btn {
   font-weight: 600;
   color: var(--ink-soft);
 }
-/* D539: the copy card's facts and note keep the partner side's 14px step in and end at the
-   tray's right edge (the tray is 88% of the card here), so the card reads as one column. */
-.askq.copykey > .pay-facts,
-.askq.copykey > .small {
-  align-self: flex-start;
-  box-sizing: border-box;
-  width: calc(88% - 14px);
-  max-width: calc(88% - 14px);
-}
-.askq.copykey > .small {
-  padding: 0 var(--s3);
-  text-wrap: pretty;
-}
 .askq .dflt {
   display: flex;
   flex-wrap: wrap;
@@ -7081,12 +7068,9 @@ button.dev-name {
 }
 /* ---------- D151: signing in to a site, and the live view of Ducter's browser ---------- */
 .signin-why { display: flex; gap: 8px; align-items: flex-start; font-size: var(--sm); line-height: 1.5; color: var(--ink-soft); }
-.signin-why svg { flex: none; margin-top: 2px; color: var(--ink-muted); }
-.askq.signin > .signin-why { padding: 2px 4px 0; }
+.signin-why svg { flex: none; height: 1lh; color: var(--ink-muted); }
 /* D1156: why 1Password didn't fill it, before the way in. */
 .signin-op { font-size: var(--sm); line-height: 1.5; color: var(--ink); }
-.askq.signin > .signin-op { padding: 2px 4px 0; }
-.askq.signin > .tray, .askq.signin > .said { margin-top: 2px; }
 .live { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--bg); padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
 .live-top, .live-bottom { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
 .live-top { min-height: 56px; border-bottom: 1px solid var(--line-soft); }
@@ -8223,7 +8207,6 @@ dl.call-summary > div { display: contents; }
 dl.call-summary dt { color: var(--ink-muted); font-weight: 700; white-space: nowrap; }
 dl.call-summary dd { margin: 0; }
 /* D519: a call's reply is the conversation's composer (composer.tsx). */
-.call-reply .composer { margin-bottom: 0; }
 .call-card.question .q { font-size: var(--lg); font-family: var(--head); font-weight: 800; line-height: 1.3; }
 .call-q-head { display: flex; align-items: center; gap: 8px; font-size: var(--sm); font-weight: 800; color: var(--needs-ink); }
 .call-q-head .sub { color: var(--ink-muted); font-weight: 700; }
@@ -10575,14 +10558,16 @@ a.cal-row:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .cal-leaf-strike line { stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 /* A change's kind mark in the question line: one drawn mark, the same spot on every card. */
 .ask-line { display: flex; align-items: flex-start; gap: 8px; }
-.ask-line > .kind-mark { flex: none; margin-top: 2px; opacity: 0.72; }
+/* The mark is a line tall and centred in it, so it stands on the first line's middle whatever the
+   script's leading is (a fixed offset sat 3px high beside Chinese). */
+.ask-line > .kind-mark { flex: none; height: 1lh; opacity: 0.72; }
 .ask-line > .ask-words { min-width: 0; }
 /* research/244 rule 7: an already-answered decision (a group review) reads as what was done. It
    keeps the column's measure and wraps like any line, never one long line off the edge. */
 .askq.record { width: 100%; min-width: 0; max-width: min(100%, 46rem); }
 .askq.record > .ask-words { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; color: var(--ink-soft); font-size: var(--sm); line-height: 1.55; }
 .askq.record > .ask-words .ask-text { font-size: inherit; }
-.decision .q > .kind-mark { vertical-align: -3px; margin-inline-end: 8px; color: var(--needs-ink); opacity: 0.7; }
+.decision .q > .kind-mark { vertical-align: -2px; margin-inline-end: 8px; color: var(--needs-ink); opacity: 0.7; }
 
 /* After Go or Hold: the card settles in place. */
 .cal-settle { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 32px; padding-inline-start: var(--s4); font-size: var(--sm); font-weight: 700; color: var(--ink-soft); animation: settle 320ms var(--spring); }
@@ -19075,8 +19060,6 @@ textarea.wmem-paste { display: block; box-sizing: border-box; height: auto; widt
 .ho-plan-btns .btn { min-height: 44px; }
 .ho-plan-n { font-size: var(--sm); color: var(--ink-muted); }
 .ho-plan-said { display: flex; align-items: center; gap: 8px; font-size: var(--sm); color: var(--ink-soft); }
-.ho-reply { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; animation: ho-settle 220ms var(--ease) both; }
-.ho-reply .ho-ta { width: 100%; min-height: 64px; }
 /* a hand-over group's card on On hand */
 .ho-hand { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 6px; }
 .ho-hand-facts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: var(--sm); color: var(--ink-muted); }
@@ -19111,7 +19094,7 @@ a.pr:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
 @keyframes ho-in-next { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
 @keyframes ho-in-back { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .ho-item, .ho-right > *, .ho-chip, .ho-fact, .ho-set, .ho-plan, .ho-plan-sec, .ho-rv, .ho-review-ready, .ho-itemnote, .ho-picks, .ho-reply, .ho-shape .t em, .ho-sheet.thin .ho-cols.one > * { animation: none; }
+  .ho-item, .ho-right > *, .ho-chip, .ho-fact, .ho-set, .ho-plan, .ho-plan-sec, .ho-rv, .ho-review-ready, .ho-itemnote, .ho-picks, .ho-shape .t em, .ho-sheet.thin .ho-cols.one > * { animation: none; }
   .ho-box, .ho-box.on, .ho-box svg path, .ho-dot, .ho-shape, .ho-list { animation: none; transition: none; }
   .ho-breath i, .ho-skel i { animation: none; opacity: 0.6; }
 }
@@ -22841,7 +22824,7 @@ html[data-text-size="large"] .brand-mark > svg {
 /* ---------- D482: an ask's one grammar; the morning note's calm ---------- */
 /* An ask: the one action that says what happens leads; the other ways (先不用, 回复…, 晚点再问我)
    follow it as quiet text; the default once, a sentence under them. Reply… opens its field in place
-   of the row, its own Send where Go stood. Same in the conversation, On hand, a sheet, a task. */
+   of the row: `.answer-box`. Same in the conversation, On hand, a sheet, a task. */
 .dk { display: flex; flex-direction: column; align-items: stretch; align-self: stretch; gap: 6px; min-width: 0; text-align: start; }
 .dk-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; min-width: 0; }
 .dk-acts > .btn.primary { margin-inline-end: 8px; max-width: 100%; }
@@ -22853,14 +22836,29 @@ html[data-text-size="large"] .brand-mark > svg {
 .dk .dk-default .dk-line { min-width: 0; flex: 0 1 auto; white-space: normal; overflow: visible; text-overflow: clip; }
 .dk .dk-default .sug { margin-inline-end: 6px; }
 .dk .dk-default .tb { min-height: 24px; font-size: var(--sm); }
-.dk-reply { display: flex; flex-direction: column; gap: 6px; }
-.dk-reply textarea { display: block; width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--sunken); color: var(--ink); font: inherit; font-size: var(--body); line-height: 1.45; resize: none; outline: none; max-height: 140px; }
-.dk-reply textarea:focus-visible { border-color: var(--ink-soft); }
 /* In the conversation the card holds the row and the default together (the default was a loose line under it). */
 /* issue 327: one line of one column (nowrap): a wrapping column sizes its line to its widest content, so a
    long Go once drew the card's row past the tray and the feed. */
 .askq > .tray.dk-card { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; padding: 8px 8px 10px; }
 .askq > .tray.dk-card > * { min-width: 0; max-width: 100%; }
+/* D1187: an ask with a card of its own (a phone to lend, a sign-in, a checkout, a key): what they
+   should know, quiet, then the buttons, all on the one card. */
+.askq > .tray.ask-card { gap: var(--s3); padding: var(--s3); }
+.ask-card > .dl, .ask-card > .small { margin: 0; padding: 0; font-size: var(--sm); line-height: 1.55; color: var(--ink-soft); }
+.ask-card > .dl + .dl { margin-top: calc(-1 * var(--s2)); }
+.ask-card > .signin-op { padding: 0; }
+.ask-card > .pay-facts { margin: 0; }
+.ask-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.ask-acts .btn.text { font-weight: 600; color: var(--ink-soft); }
+.ask-acts .grow { flex: 1; }
+.askq > .tray.ask-card:empty { display: none; }
+@media (max-width: 599px) {
+  .ask-acts > .btn { min-height: 44px; }
+}
+@media (min-width: 600px) {
+  /* A line and two buttons don't need the conversation's whole width. */
+  .askq > .tray.ask-card { width: fit-content; min-width: min(88%, 24rem); }
+}
 .askq > .tray.dk-card .dk-default { padding: 0 6px; font-size: var(--xs); }
 .askq > .tray.dk-card .dk-default .tb { font-size: var(--xs); }
 @media (max-width: 599px) {
@@ -25586,7 +25584,7 @@ button.ref-chip:focus-visible { outline: 2px solid currentColor; outline-offset:
   grid-row: 1;
   grid-column: 1;
   align-self: start;
-  margin-top: 1px;
+  margin-top: 5px;
 }
 .task-head h1,
 :root[data-density="compact"] .task-head h1 {
@@ -26022,6 +26020,35 @@ button.ref-chip:focus-visible { outline: 2px solid currentColor; outline-offset:
     box-shadow: var(--base);
   }
 }
+/* D1184: the composer pressed into a card that asks (AnswerBox): a well with a rim, no ledge of its
+   own, one step tighter; its corners stay concentric with the round send. */
+.composer.inset {
+  --cb: 36px;
+  --cp: 6px; /* the send's ledge lands inside the well */
+  border-radius: calc(var(--cb) / 2 + var(--cp));
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.composer.inset.bare .words { padding-left: 14px; }
+.composer.inset textarea { color: var(--ink); }
+.composer.inset .send { position: relative; }
+.composer.inset .send::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; } /* 48 to a thumb */
+/* On the well the resting send is the card's own surface, or it would vanish into it. */
+.composer.inset .send.is-empty:disabled { --fill: var(--surface); --fill-top: var(--surface); }
+/* On the needs-you peach the sunken tint is mud: the well is the plain surface, its send sunken. */
+.decision .composer.inset, .call-card .composer.inset { background: var(--surface); }
+.decision .composer.inset .send.is-empty:disabled, .call-card .composer.inset .send.is-empty:disabled { --fill: var(--sunken); --fill-top: var(--sunken); }
+.composer.inset:has(textarea:focus-visible) {
+  box-shadow: inset 0 0 0 1px var(--line), 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+@media (pointer: coarse) {
+  .composer.inset:has(textarea:focus-visible) { box-shadow: inset 0 0 0 1px var(--accent); }
+}
+.answer-box { display: flex; flex-direction: column; align-items: stretch; gap: var(--s1); min-width: 0; animation: answer-in 220ms var(--ease) both; }
+.answer-box > .dk-quiet { align-self: flex-start; }
+.answer-box > .dk-quiet:has(> .btn.sm) { margin-inline-start: -10px; }
+@keyframes answer-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .answer-box { animation: none; } }
 /* The pictures picked: inside the card, above the words, on the card's own inset. */
 .composer-top,
 .composer > .replying {

@@ -10,6 +10,7 @@ import { DEFAULT_PARTNER } from "@ducter/protocol/src/partners.ts";
 import { A } from "./app.ts";
 import { ago, day, harnessName } from "./format.ts";
 import { isGoing } from "./going.tsx";
+import { handsetAskLine } from "./handset.tsx";
 import { echoes, failedReport, firstSentence, lastStepAt, outcomeOf, QUIET_STEP_MS, saidOf, stuckClause, stuckOf, turnStart } from "./onhand-brief.tsx";
 import { COMPUTERS, holderFacts, lensName, lensOf, mendingOf, mendWords, onTheWay, OTHER, prTrouble, quietWait, roundsBeat, roundsLine, soon, stoppedWait, storyOf, timeOf, waitNext, waitsForYou } from "./onhand.tsx";
 import { prFacts, prRowOf, prWords } from "./onhand-pr.tsx";
@@ -182,7 +183,7 @@ function rowSentence(x: Task, mark: RowSign, room: RowRoom): Pick<RowSays, "sent
   if (a === "needs_you") {
     // The title says which task it is: the question alone, never the title said again in front of it.
     const d = A.S.pendingDecision(x.id);
-    const q = x.card?.truth?.needs === "stopped" || d?.copyKey ? "" : (d?.stalled?.what ?? d?.question ?? reportOf(x)?.questions?.[0]?.text);
+    const q = x.card?.truth?.needs === "stopped" || d?.copyKey ? "" : (d?.stalled?.what ?? (d?.handset ? handsetAskLine(d) : d?.question) ?? reportOf(x)?.questions?.[0]?.text);
     return says(q || (words === stateLabel(a) ? "" : words), "needs");
   }
   // D1159: a merge they asked for that stopped waiting: why, as it is theirs again.

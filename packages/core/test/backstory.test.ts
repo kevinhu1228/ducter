@@ -4,6 +4,7 @@
 // middle counted when the subject is long, and the thread the lens filters by.
 import { afterEach, expect, test } from "bun:test";
 import type { Bodies } from "@ducter/protocol";
+import { computeBackstory } from "../src/backstory.ts";
 import { FakeClock } from "../src/clock.ts";
 import { startCore, type Core } from "../src/core.ts";
 import { tempDir } from "./helpers.ts";
@@ -176,4 +177,18 @@ test("a task no message of the person's started quotes none of their words", asy
   log.append({ stream: "channel", origin: "system", kind: "subject_card", body: { card: { key: "task:rel1", msgSeq: 0, title: "发 0.10.143", state: "working", line: "", taskId: "rel1", at: new Date(clock.now()).toISOString() } } });
   const { computeBackstory } = await import("../src/backstory.ts");
   expect(computeBackstory(log, "rel1")).toBeUndefined();
+});
+
+// On hel a second partner's phone card quoted what the person had just told the first one.
+test("a second partner's card quotes its own conversation, never another partner's", async () => {
+  const { core, clock } = await home();
+  const log = core.log;
+  const own = log.append({ stream: "channel:p2", persona: "p2", origin: "user", kind: "user_msg", body: { text: "用手机看看附近几点关门。" } } as never);
+  clock.advance(60_000);
+  log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "这封信在原稿上扩充。" } });
+  log.append({ stream: "task:ph1", persona: "p2", origin: "partner", kind: "task_open", body: { taskId: "ph1", persona: "p2", title: "看关门时间", project: "", place: { kind: "none" }, harness: "codex", brief: "…", language: "zh" } } as never);
+  const b = computeBackstory(log, "ph1")!;
+  expect(b.origin.text).toBe("用手机看看附近几点关门。");
+  expect(b.origin.seq).toBe(own.seq);
+  expect(JSON.stringify(b)).not.toContain("原稿");
 });

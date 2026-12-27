@@ -24,6 +24,13 @@ export const EyeShut = () => (
     <path d="M2 6.5c1.6 2 3.6 3 6 3s4.4-1 6-3M4.2 8.9 3 10.6M8 9.6v2M11.8 8.9l1.2 1.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
   </svg>
 );
+/** "It sees nothing meanwhile", said the same way on every step that is the person's own. */
+export const EyeNote = ({ words }: { words: string }) => (
+  <div class="signin-why">
+    <EyeShut />
+    <span>{words}</span>
+  </div>
+);
 const Chevron = ({ flip }: { flip?: boolean }) => (
   <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" style={flip ? { transform: "scaleX(-1)" } : undefined}>
     <path d="M11 4L6 9l5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />

@@ -3258,7 +3258,7 @@ const signin: Record<Lang, Record<string, string>> = {
     "signin.open": "Sign in",
     "signin.later": "Not now",
     "signin.resolved": "Signed in",
-    "signin.resolved.hold": "Not signing in for now",
+    "signin.resolved.hold": "Not now",
     "live.done": "Done",
     "live.notnow": "Not now",
     "live.blind": "It can't see this browser now",
@@ -4486,6 +4486,7 @@ export function usedArgs(fmt: string, n: number): boolean[] {
 /** D176: on an iPad the copy's "this phone" (这台手机 / This phone) names the iPad instead; D330: in a
  *  browser on a computer, the computer (这台电脑 / This computer), a desktop browser being no phone. */
 export type Handheld = "phone" | "ipad" | "computer";
+const ANDROID = /^(handset\.|chip\.handset$|wb\.phone\.)/;
 const onIpad = (s: string) => s.replace(/这台手机/g, "这台 iPad").replace(/\b([Tt])his phone\b/g, "$1his iPad");
 const onComputer = (s: string) => s.replace(/这台手机/g, "这台电脑").replace(/\b([Tt])his phone\b/g, "$1his computer");
 
@@ -4507,7 +4508,9 @@ export function strings(locale: Lang, handheld: Handheld = "phone"): Strings {
     let v = table[key] ?? en[key] ?? key; // a missing key shows itself, so it gets fixed
     // D684 (#270): a drawn shortcut in a sentence is said in this viewer's own words.
     v = keyWords(v);
-    if (handheld === "ipad") v = onIpad(v);
+    // The person's Android phone is a phone wherever its name is read (用这台手机 / Use this phone).
+    if (ANDROID.test(key)) {
+    } else if (handheld === "ipad") v = onIpad(v);
     else if (handheld === "computer") v = onComputer(v);
     if (onMissingArg) {
       // D519: a placeholder printed with no argument for it (「%s 要求修改」 reached a person).
