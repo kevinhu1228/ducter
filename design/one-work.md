@@ -159,6 +159,9 @@ from it. It removes most of what stands between, and leaves the gathering for la
 One made-up job on two computers, over several compactions, its direction changed twice, run three ways: today's Ducter,
 one plain Claude Code session, and this. Same models, three runs each, scored by code where it can be.
 
+The plain session and today's Ducter are built as arms (`packages/partner/eval/one-work`, D1201), on a job of one part so
+far; the job that needs parts, and two computers, come with the third arm.
+
 | Target | Today |
 |---|---|
 | Words reach the one doing it within 2 s | 29 s median |
