@@ -41,6 +41,8 @@ export interface Untils {
   /** D1175: a try of its goal is under way: its own timers would only open a second turn beside it. */
   drives(taskId: string): boolean;
   setJudge(j: Judge | undefined): void;
+  /** D1192: what the person has said about a task, newest first: its tries are judged by it. */
+  setSaid(f: (taskId: string) => { at: string; text: string; own: boolean }[]): void;
   stopAll(): void;
 }
 
@@ -151,6 +153,7 @@ export function createUntils(opts: {
   const { log, tasks } = opts;
   let judge = opts.judge;
   const loops = new Map<string, Loop>();
+  let saidOf: ((taskId: string) => { at: string; text: string; own: boolean }[]) | undefined;
 
   const snapshot = (l: Loop) => log.append({ stream: `task:${l.u.taskId}`, origin: "system", kind: "until", body: { ...l.u } });
 
@@ -238,7 +241,7 @@ export function createUntils(opts: {
       } else if (judge) {
         const data = [`state: ${report.state}`, report.summary, ...report.evidence.map((e) => `evidence ${e.kind}: ${e.label}`)].join("\n");
         try {
-          const v = await judge({ condition: l.u.condition, question: `Does this try show that "${l.u.condition}" now holds?`, data, parts: before?.parts ?? [], ...(prev ? { previous: prev.summary } : {}) });
+          const v = await judge({ condition: l.u.condition, question: `Does this try show that "${l.u.condition}" now holds?`, data, parts: before?.parts ?? [], ...((w) => (w?.length ? { said: w } : {}))(saidOf?.(l.u.taskId).map(({ at, text, own }) => ({ at, text, own }))), ...(prev ? { previous: prev.summary } : {}) });
           parts = markParts(before?.parts, v.parts);
           asks = v.asks === true;
           met = v.met;
@@ -378,6 +381,9 @@ export function createUntils(opts: {
     },
     setJudge(j) {
       judge = j;
+    },
+    setSaid(f) {
+      saidOf = f;
     },
     stopAll() {
       for (const l of loops.values()) clock.clearTimeout(l.rest);

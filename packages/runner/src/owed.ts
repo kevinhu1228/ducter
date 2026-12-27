@@ -23,7 +23,8 @@ export interface Owed {
   text: string;
   from: NonNullable<Bodies["task_event"]["from"]>;
   media?: MediaRef[];
-  conversation?: boolean;
+  /** "once" (D1192): for one time only. */
+  conversation?: boolean | "once";
   /** After the running turn, never into it. */
   queue?: boolean;
   /** Nobody hears a throw for these (or their sender was told they are taken): kept until they arrive. */
@@ -78,7 +79,7 @@ export const inLineOrder = (a: Owed, b: Owed): number => (a.at ?? a.seq) - (b.at
 export const wordsOf = (batch: readonly Owed[]): string => batch.map((o) => (o.maybe && o.text.trim() ? slashKeepsFirst(o.text, MAYBE_HAD) : o.text)).filter((s) => s.trim()).join("\n\n");
 
 /** Somebody asks for it: the person, their answer to a card, or the partner's own words to the task. Not what Ducter says by itself. */
-export const asksIt = (o: { from?: string; answer?: boolean; conversation?: boolean }): boolean => o.from === "user" || !!o.answer || !!o.conversation;
+export const asksIt = (o: { from?: string; answer?: boolean; conversation?: boolean | "once" }): boolean => o.from === "user" || !!o.answer || !!o.conversation;
 
 /** The keys of the lines above: what a home that starts looks for (runner RECOVERY_KEYS). */
 export const OWED_KEYS = ["owed", "carried", "handedBack", "unsent", "open", "letGo", "settled", "heard", "waits", "goOn", "stands", "line"] as const;
@@ -100,7 +101,7 @@ export function owedFrom(events: readonly LogEvent[]): { owed: Owed[]; unread: O
     if (b.role === "user" && raw.owed === true) {
       const o: Owed = {
         seq: e.seq, text: raw.whole ?? b.text ?? "", from: b.from ?? "user", keep: true, maybe: true,
-        ...(b.media?.length ? { media: b.media } : {}), ...(b.conversation ? { conversation: true } : {}),
+        ...(b.media?.length ? { media: b.media } : {}), ...(b.conversation ? { conversation: b.once ? ("once" as const) : true } : {}),
         ...(raw.delivered === "queue" ? { queue: true } : {}), ...(raw.answer ? { answer: true } : {}),
       };
       all.set(e.seq, o), owed.set(e.seq, o);

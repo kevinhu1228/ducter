@@ -108,7 +108,7 @@ test("hel's sequence: from now on, then a round's ask with run now, then the nex
   expect(lines).toContainEqual({ field: "said", to: LGTM });
 
   // 11:56 「请 review 的 loop 直接 review #551 吧」, then 现在看一次: this round only, never its goal.
-  const r = await partner(b, "keep_change", { id: "swj3zc4w", next_round: STEER, action: "look_now" });
+  const r = await partner(b, "keep_change", { id: "swj3zc4w", also: STEER, once: true, action: "look_now" });
   expect(r).toMatchObject({ ok: true, roundAsk: STEER, starts: "now" });
   b.clock.advance(2_000);
   await flush();
@@ -118,7 +118,11 @@ test("hel's sequence: from now on, then a round's ask with run now, then the nex
   const now = b.woke.at(-1)!.text;
   // The Keep first, verbatim: their words with what they added, then the round's own ask.
   expect(now.startsWith("到时间了：「持续评审 nowledge-co 的 PR」。接着做。\n\n「持续评审 nowledge-co 的 PR」现在的要求（每一轮都以这里为准）：")).toBe(true);
-  expect(now).toContain(`对方的话：「${BRIEF}\n\n${ONLY_REVIEWS}\n\n${LGTM}」`);
+  // D1192: what holds now, newest first, then the brief as how it began.
+  expect(now).toContain(`「${LGTM}」`);
+  expect(now.indexOf(LGTM)).toBeLessThan(now.indexOf(ONLY_REVIEWS));
+  expect(now.indexOf(ONLY_REVIEWS)).toBeLessThan(now.indexOf(BRIEF));
+  expect(now).toContain("这件事最初是这样交代的");
   expect(now).toContain(`这一轮对方交代先做（只限这一轮）：「${STEER}」`);
   // The agent's own note from last round comes after the person's words, as its note.
   expect(now.indexOf(NOTE)).toBeGreaterThan(now.indexOf(LGTM));
@@ -130,7 +134,7 @@ test("hel's sequence: from now on, then a round's ask with run now, then the nex
   expect(now).toContain("对方说过 PR 评审不用问");
   expect(now).toContain("https://github.com/nowledge-co/mem/pull/11196");
   // Its context compacted mid-round: the Keep and the round's ask are said again, first.
-  const again = afterCompaction(BRIEF, "第349轮…", b.core.keepNow!("swj3zc4w"));
+  const again = afterCompaction(BRIEF, "第349轮…", b.core.saidNow!("swj3zc4w"));
   expect(again.indexOf("现在的要求")).toBeLessThan(again.indexOf("<brief>"));
   expect(again).toContain(STEER);
 

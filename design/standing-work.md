@@ -39,17 +39,18 @@
 - **Life follows the mechanism**, and the person's gestures go to it: pause (until a time), resume, look
   now, stop. A helper paused holds its address closed and keeps the Keep paused (not stopped).
 - **What waits for the person** is in 待你处理 once, naming the Keep; the sheet says the count.
-- **Three scopes, three places (D540, D593).** What the person says about the work is one of three, and
-  the partner's `keep_change` judges which (no phrase matching): **this round only** ("这轮先审 #551") is
-  `next_round` (with `look_now` to start now), kept as `next`, taken at that round's wake into `now`
-  (said again if the round's context is compacted) and gone at the next wake; a round under way hears it at
-  once. **From now on** ("以后只发 /lgtm", "不用再看 100gle") is `also`, added to the person's words (`said`),
-  which every round reads first; a round under way hears it at once. **When it all ends** ("盯到 #10932 合并")
+- **Three scopes, three places (D540, D593, D1192).** What the person says about the work is one of three, and
+  the partner's `keep_change` judges which (no phrase matching). **From now on** is `also`, and it is what a
+  correction is unless said otherwise: added to the person's words (`said`), which every round reads first; a
+  round under way hears it at once. **This round only** ("这轮先审 #551") is `also` with `once` (and `look_now` to
+  start now), kept as `next`, taken at that round's wake into `now` (said again if the round's context is
+  compacted) and gone at the next wake; a round under way hears it at once. **When it all ends** ("盯到 #10932 合并")
   is `until`; a round that finds it holds reports done, and that stops the Keep for good. A round's ask or a
   standing rule is never `until`.
 - **Every round hears the Keep first (D593).** A round's wake is one line naming the Keep (the transcript and
-  the keeper read it as a wake), then **「{title}」现在的要求（每一轮都以这里为准）**: the person's words
-  whole, its end (only when the loop really ends on it), when it speaks, its limits, this round's ask, and
+  the keeper read it as a wake), then **「{title}」现在的要求（每一轮都以这里为准）**: what the person has said
+  that still holds, newest first, then the brief it opened with as how it began (D1192, `focus-window.md`; with
+  nothing said since, their words whole), its end (only when the loop really ends on it), when it speaks, its limits, this round's ask, and
   that the agent's earlier notes and checkpoints are only notes (work the Keep doesn't ask for is not done any
   more). Then the round's protocol and the person's clock, then the agent's own note from its last round, as
   its note, then what the person allowed without asking and, for a review Keep, the review requests the to-do
@@ -58,6 +59,10 @@
   own note ("…100gle 分派、Backbone 生产部署及 Cloud 小时门禁") opened every wake for two days after the
   person said "only reviews". Rolling to a fresh session every N rounds was not added: D394 already starts
   each round fresh; what carried the old work was the state, now the Keep first.
+- **An Auto made for work under way starts from what was said (D1192).** Its record is its task's: what they said
+  before it was made counts as much as what is added to it, and what was added still holds for the task after the
+  Auto ended. Its `said` keeps the brief the task opened with, dated when the task opened; the reading of its rounds
+  (D1130) never says that brief back as something the person said since.
 - **D598, work handed to a helper is held, or said as not taken.** A task on this home hands a helper work with
   `agent_message` to its name, or the partner with `keep_change` `hand`: either writes the arrival at the helper's
   address here (`bridge_msg` in, `local`, `fromTask`), never through Nowledge Mem and never behind a card (making the
@@ -146,7 +151,8 @@
   did anything reach the end the person asked for? If not, it says what holds it. After a card it isn't
   asked again for a day. One question of an Auto at a time.
 - **D1175, a task kept going until something holds** (`until.ts`). The judge splits the person's condition once into its
-  parts and marks each done, open or waiting on someone after every try; a part closed is progress. The next try names
+  parts and marks each done, open or waiting on someone after every try, by what the person has said about the work
+  and not the goal's sentence alone (D1192); a part closed is progress. The next try names
   the open part to do first, and after five that closed none says to stop polishing. When all that is left waits on
   others, no try is sent: the task says what it waits for and looks again after 30, 60, then every 120 minutes. The
   partner hears of a report that asks something of someone else, of a rest, and of ten tries that closed nothing. The

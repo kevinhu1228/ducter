@@ -91,7 +91,7 @@ test("hel's #551: the one-off ask and the standing permission both reach the rou
   expect(b.gh.reviews).toEqual([]);
 
   // 17:47 local: 「请 review 的 loop 直接 review …/pull/551 吧」: the partner steers the next round, now.
-  const r = await partner(b, "keep_change", { id: "swj3zc4w", next_round: STEER, action: "look_now" });
+  const r = await partner(b, "keep_change", { id: "swj3zc4w", also: STEER, once: true, action: "look_now" });
   expect(r).toMatchObject({ ok: true, roundAsk: STEER, starts: "now", nextRound: "kept: that round's wake carries it first" });
   // Never its goal: the Keep's end stays as it was.
   const k = b.core.keeps.get(b.core.keeps.ofTask("swj3zc4w")!.id)!;
@@ -152,7 +152,7 @@ test("a one-off ask while a round is under way reaches it now; a review outside 
   await flush();
   expect(b.woke).toHaveLength(1);
   expect(b.core.tasks.get("swj3zc4w")!.attention).toBe("working");
-  const r = await partner(b, "keep_change", { id: "swj3zc4w", next_round: STEER });
+  const r = await partner(b, "keep_change", { id: "swj3zc4w", also: STEER, once: true });
   expect(r).toMatchObject({ ok: true, nextRound: "told: the round under way has it now" });
   expect(b.woke.at(-1)!.text).toContain(`对方刚交代，这一轮先做：「${STEER}」`);
   expect(b.core.keeps.get(b.core.keeps.ofTask("swj3zc4w")!.id)!.next).toBeUndefined();

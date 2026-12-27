@@ -226,7 +226,6 @@ const CARRY_CHECKPOINTS = 6;
 const FRESH_ROUND_HARNESSES = new Set(["codex", "claude-code"]);
 /** D394: a rest this long outlives any prompt cache (Anthropic's 5 min or 1 h, OpenAI's minutes): resuming saves nothing. */
 const FRESH_AFTER_REST_MS = 30 * 60_000;
-const CARRY_SAID = 5;
 const clip = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n - 1) + "…");
 
 interface StartCtx {
@@ -1325,7 +1324,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   }
 
   /** Returns false when the turn was held for the folder question (askFirst). */
-  async function sendTurn(t: TaskRt, text: string, from: From, logged = false, media?: MediaRef[], conversation = false, owed: Owed[] = []): Promise<boolean> {
+  async function sendTurn(t: TaskRt, text: string, from: From, logged = false, media?: MediaRef[], conversation: boolean | "once" = false, owed: Owed[] = []): Promise<boolean> {
     clearTimeout(t.parkTimer);
     t.limitStopped = undefined;
     if (folderOf(t) && !t.gated) {
@@ -1371,8 +1370,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   // that may answer the person's open decision; a wake, a watcher's news and Ducter's notes do not.
   /** answer (#363): the person's answer Ducter carries (a Go, a reply on the card): not the person at work in the task. */
   /** kept (D974): words nobody hears a throw for (a word in an Auto's thread): held, never lost. */
-  const logInput = (t: TaskRt, text: string, from: From, mode: string, clientId?: string, media?: MediaRef[], conversation = false, answer = false, kept = false, owed = false) =>
-    logEvent(t, { role: "user", from, text: preview(text, SAID_MAX), ...(clientId ? { clientId } : {}), ...(media?.length ? { media } : {}), ...(conversation ? { conversation: true as const } : {}), raw: { delivered: mode, ...(answer ? { answer: true } : {}), ...(kept ? { kept: true } : {}), ...(owed ? { owed: true, ...(text.length > SAID_MAX ? { whole: text } : {}) } : {}) } });
+  const logInput = (t: TaskRt, text: string, from: From, mode: string, clientId?: string, media?: MediaRef[], conversation: boolean | "once" = false, answer = false, kept = false, owed = false) =>
+    logEvent(t, { role: "user", from, text: preview(text, SAID_MAX), ...(clientId ? { clientId } : {}), ...(media?.length ? { media } : {}), ...(conversation ? { conversation: true as const } : {}), ...(conversation === "once" ? { once: true as const } : {}), raw: { delivered: mode, ...(answer ? { answer: true } : {}), ...(kept ? { kept: true } : {}), ...(owed ? { owed: true, ...(text.length > SAID_MAX ? { whole: text } : {}) } : {}) } });
 
   /**
    * D206: the pictures for the agent, as files on the home (a worker's session ships their bytes),
@@ -1430,7 +1429,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
    * home that restarted and asks again is answered, never run again. A session that turns out to
    * be over is let go of here, at once, whoever was speaking (D1155).
    */
-  async function deliver(t: TaskRt, text: string, mode: "turn" | "steer", from: From, logged = false, media?: MediaRef[], inputId?: string, conversation = false, owed: Owed[] = []): Promise<void> {
+  async function deliver(t: TaskRt, text: string, mode: "turn" | "steer", from: From, logged = false, media?: MediaRef[], inputId?: string, conversation: boolean | "once" = false, owed: Owed[] = []): Promise<void> {
     // D135: what waits for the next turn (the save ask; the brief and progress after a
     // compaction) goes first, logged as the runner's own words. Never before a /compact (D288): it
     // has to stay the message's first word to be a command; it waits for the words after.
@@ -2089,7 +2088,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
     // A finished or held task goes back to work.
     if (woke || currentAttention(t) !== "working") setState(t, "working", "hot");
     const media = batch.flatMap((o) => o.media ?? []);
-    if (!(await sendTurn(t, text, from, !g, media.length ? media : undefined, batch.some((o) => o.conversation), batch))) for (const o of batch) o.done = "prompted";
+    if (!(await sendTurn(t, text, from, !g, media.length ? media : undefined, batch.some((o) => o.conversation === true) || (batch.some((o) => o.conversation) && "once"), batch))) for (const o of batch) o.done = "prompted";
   }
 
   /**
@@ -2660,10 +2659,10 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
           ? outsideOver(harnessName(t.handedFrom), await carryOver(t), t.outsideSeed?.summary)
           : handedOver(harnessName(t.handedFrom), progress.slice(-CARRY_CHECKPOINTS), await carryOver(t))
         : t.roundSeed
-          ? core.keepNow?.(t.id)
+          ? core.inRounds?.(t.id)
             ? ((t.seedAfter = true), freshRoundAfter(progress.slice(-CARRY_CHECKPOINTS)))
-            : freshRound(progress.slice(-CARRY_CHECKPOINTS))
-          : startedAfresh(progress, (await carryOver(t)).report);
+            : freshRound(progress.slice(-CARRY_CHECKPOINTS), core.saidNow?.(t.id))
+          : await carryOver(t).then((c) => startedAfresh(progress, c.report, c.now));
     // #363: what the seed says is kept until a session takes it (a start that failed is tried again with it).
     const kept = { roundSeed: t.roundSeed, movedFrom: t.movedFrom, outsideOver: t.outsideOver, was: t.was };
     t.roundSeed = undefined;
@@ -2936,29 +2935,23 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
 
   /**
    * D282: the task's own history, condensed for another agent: its last report and its questions,
-   * the person's words since, the agent's last words, and what the branch holds. From the Log, so
+   * what the person has said that still holds, the agent's last words, and what the branch holds. From the Log, so
    * it holds after a restart too; the branch only when it answers within two seconds.
    */
   async function carryOver(t: TaskRt): Promise<CarryOver> {
     const evs = core.log.read({ stream: stream(t.id), kinds: ["report", "task_event"], limit: 50_000 });
     const out: CarryOver = {};
-    let after = -1;
     for (let i = evs.length - 1; i >= 0; i--) {
       const e = evs[i]!;
       if (e.kind !== "report") continue;
       const r = e.body as Bodies["report"];
       if (r.state === "progress") continue;
       out.report = { state: r.state, summary: clip(r.summary, 600), questions: (r.questions ?? []).map((q) => clip(`${q.text}${q.default ? ` (default: ${q.default})` : ""}`, 300)) };
-      after = e.seq;
       break;
     }
-    const said: string[] = [];
-    for (const e of evs) {
-      if (e.kind !== "task_event" || e.seq <= after) continue;
-      const b = e.body as Bodies["task_event"];
-      if (b.role === "user" && b.from === "user" && b.text?.trim()) said.push(clip(b.text.trim(), 400));
-    }
-    if (said.length) out.said = said.slice(-CARRY_SAID);
+    // D1192: all that still holds, passed on or their own, before or after that report.
+    const now = core.saidNow?.(t.id);
+    if (now) out.now = now;
     for (let i = evs.length - 1; i >= 0; i--) {
       const b = evs[i]!.body as Bodies["task_event"];
       if (evs[i]!.kind === "task_event" && b.role === "assistant" && b.text?.trim()) {
@@ -3309,9 +3302,10 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
     const { brief, progress } = briefAndProgress(t);
     // The person's own Compact now: the brief again goes before their next words, never into
     // the compacting turn itself (steered in, it reads as "carry on" and the agent redoes the work).
-    const keep = core.keepNow?.(t.id);
-    if (t.compactTurn) t.prefix.push(afterCompaction(brief, progress, keep));
-    else sayBeforeNextInput(t, afterCompaction(brief, progress, keep));
+    // D1192: before the brief, what the person has said since: any task, in rounds or not.
+    const now = core.saidNow?.(t.id);
+    if (t.compactTurn) t.prefix.push(afterCompaction(brief, progress, now));
+    else sayBeforeNextInput(t, afterCompaction(brief, progress, now));
   }
 
   /** `own`: of the session it has now; the last words of one let go of say nothing of what this one read. */
@@ -5320,7 +5314,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
     openTaskEarly: (input, brief, media) => open({ ...input, brief: "" }, brief, media),
 
     async send(taskId, text, mode, from = "partner", clientId, media, opts) {
-      const conversation = opts?.conversation === true;
+      const conversation = opts?.conversation ?? false;
       const t = get(taskId);
       if (typeof text !== "string" || (!text.trim() && !media?.length)) throw new Error("send needs non-empty text");
       if (t.dropped) throw new Error(`task ${taskId} was dropped`);
@@ -5641,7 +5635,7 @@ ${noCopyAnswer(wordsOf(batch.filter((o) => !g.seqs.includes(o.seq))))}`;
         const own = ownId && h === fromHarness && canThere?.sessions ? await bringSession({ harness: h, sessionId: ownId, account: leaves.account, old: leaves.ops, ops, cwd: resolved.cwd }) : undefined;
         if (own?.ok) {
           t.sessionId = ownId;
-          t.carried = carriedOn({ how: "own", moved: { from: t.movedFrom.from, to: to.name, ...(to.signIn ? { signIn: to.signIn } : {}) }, was: leaves.cwd, now: resolved.cwd, ...(files ? { files } : {}) });
+          t.carried = carriedOn({ how: "own", moved: { from: t.movedFrom.from, to: to.name, ...(to.signIn ? { signIn: to.signIn } : {}) }, was: leaves.cwd, now: resolved.cwd, ...(files ? { files } : {}), ...((now) => (now ? { carry: { now } } : {}))(core.saidNow?.(taskId)) });
         }
         logEvent(t, {
           role: "system",

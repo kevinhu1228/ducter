@@ -96,7 +96,7 @@ describe("D598: what counts as work handed to a helper", () => {
 
     // Only a Keep that takes work as it comes takes a piece handed to it.
     const loop = keeps.all().find((k) => k.from.kind === "loop" && k.life === "on")!;
-    expect(await keeps.change(loop.keepId, { hand: "审 #551" }, { by: "partner" })).toMatchObject({ ok: false, error: expect.stringContaining("next_round") });
+    expect(await keeps.change(loop.keepId, { hand: "审 #551" }, { by: "partner" })).toMatchObject({ ok: false, error: expect.stringContaining("also with once") });
     expect(await keeps.change(h.keepId, { hand: "  " }, { by: "partner" })).toMatchObject({ ok: false });
   });
 
