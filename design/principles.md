@@ -72,8 +72,8 @@ actor and one trigger. Waiting, parking, and sleeping cost no attention. Park ag
 archive lazily: follow-ups arrive days later. (private research, 2026-11-08)
 
 **11. Handoff = a curated push plus progressive pull.**
-A brief carries the user's verbatim words, the decisions, the done-criteria, the scope, the
-write set, and quoted messages. Read tools let the window fetch anything else. A long job
+A brief is the user's own words, whole, put in by code; what the partner adds is a note marked as its
+own, facts only, never a limit they didn't give (D1198). Read tools let the window fetch anything else. A long job
 never forks the whole channel. Each write set has one writer. (private research, 2026-11-08)
 
 **12. A typed report is the only way a window wakes the main AI.**

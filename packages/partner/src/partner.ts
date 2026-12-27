@@ -51,6 +51,8 @@
 //   turn covered. On start, triggers after that seq (a turn cut off by the restart, or events
 //   that arrived while down) are queued again; user messages that already got a reply are not.
 import { carriedWords } from "./carried-words.ts";
+import { namedEarlier, turnWords } from "./own-words.ts";
+import { type MarkedWords, markWords } from "../../protocol/src/marked-note.ts";
 import { APP_GUIDE } from "./app-guide.ts";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
@@ -235,6 +237,8 @@ interface TurnState {
   /** D373: a finished task taken up again before any line: the next line said is its ack. */
   lateContinue?: string;
   userTexts: string[];
+  /** D1198: the tasks that have this turn's words of the person's: said to each once. */
+  wordsTo?: Set<string>;
   /** Experiment (research/277): the tools this turn called, by name (keep_example's second offer). */
   toolsUsed?: Set<string>;
   /** D333: Bridge messages bridge_check took in this turn (their requests still wait for the user's go). */
@@ -3408,11 +3412,18 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     }
     return `Task opened. It went to ${agent}, not ${harnessName(w.said.harness)}, because the user said earlier "${quote}" (never saved as a rule). ${asked ? "They were asked about keeping it before" : "Ducter already asked them once, with a card under your ack, whether to keep it as a rule"}. Your turn is done: write nothing more and call nothing else (no rule_save: their answer on the card keeps it).`;
   };
-  const withVerbatim = (brief: string, userTexts: string[]) => {
-    const missing = userTexts.map((t) => t.trim()).filter((t) => t && !brief.includes(t));
-    if (!missing.length) return brief;
-    return `${brief.trimEnd()}\n\nUser's words (verbatim):\n${missing.map((t) => `> ${t.replace(/\n/g, "\n> ")}`).join("\n")}`;
+  // D1198: what a task is told has two voices. The person's words come from the Log, whole; the
+  // partner's own go beside them as a note marked as its own (protocol/src/marked-note.ts).
+  const wordsOfTurn = (t: TurnState | null | undefined, earlier: unknown): { words: MarkedWords[]; came: string[]; missing: string[] } => {
+    const messageAt = (seq: number) => core.log.read({ fromSeq: seq, limit: 1 }).find((e) => e.seq === seq && e.kind === "user_msg");
+    const now = turnWords(t?.triggers ?? [], ctx.decision, messageAt);
+    const before = namedEarlier(core.log, "channel", earlier, new Set((t?.triggers ?? []).map((e) => e.seq)));
+    const clean = (s: string) => redactSecrets(s, t?.userTexts ?? []);
+    return { words: [...before.words, ...now.words].map((w) => ({ ...w, text: clean(w.text) })), came: now.came.map(clean), missing: before.missing };
   };
+  const partnerName = () => core.persona.name || "Ducter";
+  const EARLIER_FIELD = { type: "array", items: { type: "string" }, default: [], description: "When this turn's words rest on earlier messages of theirs (\"like that\", \"按刚才说的\"): the first words of each, copied; Ducter passes them on whole. They stand alone: []" };
+  const NOT_FOUND = "No message of the user's in this conversation has these words, so they were not passed on as theirs.";
 
   // D426: the lines a many-things message asked for, under the person's newest message of the turn.
   const linesUnder = (t: TurnState | null | undefined, taskId: string, words: string[], heldKey?: string) => {
@@ -3443,9 +3454,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   tools.register(
     "partner",
     "task_open",
-    "Open a task: a separate working session in its own place (repo, folder, browser) for anything that needs a place, writes, or takes more than ~10s. A follow-up on a task's work (the same errand or goal, builds on what it found or changed, needs its sign-ins, files or branch) is NOT a new task: task_send it to that task, even when done; it keeps its session, place and agent. Open a new task only for separate work, or when the user asks for a new one; if it must build on an unmerged task branch, set place.baseBranch to that branch. Write the one-sentence ack BEFORE calling this. Fill the fields in this order: title, kind, needs (only when it needs something of a computer), place ({\"kind\":\"none\"} when it has none), then brief last: the task starts as soon as its title and place are written. The brief must quote the user's words verbatim and list decisions, done-criteria, out of scope, and the place. " +
+    "Open a task: a separate working session in its own place (repo, folder, browser) for anything that needs a place, writes, or takes more than ~10s. A follow-up on a task's work (the same errand or goal, builds on what it found or changed, needs its sign-ins, files or branch) is NOT a new task: task_send it to that task, even when done; it keeps its session, place and agent. Open a new task only for separate work, or when the user asks for a new one; if it must build on an unmerged task branch, set place.baseBranch to that branch. Write the one-sentence ack BEFORE calling this. Fill the fields in this order: title, kind, needs (only when it needs something of a computer), place ({\"kind\":\"none\"} when it has none), then note last: the task starts as soon as its title and place are written. The user's words of this turn go to it by themselves. " +
       'Choose place {"kind":"browser"} when the work happens on the web: looking something up, checking or reading a page or site, comparing products, filling a form. Codex and Claude Code tasks work in the user\'s own Chrome with their own browser tools (signed in as the user, in a window of their own) and never sign in, submit, post or pay without the user\'s Go; otherwise the task uses Ducter\'s own browser, which keeps its sign-ins between tasks. Any Codex task can also operate apps on this Mac with its Computer Use; say so when a task will. ' +
-      "A browser task never signs in, submits, posts, buys, or pays by itself: it stops and asks the user with a question, so put that in the brief's out of scope. To buy or book (a ticket, a cart): one task with needs.buy (what a task found: task_send it); it stops at the checkout with one card and the user pays with their own tap." +
+      "A browser task never signs in, submits, posts, buys, or pays by itself (it knows; don't tell it): it stops and asks. To buy or book (a ticket, a cart): one task with needs.buy (what a task found: task_send it); it stops at the checkout with one card and the user pays with their own tap." +
       "Returns at once; the task reports back on its own. Never wait on it.",
     () => ({
       type: "object",
@@ -3486,7 +3497,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
             long: { type: "boolean", description: "Long or ongoing work (an hour or more, a loop, a wait): better on a computer that doesn't sleep" },
             heavy: { type: "boolean", description: "Heavy on memory (builds, tests, type checks, Playwright, a dev server, evals): goes where [devices] shows room" },
             draw: { type: "boolean", description: "It makes a picture (画一张…, draw, generate an image): only an agent that generates images takes it" },
-            reviews: { type: "boolean", description: "Its whole job is reviewing other people's pull requests (a review loop/Keep: it reads the PRs waiting on the user and reports reviews). Set it from the brief once, now. Never for a task that fixes code, opens its own PR, or hands its PR to a helper: those get no review_report" },
+            reviews: { type: "boolean", description: "Its whole job is reviewing other people's pull requests (a review loop/Keep: it reads the PRs waiting on the user and reports reviews). Set it once, now. Never for a task that fixes code, opens its own PR, or hands its PR to a helper: those get no review_report" },
             phone: { type: "string", enum: ["mine", "ducter", "any"], description: "It works in an app on a phone; which phone. mine: the user's own, with their apps, accounts and messages (用我的手机, 我的微信, their orders, \"on my Pixel\"). ducter: Ducter's own clean phone with none of their accounts (用你的手机 = yours, Ducter's; 在安卓上试我们的 App, install an APK, a fresh phone). any: either does (an app anyone can open, nothing of theirs). Unsure: mine. Set it even when no phone is set up yet: Ducter offers the user the one tap that sets it up. Never tell the user about adb, USB or wireless debugging, a cable or Developer options" },
           },
         },
@@ -3504,18 +3515,21 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           description: `Which AI runs the task (${PARTNER_NAMED_HARNESS_IDS.map((h) => `${h} = ${HARNESSES[h].name}`).join(", ")}, or an installed & consented custom ACP agent's id as [devices] lists it). Omit it: the user's default runs it. Name one only when the user asks for it (now, or earlier in the conversation: \"别用 X\" means name another), or a [devices] line shows the device has only that one signed in.`,
         },
         model: { type: "string", description: "Only with harness, and only when the user names a model; written the way that harness names its models." },
-        brief: { type: "string", description: "Last, after title and place: the user's verbatim words, decisions, done-criteria, out of scope, place" },
+        earlier: EARLIER_FIELD,
+        note: { type: "string", description: "Last. Facts you know that their words don't say and the task can't see: a path, a link, what was settled. What to do, and what not to do, is theirs to say: never retell it or add to it. No facts: leave it out" },
         media: {
           type: "array",
           items: { type: "string" },
-          description: `Pictures the task needs, by the id in [with … picture <id>] (the user's or a task's). It sees them with its brief. ${HARNESS_IDS.filter((h) => !HARNESSES[h].images).map((h) => HARNESSES[h].name).join(", ")} can't see pictures: leave harness out or name one that can.`,
+          description: `Pictures the task needs, by the id in [with … picture <id>] (the user's or a task's). It sees them at its start. ${HARNESS_IDS.filter((h) => !HARNESSES[h].images).map((h) => HARNESSES[h].name).join(", ")} can't see pictures: leave harness out or name one that can.`,
         },
       },
-      required: ["title", "brief"],
+      required: ["title", "earlier"],
     }),
-    async (raw0: { title?: unknown; brief?: unknown; place?: Place; project?: string; harness?: TaskAgentId; model?: string; forMessage?: unknown; needs?: unknown; media?: unknown; group?: unknown; kind?: unknown; asks?: unknown; where?: unknown; replaces?: unknown; effort?: unknown }) => {
+    async (raw0: { title?: unknown; note?: unknown; brief?: unknown; place?: Place; project?: string; harness?: TaskAgentId; model?: string; forMessage?: unknown; needs?: unknown; media?: unknown; group?: unknown; kind?: unknown; asks?: unknown; where?: unknown; replaces?: unknown; effort?: unknown; earlier?: unknown }) => {
       // D462: the same call twice in one turn (Codex, live in the eval: two identical task_opens,
       // two tasks on one branch) opens one task; the second gets the first's answer.
+      // D1198: `note` is what it is; `brief` its name before.
+      if (raw0 && raw0.brief === undefined && typeof raw0.note === "string") raw0 = { ...raw0, brief: raw0.note };
       const t0 = turn;
       let handledCounted = false;
       const markHandled = () => {
@@ -3524,7 +3538,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           t0.opensHandled++;
         }
       };
-      const sig = t0 && typeof raw0?.title === "string" ? JSON.stringify([raw0.title, raw0.place ?? null, raw0.brief ?? null]) : "";
+      const sig = t0 && typeof raw0?.title === "string" ? JSON.stringify([raw0.title, raw0.place ?? null, raw0.brief ?? null, raw0.earlier ?? null]) : "";
       // One that was refused (D373's ask back, a missing brief) runs again: calling it again is the answer.
       const prev = sig ? t0!.openSigs?.get(sig) : undefined;
       let done: (v: unknown) => void = () => {};
@@ -3560,16 +3574,20 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       const helperWho = (m: Bodies["bridge_msg"], helper: string) => (m.local && !m.fromTask ? said(userLang() ?? NO_WORDS_YET, "helperBriefYou", { helper }) : undefined);
       const fromLine = (m: Bodies["bridge_msg"]) => (m.fromTask ? `\n${said(userLang() ?? NO_WORDS_YET, "helperFromTask", { task: m.fromTask, title: core.tasks.get(m.fromTask)?.title ?? "" })}` : "");
       // D609: a helper's task can hand work back with why (returned: it tried; declined: out of scope).
+      // D1198: what Ducter's code puts before the note (whose work it is, a helper's own rules): never part of the note.
+      let lead = "";
+      const led = (text: string) => ((lead = `${text}\n`), `${lead}${raw.brief}`);
+      if (raw && raw.brief === undefined) raw = { ...raw, brief: "" };
       const handBackNote = (helper: string) => `If this is outside what ${helper} takes, or it cannot be done, report_to_main with state "blocked" and handoff {back: "declined" or "returned", why: "..."}: Ducter sends it back to whoever handed it over, with your reason.`;
       if (trustedFor && typeof raw?.brief === "string")
         raw = helperFor
-          ? { ...raw, forMessage: trustedFor.messageId, brief: `${helperWho(trustedFor, helperFor.name) ?? said(userLang() ?? NO_WORDS_YET, "helperBrief", { agent: trustedFor.agent, helper: helperFor.name })}${fromLine(trustedFor)}\n${helperFor.brief ? `${helperFor.brief}\n\n` : ""}${handBackNote(helperFor.name)}\n${raw.brief}` }
-          : { ...raw, forMessage: trustedFor.messageId, brief: `${said(userLang() ?? NO_WORDS_YET, "trustedBrief", { agent: trustedFor.agent })}\n${raw.brief}` };
+          ? { ...raw, forMessage: trustedFor.messageId, brief: led(`${helperWho(trustedFor, helperFor.name) ?? said(userLang() ?? NO_WORDS_YET, "helperBrief", { agent: trustedFor.agent, helper: helperFor.name })}${fromLine(trustedFor)}\n${helperFor.brief ? `${helperFor.brief}\n\n` : ""}${handBackNote(helperFor.name)}`) }
+          : { ...raw, forMessage: trustedFor.messageId, brief: led(said(userLang() ?? NO_WORDS_YET, "trustedBrief", { agent: trustedFor.agent })) };
       else if (!trustedFor && typeof raw?.forMessage === "string" && typeof raw?.brief === "string") {
         // D598: the user handed it over through you (keep_change hand) or spoke in the same turn: still the helper's brief.
         const m0 = bridgeIn(raw.forMessage.trim());
         const h0 = m0?.helper ? core.helpers?.get(m0.helper) : undefined;
-        if (m0 && h0 && !raw.brief.includes(h0.brief || "\u0000")) raw = { ...raw, brief: `${helperWho(m0, h0.name) ?? said(userLang() ?? NO_WORDS_YET, "helperBrief", { agent: m0.agent ?? m0.from ?? "agent", helper: h0.name })}${fromLine(m0)}\n${h0.brief ? `${h0.brief}\n\n` : ""}${handBackNote(h0.name)}\n${raw.brief}` };
+        if (m0 && h0 && !raw.brief.includes(h0.brief || "\u0000")) raw = { ...raw, brief: led(`${helperWho(m0, h0.name) ?? said(userLang() ?? NO_WORDS_YET, "helperBrief", { agent: m0.agent ?? m0.from ?? "agent", helper: h0.name })}${fromLine(m0)}\n${h0.brief ? `${h0.brief}\n\n` : ""}${handBackNote(h0.name)}`) };
       }
       // D927: an inbox Auto's file decides where its items run (its `computer` and
       // `agent`, as applied); what can't hold falls back by D157's ranking and is said once on the item.
@@ -3593,8 +3611,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       const briefIn = typeof raw?.brief === "string" ? raw.brief.trim() : "";
       const trimmedHarness = typeof raw?.harness === "string" ? raw.harness.trim() : undefined;
       if (trimmedHarness) { const bad = taskAgentError(trimmedHarness, core.taskAgentCheck ?? {}); if (bad) return { ok: false, error: bad }; }
-      if (!briefIn) return { ok: false, error: "task_open needs `brief` (the user's words, decisions, done-criteria, out of scope, place) and `title`." };
-      const firstLine = briefIn.split("\n").find((l) => l.trim())!.replace(/^[#>*\-\s"“]+/, "").trim();
+      const told = wordsOfTurn(turn, raw?.earlier);
+      if (!briefIn && !told.words.length) return { ok: false, error: "task_open needs `note` here (what the task is to do, and what you know that helps) and `title`: no words of the user's go with it this turn." };
+      const firstLine = ((told.words.at(-1)?.text ?? briefIn).split("\n").find((l) => l.trim() && !l.startsWith(">")) ?? "").replace(/^[#>*\-\s"“]+/, "").trim();
       const title = (typeof raw.title === "string" && raw.title.trim()) || (firstLine.length > 60 ? firstLine.slice(0, 59) + "…" : firstLine);
       const args = { ...raw, ...(raw?.harness !== undefined ? { harness: trimmedHarness || undefined } : {}), title, brief: briefIn };
       const t = turn;
@@ -3707,7 +3726,10 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       const effort = raw.effort === "high" || raw.effort === "low" ? raw.effort : undefined;
       // D426: the things this task does of what the message asked, listed in its brief and under the message.
       const askWords = askList(raw.asks);
-      const own = redactSecrets(withVerbatim(args.brief, userTexts), userTexts);
+      const noted = redactSecrets(lead && args.brief.startsWith(lead.trimEnd()) ? args.brief.slice(lead.trimEnd().length).trim() : args.brief, userTexts);
+      // Another agent's request with no word of the person's in the turn: the text passes on that request (D609).
+      const marked = forOriginal && !told.words.length ? noted : markWords({ words: told.words, came: told.came, note: noted, who: partnerName() });
+      const own = [lead.trimEnd(), marked].filter(Boolean).join("\n\n");
       // D1181: what the person typed into the task this one carries on (or names) goes with it.
       const brief = own + carriedWords(core, core.persona.id, own, replaces) + (effort === "high" ? CAREFUL_BRIEF : "") + asksBrief(askWords);
       const lineUp = (taskId: string, heldKey?: string) => {
@@ -3737,8 +3759,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         : groupName && groups && !mine
           ? GROUP_NOTE
           : OPENED_NOTE;
+      const notFound = told.missing.length ? { notPassedOn: told.missing.map((x) => clipLine(x, 80)), why: NOT_FOUND } : {};
       const joinGroup = (taskId: string) => {
-        if (t) (t.openedIds ??= []).push(taskId);
+        if (t) (t.openedIds ??= []).push(taskId), (t.wordsTo ??= new Set()).add(taskId);
         if (groupName && groups) groups.join(core.persona.id, groupName, [taskId], "partner");
       };
       // A split whose first part was opened without its group (eval: haiku named it from part 2 on):
@@ -3787,7 +3810,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           joinGroup(card.taskId);
           lineUp(card.taskId);
           await claimFor(card);
-          return { ok: true, taskId: card.taskId, title: card.title, place: card.place, attention: card.attention, ...(placedOn ? { where: placedOn } : {}), ...replacedFact(), note: kindNote(card.taskId, note) };
+          return { ok: true, taskId: card.taskId, title: card.title, place: card.place, attention: card.attention, ...(placedOn ? { where: placedOn } : {}), ...replacedFact(), ...notFound, note: kindNote(card.taskId, note) };
         }
         early.brief.reject(new Error("the call names another place, agent or needs")); // dropped; opened below instead
       } else if (t) {
@@ -3870,9 +3893,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         const facts = { opened: openedLine(card.place, cloning), ...replacedFact(), ...(autoAt?.said ? { autoWhere: autoAt.said } : {}) };
         if (cloneLine) {
           tellUser(cloneLine);
-          return { ok: true, taskId: card.taskId, title: card.title, place: card.place, attention: card.attention, ...facts, ...(placedOn ? { where: placedOn } : {}), note: CLONE_NOTE };
+          return { ok: true, taskId: card.taskId, title: card.title, place: card.place, attention: card.attention, ...facts, ...(placedOn ? { where: placedOn } : {}), ...notFound, note: CLONE_NOTE };
         }
-        return { ok: true, taskId: card.taskId, title: card.title, place: card.place, attention: card.attention, ...facts, ...(placedOn ? { where: placedOn } : {}), note: kindNote(card.taskId, note) };
+        return { ok: true, taskId: card.taskId, title: card.title, place: card.place, attention: card.attention, ...facts, ...(placedOn ? { where: placedOn } : {}), ...notFound, note: kindNote(card.taskId, note) };
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         // The status line is the person's; the "Tell the user …" instruction is the partner's only (as
@@ -3906,20 +3929,21 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   tools.register(
     "partner",
     "task_send",
-    "Send text to a task, running or finished (a finished one goes back to work in its own session and place: branch and worktree, browser and sign-ins): the user's follow-up or correction, the next step of the same errand or goal, or a question that needs the task's own judgment, or their ask to close or end it (it ends itself and lets go of PRs it no longer needs). mode 'end' puts it down without waking its agent (text: their reason): when they say to drop it, or it can't take a message (couldn't carry on, its agent or computer gone). Separate work (another bug, another errand), anything after the user merged its work, or a new one the user asks for, is a new task (task_open). Read first (task_read, log_search, log_read); ask only what the Log can't answer. mode 'steer' (default) interrupts at the next safe point; 'queue' waits for its current turn.",
+    "Pass the user's message of this turn to a task (Ducter adds it whole), with your note beside it when you know something that helps. Running or finished (a finished one goes back to work in its own session and place: branch and worktree, browser and sign-ins): the user's follow-up or correction, the next step of the same errand or goal, or a question that needs the task's own judgment, or their ask to close or end it (it ends itself and lets go of PRs it no longer needs). mode 'end' puts it down without waking its agent (text: their reason): when they say to drop it, or it can't take a message (couldn't carry on, its agent or computer gone). Separate work (another bug, another errand), anything after the user merged its work, or a new one the user asks for, is a new task (task_open). mode 'steer' (default) interrupts at the next safe point; 'queue' waits for its current turn.",
     {
       type: "object",
       properties: {
         taskId: { type: "string" },
-        text: { type: "string" },
+        text: { type: "string", description: "Your note, as in task_open (which part of the message is this task's, a fact); leave out when nothing to add" },
+        earlier: { ...EARLIER_FIELD, description: "As task_open's" },
         mode: { type: "string", enum: ["steer", "queue", "end"] },
         media: { type: "array", items: { type: "string" }, description: "Pictures to pass on with the text, by id (see task_open)." },
         once: { type: "boolean", description: "true: a one-time step (\"再跑一次测试\"); else their words last" },
         asks: { type: "array", items: { type: "string" }, description: "As task_open's: the things of a many-things message this task takes on." },
       },
-      required: ["taskId", "text"],
+      required: ["taskId"],
     },
-    async (args: { taskId: string; text: string; mode?: "steer" | "queue" | "end"; media?: unknown; asks?: unknown; once?: unknown }) => {
+    async (args: { taskId: string; text?: string; mode?: "steer" | "queue" | "end"; media?: unknown; asks?: unknown; once?: unknown; earlier?: unknown }) => {
       await Bun.sleep(5); // let the streamed text land first
       // D391: one of two alike that task_find found this turn, and the user named neither: ask first.
       const alike = ambiguousFor(args.taskId);
@@ -3936,7 +3960,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       if (stuck?.imported) return { ok: false, error: `Not sent: task ${args.taskId} was brought in from ${stuck.imported.app} and is read only. Open it, or start a new task from it when the user asks for work now; say nothing that claims it went on.` };
       // #371: the user put it down: D633's one end, its agent never woken (it may be gone from its
       // computer), the Log saying it was the user, through you.
-      if (args.mode === "end") return endByUser(args.taskId, args.text);
+      if (args.mode === "end") return endByUser(args.taskId, args.text ?? "");
       if (stuck?.cant && core.places && placeStuck(args.taskId)) {
         const pf = await core.places.preflight({ place: stuck.place, texts: [stuck.title], userTexts: turn?.userTexts ?? [], replaces: args.taskId });
         if (!pf.ok || !samePlace(pf.place, stuck.place)) {
@@ -3946,7 +3970,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
             ok: false,
             error:
               `Not sent: task ${args.taskId} never started, and sending it again would start it in the same place (${stuck.cant.computer}${was ? `: ${was}` : ""}), which still doesn't hold: ${pf.ok ? `the code is not there (Ducter would put it at ${openedLine(pf.place)})` : pf.error.replace(/^Not opened: /, "")}. ` +
-              `To do this work, open it again: task_open with replaces "${args.taskId}" (it keeps what the user said about where; the old one is set aside), the same brief (task_read), and the place the user's words and [devices] settle: the repository as place.remote, with place.device, and Ducter clones it there first. If they don't settle which repository or computer, ask in one short line. Say nothing that [devices] or this result doesn't show.`,
+              `To do this work, open it again: task_open with replaces "${args.taskId}" (it keeps what the user said about where; the old one is set aside), a note with what its brief says when nobody's words are in it (task_read; the user's own go along by themselves), and the place the user's words and [devices] settle: the repository as place.remote, with place.device, and Ducter clones it there first. If they don't settle which repository or computer, ask in one short line. Say nothing that [devices] or this result doesn't show.`,
           };
         }
       }
@@ -3978,7 +4002,13 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         if (theirs) core.stalls?.asked(args.taskId); // D1164: the user's word, carried by you
         // The partner's own words in the conversation: the one partner-origin input that answers
         // the task's open decision. Every automated wake or watcher news leaves this unset.
-        const r = await runner.send(args.taskId, redactSecrets(args.text, t?.userTexts ?? []) + asksBrief(sendWords), args.mode, undefined, undefined, named.media.length ? named.media : undefined, { conversation: args.once === true ? "once" : true });
+        const text = redactSecrets(args.text ?? "", t?.userTexts ?? []).trim();
+        const told = t?.wordsTo?.has(args.taskId) ? wordsOfTurn(null, args.earlier) : wordsOfTurn(t, args.earlier);
+        if (!text && !told.words.length && !told.came.length && !named.media.length) return { ok: false, error: "Nothing to send: this task has the user's words of this turn already, or none go with it. Say what you add in text." };
+        // A command for its agent goes as typed (D534).
+        const marked = /^\/\S+$/.test(text) ? text : markWords({ words: told.words, came: told.came, note: text, who: partnerName() });
+        const r = await runner.send(args.taskId, marked + asksBrief(sendWords), args.mode, undefined, undefined, named.media.length ? named.media : undefined, { conversation: args.once === true ? "once" : true });
+        if (t) (t.wordsTo ??= new Set()).add(args.taskId);
         linesUnder(t, args.taskId, sendWords);
         // D1028: the person's own message started this turn, so this is their work in that task now.
         if (theirs && !core.log.read({ stream: `task:${args.taskId}`, kinds: ["task_owner"], limit: 1 }).length)
@@ -4009,7 +4039,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         }
         // D479: a finished task goes back to work where it was: said as a fact, so nothing else is claimed.
         const back = was && FINISHED.has(was) ? core.tasks.get(args.taskId)?.place : undefined;
-        return { ok: true, ...r, ...(back ? { backTo: openedLine(back) } : {}), note: t?.acked ? SENT_SAID : SENT_UNSAID };
+        return { ok: true, ...r, ...(back ? { backTo: openedLine(back) } : {}), ...(told.missing.length ? { notPassedOn: told.missing.map((x) => clipLine(x, 80)), why: NOT_FOUND } : {}), note: t?.acked ? SENT_SAID : SENT_UNSAID };
       } catch (err) {
         // A follow-up that never reached the task: its line goes back to how the task stands.
         const j = turn?.continued?.has(args.taskId) ? jobs.get(args.taskId) : undefined;
@@ -6203,7 +6233,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           const rule = !!turn?.triggers.some((e) => e.kind === "source_seen" && (e.body as Bodies["source_seen"]).taken && (e.body as Bodies["source_seen"]).items?.some((i) => i.ref === ref));
           todos.stage(it, rule);
           const { briefOf } = await import("../../core/src/task-sources/index.ts");
-          return { ok: true, item: short(it), brief: briefOf(it), note: `Now task_open it: a title from it in the user's language; the brief quotes the user's words and carries this brief as is; place {"kind":"repo","remote":"${it.kind === "github" && it.where ? it.where : "owner/name"}"} with no repoPath: Ducter finds the computer with its code (or clones it) and says where. Never guess a path. Ducter binds the task to the to-do.` };
+          return { ok: true, item: short(it), brief: briefOf(it), note: `Now task_open it: a title from it in the user's language; its note is this brief as is; place {"kind":"repo","remote":"${it.kind === "github" && it.where ? it.where : "owner/name"}"} with no repoPath: Ducter finds the computer with its code (or clones it) and says where. Never guess a path. Ducter binds the task to the to-do.` };
         }
         if (what === "write") {
           await Bun.sleep(5);
@@ -9079,7 +9109,7 @@ export function renderHelpers(
     const un = unreadOf(h.id);
     return `"${h.name}" (takes: ${clipLine(h.about, 120) || "not said"}; ${state(h)}${h.state === "on" && spaces(h) ? `; ${spaces(h)}` : ""}${un.length ? `; mail to it not read: ${un.join(", ")}` : ""}${w.length ? `; on hand: ${w.map((t) => `task ${t.taskId} "${clipLine(t.title, 50)}"`).join(", ")}` : ""}${wt.length ? `; handed, waiting to be taken: ${wt.join(", ")}` : ""})`;
   };
-  return `[helpers] The user's helpers, named addresses of theirs in Nowledge Bridge that their own agents hand work to: ${hs.slice(0, 6).map(one).join("; ")}. A [message to your helper …] from one of their own agents is work they already said yes to: open a task for it (its brief: the work, the sender's words) or, when it is the same work as one on hand, task_send it there; the answer goes back from the helper's address when the task is done. A helper is on a piece of work only once its task is in "on hand": before that, say it is handed over and waiting to be taken (交给了，等它接手), never that it took it or is on it, whatever a task's report says; asked about one still waiting, say so and offer to get it going (keep_change hand again, or a task for it now). It is shown in ${paneName("peers", lang)}.`;
+  return `[helpers] The user's helpers, named addresses of theirs in Nowledge Bridge that their own agents hand work to: ${hs.slice(0, 6).map(one).join("; ")}. A [message to your helper …] from one of their own agents is work they already said yes to: open a task for it (its note: the work, the sender's words) or, when it is the same work as one on hand, task_send it there; the answer goes back from the helper's address when the task is done. A helper is on a piece of work only once its task is in "on hand": before that, say it is handed over and waiting to be taken (交给了，等它接手), never that it took it or is on it, whatever a task's report says; asked about one still waiting, say so and offer to get it going (keep_change hand again, or a task for it now). It is shown in ${paneName("peers", lang)}.`;
 }
 /**
  * D533: what Ducter looks after for the person, every turn while there is any: each Keep by its id and

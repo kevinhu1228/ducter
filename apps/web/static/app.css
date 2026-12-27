@@ -3010,6 +3010,28 @@ textarea,
 .brief.open .brief-text {
   display: block;
 }
+/* D1198: what the partner added beside the person's words, under its own label, one step quieter. */
+.added-note {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--s1);
+  color: var(--ink-muted);
+}
+.added-note small {
+  font-size: var(--xs);
+  font-weight: 700;
+}
+.added-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.brief:not(.open) .added-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
 .brief-foot {
   display: flex;
   align-items: center;

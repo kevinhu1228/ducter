@@ -42,7 +42,7 @@ import { join, resolve } from "node:path";
 import type { Bodies, TaskCard } from "../../protocol/src/index.ts";
 import type { Runner } from "../../protocol/src/internal.ts";
 import { startCore, type Core } from "../../core/src/index.ts";
-import { createOarHarnessPort, shortId } from "../../runner/src/index.ts";
+import { createOarHarnessPort, wordId } from "../../runner/src/index.ts";
 import { createNmemBridge, createPartner } from "../src/index.ts";
 import { whoForTask } from "../src/bridge-relay.ts";
 import { foldOut, whoForUser } from "../src/bridge-out.ts";
@@ -331,7 +331,7 @@ function fakeRunner(core: Core, harness: Runner["harness"]) {
   const runner: Runner = {
     harness,
     async openTask(input) {
-      const taskId = shortId();
+      const taskId = wordId();
       opened.push({ taskId, title: input.title, brief: input.brief, harness: taskHarness });
       core.log.append({ stream: `task:${taskId}`, origin: "system", kind: "task_open", body: { taskId, title: input.title, project: "", place: { kind: "none" }, harness: taskHarness, brief: input.brief } });
       core.tasks.setState(taskId, "working", "hot");

@@ -7,6 +7,7 @@ import { join } from "node:path";
 import type { Bodies, Runner, TaskCard } from "@ducter/protocol";
 import { FakeClock } from "../src/clock.ts";
 import { startCore, type Core } from "../src/core.ts";
+import { markWords } from "@ducter/protocol/src/marked-note.ts";
 import { judgePrompt } from "../src/judge.ts";
 import { lookPrompt } from "../src/fresh-look.ts";
 import { newestFirst, OLDER_CHARS, saidSoFar, saidText } from "../src/said-so-far.ts";
@@ -260,4 +261,19 @@ test("the words of several tasks read as one record, each pointing at its own ta
   const all = newestFirst([w(1, "ta", "按人看", true), w(4, "ta", "花".repeat(OLDER_CHARS + 1)), w(3, "tb", "按人看"), w(9, "tb", "要能在手机上看")]);
   expect(all.map((x) => [x.seq, x.own])).toEqual([[9, false], [4, false], [3, true]]);
   expect(saidText(all, "zh", (at) => at)).toContain('stream "task:ta" fromSeq 4');
+});
+
+// D1198: one text of the partner's holds the person's words and its own note, and is read as the two.
+test("passed-on words are the person's own, the note beside them is marked, and order is by when they were said", () => {
+  const b = boot();
+  open(b);
+  hear(b, "周末也要显示", { from: "user", at: "2026-12-20T03:10:00.000Z" } as never);
+  passed(b, markWords({ who: "Ducter", words: [{ text: "名字写全", at: "2026-12-20T02:00:00.000Z", earlier: true }, { text: "字再大一号", at: "2026-12-20T03:05:00.000Z" }], note: "The page is src/calendar.tsx." }));
+  const said = newestFirst(saidSoFar(b.core.log, T, []));
+  expect(said.filter((x) => !x.note).map((x) => [x.text, x.own])).toEqual([["周末也要显示", true], ["字再大一号", true], ["名字写全", true]]);
+  expect(said.find((x) => x.note)).toMatchObject({ text: "The page is src/calendar.tsx.", own: false });
+  const text = saidText(said, "zh", (at) => at.slice(11, 16));
+  expect(text).toContain("备注：「The page is src/calendar.tsx.」");
+  expect(text).toContain("对方说：「字再大一号」");
+  expect(text).not.toContain("user-words");
 });

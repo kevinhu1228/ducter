@@ -5,12 +5,15 @@
 // names. Code then adds the person's lines word for word (never a retelling), what that task last
 // reported, and where to read the rest. The partner writes only what changes now.
 import type { Bodies, LogEvent, TaskCard } from "@ducter/protocol";
+import { readMarks } from "@ducter/protocol/src/marked-note.ts";
 import { hasHidden, redact } from "@ducter/protocol/src/redact.ts";
 
 /** The room for them in a brief: the newest are kept, a longer line is cut. */
 export const CARRIED_CHARS = 10_000;
 const LINE_CHARS = 2_000;
 const TASKS = 4;
+/** D1197: a task's id since then: three words. */
+const WORD_ID = /^[a-z]+-[a-z]+-[a-z]+$/;
 
 interface Src {
   tasks: { get(id: string): TaskCard | undefined };
@@ -33,7 +36,7 @@ export function carriedFrom(src: Src, persona: string, brief: string, replaces?:
     }
   };
   add(replaces);
-  for (const id of new Set(brief.match(/\b[A-Za-z0-9_-]{4,40}\b/g) ?? [])) if (/\d/.test(id)) add(id);
+  for (const id of new Set(brief.match(/\b[A-Za-z0-9_-]{4,40}\b/g) ?? [])) if (/\d/.test(id) || WORD_ID.test(id)) add(id);
   return out;
 }
 
@@ -42,9 +45,19 @@ export function carriedWords(src: Src, persona: string, brief: string, replaces?
   const parts: string[] = [];
   let room = CARRIED_CHARS;
   for (const c of carriedFrom(src, persona, brief, replaces)) {
-    const events = src.log.read({ stream: `task:${c.taskId}`, kinds: ["task_event", "report"], fromSeq: 0, limit: Number.MAX_SAFE_INTEGER });
+    const events = src.log.read({ stream: `task:${c.taskId}`, kinds: ["task_open", "task_event", "report"], fromSeq: 0, limit: Number.MAX_SAFE_INTEGER });
+    const seen = new Set<string>();
     const said = events.flatMap((e) => {
       const b = e.body as Bodies["task_event"];
+      // D1198: their own words, passed on to it whole when it opened and since.
+      const passed = e.kind === "task_open" ? (e.body as Bodies["task_open"]).brief : e.kind === "task_event" && b.role === "user" && b.from === "partner" ? b.text : undefined;
+      if (passed)
+        return (readMarks(passed)?.words ?? []).flatMap((w) => {
+          const text = redact(w.text.trim());
+          if (!text || brief.includes(text) || seen.has(text)) return [];
+          seen.add(text);
+          return [{ text, at: w.at ?? e.ts }];
+        });
       const text = e.kind === "task_event" && b.role === "user" && b.from === "user" ? redact(b.text?.trim() ?? "") : "";
       return text && !brief.includes(text) ? [{ text, at: e.ts }] : [];
     });
@@ -60,7 +73,7 @@ export function carriedWords(src: Src, persona: string, brief: string, replaces?
     const last = events.filter((e) => e.kind === "report").at(-1)?.body as Bodies["report"] | undefined;
     const lines = [`## From the task "${c.title}" (${c.taskId})${old ? ", whose work this carries on" : ""}`];
     if (kept.length) {
-      lines.push(`The user typed these into it themselves, oldest first, word for word. They still hold unless something said later changes them:`);
+      lines.push(`The user said these to it or about it themselves, oldest first, word for word. They still hold unless something said later changes them:`);
       for (const l of kept) lines.push(`${l.at.slice(0, 16)}Z\n${quoted(l.text)}`);
       if (kept.some((l) => hasHidden(l.text))) lines.push("(A key they pasted there is hidden: ask for it with the tool for keys if you need it.)");
     }

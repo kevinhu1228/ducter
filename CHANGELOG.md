@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.316 - 2026-12-28
+
+<!-- whats-new
+zh: 交给任务的是你的原话，Ducter 补充的单独标出来
+en: Tasks get your own words, and what Ducter adds is marked as its own
+-->
+
+**Your words, whole**
+- When Ducter starts a task for you, or passes something on to one, the task now gets what you said word for word.
+  Before, Ducter wrote its own version, often much longer, with limits you never gave.
+- What Ducter adds, such as where a file is, is a separate note. Open the task and you see both: what you asked, and
+  what Ducter added.
+- "Do it like I said earlier" brings those earlier messages along whole, too.
+
 ## 0.1.315 - 2026-12-28
 
 <!-- whats-new

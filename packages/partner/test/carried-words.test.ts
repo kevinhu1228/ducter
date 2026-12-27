@@ -1,6 +1,7 @@
 // D1181: a task that takes over another's work starts with what the person typed into that one.
 import { expect, test } from "bun:test";
 import type { LogEvent, TaskCard } from "@ducter/protocol";
+import { markWords } from "../../protocol/src/marked-note.ts";
 import { CARRIED_CHARS, carriedWords } from "../src/carried-words.ts";
 
 function world() {
@@ -60,4 +61,16 @@ test("not said twice, keys hidden, and past the room the newest stay and it says
   expect(long.length).toBeLessThan(CARRIED_CHARS + 2500);
   expect(long).toContain("line 39 ");
   expect(long).toMatch(/\d+ earlier of their lines aren't here/);
+});
+
+// D1198: what they said to the partner reached the task whole; it goes along when another task takes over,
+// and the partner's own note never comes as theirs. D1197: ids are three words now, with no digit in them.
+test("words passed on to the old task come too, its notes don't; a three-word id is found", () => {
+  const w = world();
+  w.open("calm-otter-lamp", "Water calendar");
+  w.say("calm-otter-lamp", markWords({ who: "Ducter", words: [{ text: "Show weekends too." }], note: "Leave the week page alone." }), "partner");
+  const out = w.words("Carry on what calm-otter-lamp made.");
+  expect(out).toContain("> Show weekends too.");
+  expect(out).not.toContain("week page alone");
+  expect(w.words("A well-known-thing in the readme.")).toBe("");
 });

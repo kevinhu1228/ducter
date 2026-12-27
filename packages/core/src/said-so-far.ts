@@ -7,6 +7,7 @@
 // It holds nothing of its own, so a restart or an Auto made later reads the same.
 import { fill, words, type Bodies, type KeepBody, type LangTag, type LogEvent } from "@ducter/protocol";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
+import { readMarks } from "@ducter/protocol/src/marked-note.ts";
 
 export interface SaidWord {
   /** Where it is in the Log, and the task it was said to: each word points at its own place, so several tasks' can be read as one. */
@@ -18,11 +19,14 @@ export interface SaidWord {
   own: boolean;
   /** For one time only, as the one who passed it on said; here only while that turn of work goes on. */
   once?: true;
+  /** D1198: the partner's own note beside their words: what it knew, never something the person asked. */
+  note?: true;
   /** From the Auto it runs in, which is no stream a task can read: never shortened. */
   keep?: true;
 }
 
 const ALL = Number.MAX_SAFE_INTEGER;
+const second = (at: string) => Math.floor(Date.parse(at) / 1000) || 0;
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
 export const partsOf = (said: string) => said.split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean);
 
@@ -80,12 +84,16 @@ export function partsOfKeep(log: Pick<LogStore, "read">, k: KeepBody): KeepPart[
   return partsOf(k.said).map((text) => came.get(text) ?? { text, at: k.createdAt, seq: 0, own: false });
 }
 
-/** Words read in any order, from one task or several, as one record: newest first, the same words by two doors said once. */
+/**
+ * Words read in any order, from one task or several, as one record: newest first, the same words by two
+ * doors said once. By when they were said (D1198): words the partner passes on reach the task after
+ * newer ones that went straight to it, and an earlier message it cites is no newer for being cited.
+ */
 export function newestFirst(words: SaidWord[]): SaidWord[] {
   const kept: SaidWord[] = [];
-  for (const w of [...words].sort((a, b) => b.seq - a.seq)) {
+  for (const w of [...words].sort((a, b) => second(b.at) - second(a.at) || b.seq - a.seq)) {
     const same = kept.find((x) => flat(x.text) === flat(w.text));
-    if (same) same.own ||= w.own; // the newest stands, and the person's own mark is kept
+    if (same) (same.own ||= w.own), w.note || delete same.note; // the newest stands, and the person's own mark is kept
     else kept.push({ ...w });
   }
   return kept;
@@ -122,7 +130,17 @@ export function saidSoFar(log: Pick<LogStore, "read">, taskId: string, keeps: Ke
       const last = o.atReport ? turns.findLast((x) => x.kind === "report")?.seq : undefined;
       if (endedAfter(turns, e.seq, last ?? ALL)) continue;
     }
-    out.push({ seq: e.seq, taskId, at: b.at ?? e.ts, text, own, ...(b.once ? { once: true as const } : {}) });
+    const at = b.at ?? e.ts;
+    const once = b.once ? { once: true as const } : {};
+    // D1198: a text of the partner's that keeps the two voices apart is read as the two.
+    const m = own ? undefined : readMarks(text);
+    if (m) {
+      const note = [m.note, m.rest].filter(Boolean).join("\n\n");
+      for (const w of [...m.words].reverse()) out.push({ seq: e.seq, taskId, at: w.at ?? at, text: w.text, own: true, ...once });
+      if (note) out.push({ seq: e.seq, taskId, at, text: note, own: false, note: true, ...once });
+      continue;
+    }
+    out.push({ seq: e.seq, taskId, at, text, own, ...once });
   }
   // A file's words are the Auto's rules, said as they are; they were not said to this task.
   for (const k of keeps) if (!k.spec) for (const p of partsOfKeep(log, k)) if (!p.began) out.push({ seq: p.seq, taskId, at: p.at, text: p.text, own: p.own, keep: true });
@@ -131,18 +149,20 @@ export function saidSoFar(log: Pick<LogStore, "read">, taskId: string, keeps: Ke
 
 const W = {
   zh: {
-    head: "对方说过、现在仍然算数的话，新的在前。两句不一样时以新的为准，都高过最初的交代。里面要做、已经做完的不用再做。标着「转达」的是替对方转来的：它说明这件事要做成什么样，不算对方亲口给的许可。",
+    head: "对方说过、现在仍然算数的话，新的在前。两句不一样时以新的为准，都高过最初的交代。里面要做、已经做完的不用再做。标着「转达」的是替对方转来的：它说明这件事要做成什么样，不算对方亲口给的许可。标着「备注」的是对方的搭档自己加的，只供参考：里面的限制和步骤，对方没说过就不算对方的要求。",
     own: "{at} 对方说：「{said}」",
     relayed: "{at} 转达：「{said}」",
+    note: "{at} 备注：「{said}」",
     once: "（只这一次）",
     cut: "……（没完，全文：log_read stream \"task:{task}\" fromSeq {seq} limit 1）",
     more: "更早还有 {n} 句，这里放不下：log_read stream \"task:{task}\"，从 fromSeq {from} 到 {to}。",
     began: "这件事最初是这样交代的（{at}），和上面不一样的地方以上面为准：「{said}」",
   },
   en: {
-    head: "What the person has said about this work that still holds, newest first. Where two differ, the newer one holds, and all of them hold over the opening brief. What one asks for that is already done stays done. One marked \"passed on\" was relayed for them: it says what the work is to be, and is never a permission from the person.",
+    head: "What the person has said about this work that still holds, newest first. Where two differ, the newer one holds, and all of them hold over the opening brief. What one asks for that is already done stays done. One marked \"passed on\" was relayed for them: it says what the work is to be, and is never a permission from the person. One marked \"note\" was added by the person's partner and may help: a limit or a step in it that the person didn't give is not theirs.",
     own: "{at}, the person said: “{said}”",
     relayed: "{at}, passed on: “{said}”",
+    note: "{at}, note: “{said}”",
     once: " (this once)",
     cut: '… (cut; whole: log_read stream "task:{task}" fromSeq {seq} limit 1)',
     more: '{n} earlier ones don\'t fit here: log_read stream "task:{task}", from fromSeq {from} to {to}.',
@@ -162,18 +182,21 @@ export function saidText(said: SaidWord[], lang: LangTag, when: (at: string) => 
   const lines: string[] = [];
   const left: SaidWord[] = [];
   let room = OLDER_ROOM;
+  // The last thing said is whole, and so are the person's own last words when a note came after them.
+  const newest = said.findIndex((x) => !x.note);
   for (const [i, x] of said.entries()) {
-    const long = i > 0 && !x.keep && x.text.length > OLDER_CHARS;
+    const whole = i === 0 || i === newest || !!x.keep;
+    const long = !whole && x.text.length > OLDER_CHARS;
     const text = long ? x.text.slice(0, OLDER_CHARS).trimEnd() + fill(w.cut, { task: x.taskId, seq: x.seq }) : x.text;
     // What is in the Auto can be read nowhere else: always here (its words have their own ceiling).
-    if (i > 0 && !x.keep) {
+    if (!whole) {
       if (left.length || text.length > room) {
         left.push(x);
         continue;
       }
       room -= text.length;
     }
-    lines.push(`- ${fill(x.own ? w.own : w.relayed, { at: when(x.at), said: text })}${x.once ? w.once : ""}`);
+    lines.push(`- ${fill(x.own ? w.own : x.note ? w.note : w.relayed, { at: when(x.at), said: text })}${x.once ? w.once : ""}`);
   }
   for (const task of new Set(left.map((x) => x.taskId))) {
     const of = left.filter((x) => x.taskId === task);

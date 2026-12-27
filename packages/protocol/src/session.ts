@@ -100,10 +100,11 @@ const cut = (s: string, max: number = PROMPT_MAX) => (s.length > max ? s.slice(0
 
 /** A prompt as the index carries it: its texts cut, its pictures left out (the turn's events have them). */
 function brief(p: Block): Block {
-  const q = { ...p } as Block & { text?: string; full?: number; media?: unknown };
+  const q = { ...p } as Block & { text?: string; full?: number; media?: unknown; note?: string; yours?: true };
   if (typeof q.text === "string") q.text = cut(q.text);
   delete q.full;
   delete q.media;
+  if (p.k === "brief" || p.k === "partner") delete q.note, delete q.yours;
   return q;
 }
 

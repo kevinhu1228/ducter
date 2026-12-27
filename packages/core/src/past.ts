@@ -5,6 +5,7 @@
 //     and kept live by subscription;
 //   - search: free words over every field, AND across words, time words as a date range, ranked by
 //     where they matched and how recently it was worked on. Deterministic; never a model.
+import { plainWords, readMarks, withoutMarks } from "@ducter/protocol/src/marked-note.ts";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
@@ -386,13 +387,13 @@ export function createPast(d: PastDeps): Past {
     if (e.kind === "task_open") {
       const b = e.body as Bodies["task_open"];
       const doc = docOf(b.taskId);
-      if (b.brief) doc.brief = b.brief;
+      if (b.brief) doc.brief = withoutMarks(b.brief);
       if (b.from) doc.from = b.from;
       if (b.fromStep) doc.fromStep = b.fromStep;
       // D391: step 1 is the brief, at its first open (a retitle copies the body; a held part's brief comes later).
       if (b.brief && !doc.opened) {
         doc.opened = true;
-        doc.steps.unshift({ seq: e.seq, at: e.ts, who: b.origin === "you" ? "you" : "partner", text: b.brief });
+        doc.steps.unshift({ seq: e.seq, at: e.ts, who: b.origin === "you" || readMarks(b.brief)?.words.length ? "you" : "partner", text: plainWords(b.brief) });
       }
     } else if (e.kind === "copy_tidied") {
       if (!(e.body as Bodies["copy_tidied"]).own) docOf((e.body as Bodies["copy_tidied"]).taskId).tidied = true;
@@ -408,7 +409,7 @@ export function createPast(d: PastDeps): Past {
       const doc = docOf(b.taskId);
       if (b.role === "user" && b.from === "user" && b.text) doc.words.push(b.text);
       // D391: each later message to it is a step (the person's, or the partner's for them).
-      if (b.role === "user" && (b.from === "user" || b.from === "partner") && b.text && doc.steps.length < STEPS_CAP) doc.steps.push({ seq: e.seq, at: b.at ?? e.ts, who: b.from === "user" ? "you" : "partner", text: b.text });
+      if (b.role === "user" && (b.from === "user" || b.from === "partner") && b.text && doc.steps.length < STEPS_CAP) doc.steps.push({ seq: e.seq, at: b.at ?? e.ts, who: b.from === "user" || readMarks(b.text)?.words.length ? "you" : "partner", text: plainWords(b.text) });
       if (b.role === "assistant" && b.text?.trim()) {
         const line = firstLine(b.text);
         doc.last = line;

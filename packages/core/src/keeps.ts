@@ -34,6 +34,7 @@ import type { Helper } from "@ducter/protocol/src/helpers.ts";
 import { realClock, type Clock } from "./clock.ts";
 import { intlLocale } from "./lang.ts";
 import { personLine } from "./person-lines.ts";
+import { plainWords } from "@ducter/protocol/src/marked-note.ts";
 import { beganText, openingOf, partsOf, partsOfKeep, saidSoFar, saidText, wordsOfKeep, type SaidWord } from "./said-so-far.ts";
 import { helperItems, type Helpers } from "./helpers.ts";
 import type { Loops } from "./loops.ts";
@@ -808,7 +809,7 @@ export function createKeeps(o: {
     const done = ended && b.endedBy === "condition";
     return {
       title: c?.title ?? b.reason,
-      said: briefOf(b.taskId) || b.reason,
+      said: plainWords(briefOf(b.taskId)) || b.reason, // D1198: their words, not the note beside them
       run: "same",
       wakes,
       life: b.state === "on" ? "on" : b.state === "paused" ? "paused" : done ? "done" : "stopped",
@@ -1217,7 +1218,7 @@ export function createKeeps(o: {
     overReading.add(taskId);
     try {
       const stream = `task:${taskId}`;
-      const said = wordsOf(taskId, { atReport: true }).filter((x) => x.seq < seq).slice(0, 4).reverse();
+      const said = wordsOf(taskId, { atReport: true }).filter((x) => x.seq < seq && !x.note).slice(0, 4).reverse();
       const reports = log.read({ stream, kinds: ["report"], limit: READ_MAX }).filter((e) => e.seq <= seq);
       const end = endSentenceOf(k);
       const got = await overAsk({

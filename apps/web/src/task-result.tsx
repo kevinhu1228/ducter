@@ -66,8 +66,8 @@ const toggle = (id: string) => (againOpen.has(id) ? againOpen.delete(id) : again
 const shortPr = (pr: string) => pr.slice(pr.lastIndexOf("#"));
 
 /** The line's words, and the facts after it (how many more, CI's counts), each its own element. */
-export function relayWords(who: string, news: RelayNews | undefined): { line: string; more: string[] } {
-  if (!news) return { line: t("relay.said", who), more: [] };
+export function relayWords(who: string, news: RelayNews | undefined, yours = false): { line: string; more: string[] } {
+  if (!news) return { line: t(yours ? "relay.yours" : "relay.said", who), more: [] };
   const pr = shortPr(news.pr);
   const k = news.kinds[0];
   const byKind = k === "comment" || k === "review" || k === "changes";
@@ -94,7 +94,7 @@ function MarginMark({ persona }: { persona?: string }) {
  * the words, the facts, the time; with `raw`, the whole line is a button and the text the task read
  * opens under it, in place.
  */
-export function RelayLine({ line, more = [], at, raw, persona, figure = true }: { line: string; more?: string[]; at: string; raw?: string; persona?: string; /** A wake (its own wait came true) is no one's words: a small dot in place of the figure. */ figure?: boolean }) {
+export function RelayLine({ line, more = [], at, raw, note, persona, figure = true }: { line: string; more?: string[]; at: string; raw?: string; /** D1198: what the partner added beside the person's words in `raw`. */ note?: string; persona?: string; /** A wake (its own wait came true) is no one's words: a small dot in place of the figure. */ figure?: boolean }) {
   const [open, setOpen] = useState(false);
   const body = (
     <>
@@ -117,16 +117,27 @@ export function RelayLine({ line, more = [], at, raw, persona, figure = true }: 
       {open && raw && (
         <div class="rl-raw" dir="auto">
           {raw}
+          {note && <AddedNote note={note} persona={persona} />}
         </div>
       )}
     </div>
   );
 }
 
+/** D1198: what the partner added beside the person's words: its own label over its own words, one step quieter. */
+export function AddedNote({ note, persona }: { note: string; persona?: string }) {
+  return (
+    <div class="added-note">
+      <small>{t("task.asked.added", A.nameOf(persona))}</small>
+      <div class="added-text">{note}</div>
+    </div>
+  );
+}
+
 /** A partner prompt as its relay line. */
 export function PartnerRelay({ task, b, at }: { task: Task; b: Extract<Block, { k: "partner" }>; at: string }) {
-  const w = relayWords(A.nameOf(task.card?.persona), b.news);
-  return <RelayLine line={w.line} more={w.more} at={at} raw={b.text} persona={task.card?.persona} />;
+  const w = relayWords(A.nameOf(task.card?.persona), b.news, b.yours);
+  return <RelayLine line={w.line} more={w.more} at={at} raw={b.text} note={b.note} persona={task.card?.persona} />;
 }
 
 // ---------- a restatement, folded ----------

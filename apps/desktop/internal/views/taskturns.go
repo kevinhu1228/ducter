@@ -163,8 +163,8 @@ func (a *App) turn(c *ui.Context, task *store.Task, tu *Turn, queued, live bool)
 			a.recalledLine(c, task)
 		case "partner":
 			// D677: what Ducter told it, one line in the person's words; what it read opens under it.
-			line, more := a.relayWords(task, p.News)
-			a.relayLine(c, task, fmt.Sprintf("relay:%s:%d", task.ID, p.Seq), line, more, a.promptAt(task, p), p.Text, true)
+			line, more := a.relayWords(task, p.News, p.Yours)
+			a.relayLine(c, task, fmt.Sprintf("relay:%s:%d", task.ID, p.Seq), line, more, a.promptAt(task, p), p.Text, true, p.Note)
 		case "you":
 			a.sentBubble(c, p.Text, p.Quoted, task.SendFor(p.Seq), queued, p.Media...)
 			a.steerReceipt(c, task, p.Seq) // D325
@@ -270,7 +270,7 @@ func rowLike(task *store.Task, b *Block) bool {
 // would only say it again.
 func briefIsTitle(task *store.Task, b *Block) bool {
 	plain := func(s string) string { return strings.TrimRight(strings.Join(strings.Fields(s), " "), "。.") }
-	return b.Full == 0 && len(b.Media) == 0 && plain(b.Text) == plain(task.Title()) && shortTitle(task.Title()) == strings.Join(strings.Fields(task.Title()), " ")
+	return b.Full == 0 && b.Note == "" && len(b.Media) == 0 && plain(b.Text) == plain(task.Title()) && shortTitle(task.Title()) == strings.Join(strings.Fields(task.Title()), " ")
 }
 
 // promptCard is the brief, or what the partner passed on: a quiet sunken
@@ -280,20 +280,27 @@ func (a *App) promptCard(c *ui.Context, task *store.Task, b *Block, label string
 	t := a.T
 	key := fmt.Sprintf("prompt:%s:%d", task.ID, b.Seq)
 	open := a.open[key]
-	long := strings.Count(b.Text, "\n") > 2 || len([]rune(b.Text)) > 180
+	long := strings.Count(b.Text, "\n") > 2 || len([]rune(b.Text)) > 180 || strings.Count(b.Note, "\n") > 2 || noteWidth(b.Note) > 240
 	ui.Column(c.Key("prompt")).Gap(t.S2).Padding(t.S3, t.S4).Radius(t.RadiusMD).Background(t.SurfaceSunken).Children(func() {
 		uiText(c, label).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted)
 		tx := uiText(c, b.Text).FontSize(t.SM).LineHeight(leadingFor(b.Text, 1.55)).TextColor(t.InkSoft).Selectable()
 		if !open && long {
 			tx.MaxLines(3)
 		}
+		if b.Note != "" { // D1198: what the partner added, never as theirs
+			lines := 3
+			if open {
+				lines = 0
+			}
+			a.addedNote(c, task, b.Note, t.SM, lines)
+		}
 		a.messageMedia(c, fmt.Sprint("p", b.Seq), b.Media, nil, false, "task:"+task.ID)
 		if b.Full > 0 {
 			a.showAll(c, task, b.Seq, b.Full, false)
 		}
-		if redact.Has(b.Text) || long {
+		if redact.Has(b.Text) || redact.Has(b.Note) || long {
 			ui.Row(c).Gap(t.S3).AlignItems(ui.Center).Children(func() {
-				if redact.Has(b.Text) {
+				if redact.Has(b.Text) || redact.Has(b.Note) {
 					ui.Row(c).Gap(t.S1).AlignItems(ui.Center).Children(func() {
 						a.glyph(c, 14, drawKey(t.InkMuted))
 						uiText(c, a.L.T("secret.hidden")).FontSize(t.XS).TextColor(t.InkMuted)
