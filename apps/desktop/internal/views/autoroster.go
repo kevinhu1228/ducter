@@ -179,11 +179,11 @@ var autoSigns = map[string]rowSign{"needs": signNeeds, "bad": signFailed, "work"
 func (a *App) autoMark(c *ui.Context, e protocol.AutoEntry) {
 	sign, ok := autoSigns[e.Row.Mark]
 	if !ok {
-		box := ui.Box(c.Key("lantern")).Shrink(0)
+		life := e.K.Life
 		if e.Row.Mark == "paused" {
-			box.Opacity(0.5)
+			life = "paused"
 		}
-		box.Children(func() { a.keepMark(c, e.K.ID, e.K.Life, markCol) })
+		a.keepMark(c, e.K.ID, life, markCol)
 		return
 	}
 	a.rowMark(c, sign, a.S.Task(keepRunTask(e.K)))
