@@ -145,7 +145,10 @@ export function createComputerUse(o: ComputerUseOptions): ComputerUse {
     }
     if (e.kind === "task_state") {
       const b = e.body as Bodies["task_state"];
-      if (!ACTIVE.has(b.attention)) using.delete(b.taskId);
+      if (!ACTIVE.has(b.attention)) {
+        using.delete(b.taskId);
+        tools.end(b.taskId);
+      }
     }
   });
 
@@ -172,6 +175,7 @@ export function createComputerUse(o: ComputerUseOptions): ComputerUse {
       const had = !stopped.has(taskId);
       stopped.add(taskId);
       using.delete(taskId);
+      tools.end(taskId);
       await o.interrupt?.(taskId)?.catch(() => {});
       void o.tell?.(taskId, COMPUTER_STOPPED);
       return had;

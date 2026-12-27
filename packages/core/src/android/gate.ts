@@ -14,7 +14,7 @@ const VERBS: [Effect, RegExp][] = [
   ["buy", /\b(buy|buy now|purchase|order|rent|book|reserve)\b|购买|立即购买|买|预订|预约|租|購入|予約/i],
   ["send", /\b(send|reply|forward|share|invite|submit|request)\b|发送|发出|回复|转发|分享|邀请|提交|申请|送信|返信/i],
   ["post", /\b(post|publish|tweet|upload|go live|comment|retweet|repost)\b|发布|发表|发帖|上传|评论|转发|直播|投稿|公開/i],
-  ["delete", /\b(delete|remove|erase|clear( all)?|uninstall|discard|unsubscribe|cancel (order|subscription|booking)|block|unfriend|archive)\b|删除|移除|清空|清除|卸载|取消订单|取消订阅|拉黑|删好友|退订|削除/i],
+  ["delete", /\b(delete|remove|erase|clear( all)?|uninstall|discard|unsubscribe|cancel (order|subscription|booking)|block|unfriend|archive|trash|(empty|move to( the)?) bin)\b|删除|废纸篓|垃圾桶|回收站|移除|清空|清除|卸载|取消订单|取消订阅|拉黑|删好友|退订|削除/i],
   ["install", /\b(install|update|get)\b|安装|更新|获取|インストール/i],
   ["call", /\b(call|dial|video call)\b|拨打|呼叫|打电话|视频通话|発信/i],
   ["account", /\b(sign out|log out|logout|change password|delete account|close account)\b|退出登录|注销|修改密码|删除账号|ログアウト/i],

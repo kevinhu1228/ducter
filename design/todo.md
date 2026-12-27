@@ -4052,7 +4052,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 
 ## 用电脑 / Use the computer (D235)
 
-- [ ] **On the author's Mac:** + 用电脑 from the real app, the two switches through cua-driver's guide, a real Keynote export and a Mail reply behind Go, the agent pointer seen, Stop from the phone. Trigger: the author's review.
+- [ ] **On the author's Mac, with their yes** (the tools themselves were tried for real in D1188): + 用电脑 from the real app, a real Keynote export and a Mail reply behind Go by a real agent, Stop from the phone. Trigger: the author's review.
 - [ ] **Electron and Catalyst apps** (Slack, VS Code, Lark): cua-driver's tree can be thin; fall back to the picture and pixel clicks with the gate on the element under the point, checked on real apps. Trigger: the first app task that finds no elements.
 - [ ] **The gate's word lists against real apps** (Mail's 发送 icon-only button, WeChat's Enter-to-send setting, a menu item named only by a symbol). Trigger: the first real run.
 - [ ] **A worker's own re-check of blocked apps per pid** (today the worker refuses blocked apps on launch only; the home's gate holds for every action). Trigger: a review of the worker trust boundary.

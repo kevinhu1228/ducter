@@ -277,7 +277,7 @@ describe("用电脑 / Use the computer on the MacBook", () => {
     expect(await rejection(call("computer_type", { ref: 3, text: "secret" }))).toMatch(/password field/);
 
     await call("computer_type", { ref: 1, text: "周六见，不见不散" });
-    expect(cua.calls.at(-1)).toEqual(["type_text", { pid: 501, window_id: 77, element_token: "s0000002a:1", text: "周六见，不见不散" }]);
+    expect(cua.calls.at(-1)).toEqual(["type_text", { pid: 501, window_id: 77, element_token: "s0000002a:1", text: "周六见，不见不散", session: expect.stringMatching(/^ducter-ta-/) }]);
     // On hand: the task is in Mail on the MacBook (with 停下 in the clients).
     expect(core.tasks.onHand().tasks.find((c) => c.taskId === "ta")?.computing).toEqual({ device: workerId, app: "Mail" });
 
@@ -288,7 +288,7 @@ describe("用电脑 / Use the computer on the MacBook", () => {
     expect(d).toMatchObject({ question: "把回复发给张三", goLabel: "Go", defaultOption: "hold", computer: { kind: "go", app: "Mail", label: "Send", effect: "send" } });
     core.decisions.decide(d.decisionId, "go");
     await call("computer_click", { ref: 2 });
-    expect(cua.calls.at(-1)).toEqual(["click", { pid: 501, window_id: 77, element_token: "s0000002a:2" }]);
+    expect(cua.calls.at(-1)).toEqual(["click", { pid: 501, window_id: 77, element_token: "s0000002a:2", session: expect.stringMatching(/^ducter-ta-/) }]);
     // One Go, one action.
     expect(await rejection(call("computer_click", { ref: 2 }))).toMatch(/needs the user's Go/);
     // Return in a mail app sends too.
