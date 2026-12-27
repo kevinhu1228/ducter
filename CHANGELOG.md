@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.305 - 2026-12-27
+
+<!-- whats-new
+zh: 在卡片上自己说一句，输入框和对话里的一样顺手
+en: Answering a card in your own words now feels like the conversation
+-->
+
+**Answering in your own words**
+- When you answer a question card yourself, the field is now one neat box with its round send inside, on the phone, the
+  web and the Mac. Before, on a phone, it was pushed against the card's left edge with Send hanging below.
+- Changing a plan, and answering a question about a call, use the same box.
+
 ## 0.1.304 - 2026-12-27
 
 <!-- whats-new

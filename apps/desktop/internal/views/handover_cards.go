@@ -362,22 +362,9 @@ func (a *App) handPlanCard(c *ui.Context, d *store.DecisionState, inGroup bool) 
 				}
 			})
 			if r := a.planReply[d.DecisionID]; r != nil {
-				ui.Row(c.Key("reply")).Gap(t.S2).AlignItems(ui.End).Children(func() {
-					ta := ui.TextArea(c.Key("in"), r).Lines(1, 4).MinHeight(0).Placeholder(a.L.T("hand.plan.reply.ph")).Label(a.L.T("hand.plan.reply")).AutoFocus().
-						Background(t.SurfaceSunken).Radius(12).Padding(t.S2, t.S3).Grow(1).MinWidth(0).
-						OnTextKey(func(k ui.TextKey) bool {
-							if k.Key == ui.KeyEnter && k.Mods == 0 {
-								if txt := strings.TrimSpace(k.Text()); txt != "" {
-									a.planAnswer(d, "reply", txt)
-								}
-								return true
-							}
-							return false
-						})
-					_ = ta
-					if a.buttonFor(c, a.L.T("hand.plan.reply.send"), about, btnSecondary, t.ControlMD, t.Surface) && strings.TrimSpace(*r) != "" {
-						a.planAnswer(d, "reply", *r)
-					}
+				a.answerBox(c, answerOpts{
+					key: "plan-reply:" + d.DecisionID, label: a.L.T("hand.plan.reply.ph"), about: about, draft: r, height: t.ControlMD, bg: t.Surface, autoFocus: true,
+					onSend: func(text string) { a.planAnswer(d, "reply", text) },
 				})
 			}
 		}

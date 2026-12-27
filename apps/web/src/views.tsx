@@ -11,7 +11,7 @@ import { PartnerDraftBody } from "./partner-draft.tsx";
 import { MoveInBody, MoveInLine } from "./move-in.tsx";
 import { AppUpdateRow } from "./app-update.tsx";
 import { ComputerLine } from "./computer-use.tsx";
-import { AutoText, ComposerBox, ComposerHints, WordsWithRefs } from "./composer.tsx";
+import { AnswerBox, ComposerBox, ComposerHints, WordsWithRefs } from "./composer.tsx";
 import { BgTray } from "./bg-tray.tsx";
 import { AgentFoot, AgentPage } from "./agent-view.tsx";
 import { scaledRow } from "./text-scale.ts";
@@ -420,8 +420,8 @@ function holdWords(d: DecisionState): string {
  * sheet, the opened task), on every client: the one action that says exactly what happens leads;
  * the other ways follow it as quiet text, each meaning one thing (先不用 / Not now declines, 回复… /
  * Reply… says something else, 晚点再问我 / Ask me later brings it back at a time); then the default,
- * once, as a sentence. Reply… opens its field in place of the row, with its own 发送 / Send where Go
- * stood and 取消 / Cancel (Enter sends, Esc closes): nothing else sends while it is open.
+ * once, as a sentence. Reply… opens its field in place of the row: the composer pressed into the card
+ * (D1184), 取消 / Cancel under it (Enter sends, Esc closes): nothing else sends while it is open.
  */
 export function DecideRow({ d, about, sm, foot, dflt = true, lead }: { d: DecisionState; about: string; sm?: boolean; foot?: ComponentChildren; dflt?: boolean; lead?: ComponentChildren }) {
   const id = d.decisionId;
@@ -455,25 +455,11 @@ export function DecideRow({ d, about, sm, foot, dflt = true, lead }: { d: Decisi
     toggleReply();
   };
   return (
-    <div class={`dk${replying ? " replying" : ""}`}>
+    <div class="dk">
       {/* D601 (D61 GQ4): said go to this kind twice here: the offer leads, in one line. */}
       {d.always?.often && !replying && <div class="dl dk-often">{t("always.often")}</div>}
       {replying ? (
-        <div class="dk-reply">
-          <AutoText
-            value={draft}
-            autoFocus
-            label={t("decision.reply.placeholder")}
-            placeholder={t("decision.reply.placeholder")}
-            onInput={(v) => (A.replyDraft.set(id, v), A.changed())}
-            onEnter={send}
-            onEscape={close}
-          />
-          <div class="dk-acts">
-            <Btn kind="primary" size={size} label={t("decision.reply.send")} about={about} disabled={!draft.trim()} onClick={send} />
-            <Btn kind="text" size={size} label={t("decision.reply.cancel")} about={about} onClick={close} />
-          </div>
-        </div>
+        <AnswerBox value={draft} autoFocus sm={sm} label={t("decision.reply.placeholder")} about={about} onInput={(v) => (A.replyDraft.set(id, v), A.changed())} onSend={send} onCancel={close} />
       ) : (
         <div class="dk-acts" role="group" aria-describedby={lineId}>
           {/* D599: a card whose lead is not a Go (Open {service} on a one-time-code sign-in). */}

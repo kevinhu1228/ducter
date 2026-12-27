@@ -7,7 +7,7 @@ import { callEnded, prettyNumber, TUWA_MCP } from "@ducter/protocol";
 import { useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { BrandTile } from "./brand.tsx";
-import { ComposerBox } from "./composer.tsx";
+import { AnswerBox } from "./composer.tsx";
 import { Btn, Chev, ClockMark, DangerButton, Facts, Seg, Switch } from "./controls.tsx";
 import { shownDeviceName, spoken } from "./format.ts";
 import type { DecisionState } from "./store.ts";
@@ -154,9 +154,7 @@ function GoCard({ d }: { d: DecisionState }) {
             <Btn kind="text" label={t("decision.reply")} about={d.question} onClick={() => (A.replyOpen.has(d.decisionId) ? A.replyOpen.delete(d.decisionId) : A.replyOpen.add(d.decisionId), A.changed())} />
           </div>
           {A.replyOpen.has(d.decisionId) && (
-            <div class="call-reply">
-              <ComposerBox value={draft} onInput={(v) => (A.replyDraft.set(d.decisionId, v), A.changed())} onSend={() => (A.decide(d.decisionId, "reply", draft.trim()), A.replyDraft.delete(d.decisionId))} label={t("call.reply.change")} placeholder={t("call.reply.change")} />
-            </div>
+            <AnswerBox value={draft} onInput={(v) => (A.replyDraft.set(d.decisionId, v), A.changed())} onSend={() => (A.decide(d.decisionId, "reply", draft.trim()), A.replyDraft.delete(d.decisionId))} label={t("call.reply.change")} about={d.question} />
           )}
         </>
       ) : (
@@ -193,9 +191,7 @@ function QuestionCard({ d }: { d: DecisionState }) {
               (d.call!.choices ?? []).map((ch) => <Btn key={ch} kind="secondary" label={ch} about={d.question} onClick={() => send(ch)} />)
             )}
           </div>
-          <div class="call-reply">
-            <ComposerBox value={draft} onInput={(v) => (A.replyDraft.set(d.decisionId, v), A.changed())} onSend={() => send(draft.trim())} label={t("call.reply.say")} placeholder={t("call.reply.say")} />
-          </div>
+          <AnswerBox value={draft} onInput={(v) => (A.replyDraft.set(d.decisionId, v), A.changed())} onSend={() => send(draft.trim())} label={t("call.reply.say")} about={d.question} />
           <div class="small sub">{t("call.waiting.line")}</div>
         </>
       ) : (
