@@ -5,6 +5,7 @@
 // keys and selection only where a keyboard and a pointer are.
 import { mergeOffer } from "./refusal.tsx";
 import { copyKeyTitle } from "./autofill.tsx";
+import { handsetAskLine } from "./handset.tsx";
 import { cantClause } from "./cant.tsx";
 import { Fragment, type ComponentChildren } from "preact";
 import { memo } from "preact/compat";
@@ -127,7 +128,7 @@ export function storyOf(task: Task): { mark?: string; words: string; code?: stri
     // D539: a copy card says what it copies where, in the reader's words. D661 turn 2: the one
     // truth's line wins — a stopped task says its fact and its own choices, never a bare question;
     // a real question names its object.
-    const q = d?.stalled?.what || (d?.copyKey ? copyKeyTitle(d) : "") || task.card?.truth?.waitsFor || d?.question || r?.questions?.[0]?.text || gist || (r?.summary ? sayable(r.summary, A.readerLang(task)) : "");
+    const q = d?.stalled?.what || (d?.copyKey ? copyKeyTitle(d) : d?.handset ? handsetAskLine(d) : "") || task.card?.truth?.waitsFor || d?.question || r?.questions?.[0]?.text || gist || (r?.summary ? sayable(r.summary, A.readerLang(task)) : "");
     return { words: q || stateLabel(a), tone: "needs" };
   }
   if (a === "blocked") {

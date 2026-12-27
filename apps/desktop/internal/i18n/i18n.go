@@ -1683,7 +1683,7 @@ var en = Table{
 	"signin.open":                    "Sign in",
 	"signin.later":                   "Not now",
 	"signin.resolved":                "Signed in",
-	"signin.resolved.hold":           "Not signing in for now",
+	"signin.resolved.hold":           "Not now",
 	"live.done":                      "Done",
 	"live.notnow":                    "Not now",
 	"live.where":                     "Ducter's browser",

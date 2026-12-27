@@ -1041,7 +1041,10 @@ func (a *App) decisionButtons(c *ui.Context, d *store.DecisionState, st decision
 func (a *App) decideRow(c *ui.Context, d *store.DecisionState, about string, height float32, bg ui.Color, after, under func()) {
 	// D493: the row and what stands under it keep one step of the scale
 	// apart (12; the Go's ledge takes 4 of it), on every surface.
-	ui.Column(c.Key("dk:" + d.DecisionID)).Gap(a.T.S3).Children(func() { a.decideRowIn(c, d, about, height, bg, after, under, nil) })
+	ui.Column(c.Key("dk:" + d.DecisionID)).Gap(a.T.S3).Children(func() {
+		a.handsetNote(c, d) // D1187: what lending the phone means, over its two buttons
+		a.decideRowIn(c, d, about, height, bg, after, under, nil)
+	})
 }
 
 // decideRowLead is decideRow with lead drawn where Go stands (D599: Open

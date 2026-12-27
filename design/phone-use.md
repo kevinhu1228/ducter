@@ -64,6 +64,10 @@ snapshot). Animations off. One phone per Mac (D234: the home's and each worker M
   no task ever asks the person for adb, debugging or a cable (every brief's `deviceRule`).
 - `phone_look` numbers what can be tapped; a tappable row with no words is named by the words
   inside it ("Title · subtitle"); a screen uiautomator can't read comes back as a picture.
+- D1187: every step (tap, type, swipe, key, open an app) answers with the screen it led to, numbered
+  afresh and read until two reads agree, so a step is one turn; `phone_look` is for a screen that
+  changes by itself. `picture: true` adds a picture. `phone_tap` {x, y} is in the last picture's pixels,
+  scaled by `placeOnScreen` (`android/picture.ts`); outside it, or after the screen turned, it refuses.
 - Text: ASCII through `input text`; anything else through the emulator's clipboard (gRPC
   `setClipboard`, its token from its discovery file) and a paste, then the clipboard is emptied.
 

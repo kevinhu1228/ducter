@@ -859,14 +859,14 @@ export function PayBody({ d, compact }: { d: DecisionState; compact?: boolean })
             </label>
           )}
           <div class="small sub">{t("pay.why")}</div>
-          <div class={compact ? "tray" : "btns decide"}>
+          <div class={compact ? "ask-acts" : "btns decide"}>
             <Btn kind="primary" size={compact ? "sm" : undefined} label={t("pay.go", `${p.currency} ${p.amount}`)} about={p.site} disabled={p.needsCvc && !ok} onClick={() => A.pay(d.decisionId, cvc)} />
             <Btn kind={compact ? "text" : "secondary"} size={compact ? "sm" : undefined} label={t("pay.hold")} about={p.site} onClick={() => A.decide(d.decisionId, "hold")} />
           </div>
         </>
-      ) : (
-        <div class={compact ? "said" : "resolved"} role="status">
-          {d.resolved?.option === "go" || d.pending === "go" ? t("pay.resolved", `${p.currency} ${p.amount}`) : t("pay.resolved.hold")}
+      ) : compact ? null : (
+        <div class="resolved" role="status">
+          {payEnd(d)}
         </div>
       )}
     </>
@@ -888,16 +888,16 @@ export function FillBody({ d, compact }: { d: DecisionState; compact?: boolean }
   return (
     <>
       {!compact && <div class="q">{fillTitle(f)}</div>}
-      <div class="small sub">{t(f.kind === "signin" ? "fill.why.signin" : "fill.why.detail")}</div>
+      {(open || !compact) && <div class="small sub">{t(f.kind === "signin" ? "fill.why.signin" : "fill.why.detail")}</div>}
       {open && f.noUser && <div class="small sub">{t("fill.nouser")}</div>}
       {open ? (
-        <div class={compact ? "tray" : "btns decide"}>
+        <div class={compact ? "ask-acts" : "btns decide"}>
           <Btn kind="primary" size={compact ? "sm" : undefined} label={t("fill.go")} about={f.site} onClick={() => A.decide(d.decisionId, "go")} />
           <Btn kind={compact ? "text" : "secondary"} size={compact ? "sm" : undefined} label={t("fill.hold")} about={f.site} onClick={() => A.decide(d.decisionId, "hold")} />
         </div>
-      ) : (
-        <div class={compact ? "said" : "resolved"} role="status">
-          {d.resolved?.option === "go" || d.pending === "go" ? t("fill.resolved") : t("fill.resolved.hold")}
+      ) : compact ? null : (
+        <div class="resolved" role="status">
+          {fillEnd(d)}
         </div>
       )}
     </>
@@ -952,18 +952,33 @@ export function KeyBody({ d, compact }: { d: DecisionState; compact?: boolean })
           {k.saved && <div class="small sub">{t("key.replaces")}</div>}
           <Seg label={t("key.title", task)} value={once ? "once" : "keep"} options={[{ v: "keep", label: t("key.remember") }, { v: "once", label: t("key.once") }]} onPick={(v) => setOnce(v === "once")} />
           <div class="small sub">{t("key.note")}</div>
-          <div class={compact ? "tray" : "btns decide"}>
+          <div class={compact ? "ask-acts" : "btns decide"}>
             <Btn kind="primary" size={compact ? "sm" : undefined} label={t(once ? "key.go.once" : "key.go")} about={k.name} disabled={!value.trim()} onClick={() => (A.giveKey(d.decisionId, value, once), setValue(""))} />
             <Btn kind={compact ? "text" : "secondary"} size={compact ? "sm" : undefined} label={t("key.hold")} about={k.name} onClick={() => A.decide(d.decisionId, "hold")} />
           </div>
         </>
-      ) : (
-        <div class={compact ? "said" : "resolved"} role="status">
-          {d.resolved?.option === "go" || d.pending === "go" ? t("key.resolved", task) : t("key.resolved.hold")}
+      ) : compact ? null : (
+        <div class="resolved" role="status">
+          {keyEnd(d)}
         </div>
       )}
     </>
   );
+}
+
+/** What each of these asks came to, in one line: the person's own turn in the conversation. */
+const went = (d: DecisionState) => (d.resolved?.option ?? d.pending) === "go";
+export const payEnd = (d: DecisionState): string => (went(d) ? t("pay.resolved", `${d.pay!.currency} ${d.pay!.amount}`) : t("pay.resolved.hold"));
+export const fillEnd = (d: DecisionState): string => (went(d) ? t("fill.resolved") : t("fill.resolved.hold"));
+export const keyEnd = (d: DecisionState): string => (went(d) ? t("key.resolved", keyTask(d)) : t("key.resolved.hold"));
+export const copyKeyAnswer = (d: DecisionState): string => t(went(d) ? "copykey.go" : "copykey.hold");
+/** What came of it; "" while there is nothing to say (it is open again, or it ended by itself). */
+export function copyKeyEnd(d: DecisionState): string {
+  const run = A.S.keyCopies.get(d.decisionId);
+  if ((!d.resolved && !d.pending) || d.resolved?.by === "ended") return "";
+  if (!d.resolved && d.pending === "go" && !run) return t("copykey.copying");
+  if (went(d)) return t("copykey.done", computersSaid(run?.to.length ? run.to : d.copyKey!.to.map((x) => x.name)));
+  return (d.resolved?.option ?? d.pending) === "hold" ? t("copykey.held") : "";
 }
 
 export type { SavedInput };
@@ -985,7 +1000,6 @@ export function CopyKeyBody({ d, compact }: { d: DecisionState; compact?: boolea
   // Nothing went (the copy ran and every computer said no): the card is open again, saying why.
   const failedAll = !!run && !run.to.length && !d.resolved;
   const open = (!d.resolved && !d.pending) || failedAll;
-  const copying = !d.resolved && d.pending === "go" && !run;
   const why = (w: string) => t(`copykey.why.${["offline", "old", "gone"].includes(w) ? w : "failed"}`);
   return (
     <>
@@ -1020,18 +1034,17 @@ export function CopyKeyBody({ d, compact }: { d: DecisionState; compact?: boolea
       {open ? (
         <>
           <div class="small sub">{t("copykey.note")}</div>
-          <div class={compact ? "tray" : "btns decide"}>
+          <div class={compact ? "ask-acts" : "btns decide"}>
             {/* D482: the action first, then 先不 as the quieter one. */}
             <Btn kind="primary" size={compact ? "sm" : undefined} label={t(failedAll ? "copykey.retry" : "copykey.go")} about={k.env} onClick={() => A.copyKey(d.decisionId)} />
             <Btn kind={compact ? "text" : "secondary"} size={compact ? "sm" : undefined} label={t("copykey.hold")} about={k.env} onClick={() => A.decide(d.decisionId, "hold")} />
-            {compact && <span class="grow" />}
           </div>
         </>
-      ) : (!d.resolved && !d.pending) || d.resolved?.by === "ended" ? null : (
-        <div class={compact ? "said" : "resolved"} role="status">
-          {copying ? t("copykey.copying") : d.resolved?.option === "go" || d.pending === "go" ? t("copykey.done", computersSaid(run?.to.length ? run.to : k.to.map((x) => x.name))) : d.resolved?.option === "hold" || d.pending === "hold" ? t("copykey.held") : ""}
+      ) : !compact && copyKeyEnd(d) ? (
+        <div class="resolved" role="status">
+          {copyKeyEnd(d)}
         </div>
-      )}
+      ) : null}
     </>
   );
 }

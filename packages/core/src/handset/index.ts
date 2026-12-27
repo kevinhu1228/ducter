@@ -35,8 +35,10 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { join } from "node:path";
 import { labelHead, type Bodies, type DialHow, type DialSheet, type HandsetAway, type HandsetEnd, type HandsetWait, type HandsetMethod, type HandsetRecording, type HandsetServerFrame, type HandsetState, type HandsetView, type LangTag, type OnHand, type Question } from "@ducter/protocol";
 import type { LogStore, TaskRegistry } from "@ducter/protocol/src/internal.ts";
+import { words } from "@ducter/protocol/src/lang.ts";
 import type { PhoneDevice, Raw } from "../android/device.ts";
 import { parseDump, type Screen } from "../android/screen.ts";
+import { langOfText } from "../lang.ts";
 import type { PhoneDoing } from "../android/tools.ts";
 
 export const HANDSETS_FILE = "handsets.json";
@@ -156,7 +158,13 @@ export const LOST_WHY: Record<LostCause, string> = {
 /** D280: how long Android's own recording prompt waits on the phone (the app gives up then: RecordLife.ASK_MS). */
 export const RECORD_ASK_MS = 120_000;
 /** D280: the card that makes the prompt the person's turn, in every window (the home's words; clients word their own). */
-export const recordAskText = (phone: string) => `在 ${phone} 上点「立即开始」，它才能录屏`;
+export const recordAskText = (phone: string, lang?: LangTag) => fill(words(ASK_WORDS, lang).record, { phone });
+/** D1187: the loan's card in words, for a push, a chat app and a line under the task's title. */
+const ASK_WORDS = {
+  zh: { use: "「{task}」想借你的 {phone} 用一会儿", useLine: "想借你的 {phone} 用一会儿", setup: "「{task}」要用你的 {phone}：先在 {phone} 上打开「用这台手机」", setupLine: "要用你的 {phone}：先在上面打开「用这台手机」", record: "在 {phone} 上点「立即开始」，它才能录屏" },
+  en: { use: "“{task}” wants to borrow your {phone}", useLine: "Wants to borrow your {phone}", setup: "“{task}” needs your {phone}: turn on Use this phone on {phone} first", setupLine: "Needs your {phone}: turn on Use this phone on it first", record: "Tap Start now on {phone} so it can record the screen" },
+};
+const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_m, k: string) => v[k] ?? "");
 export const HANDSET_RECORD_ASKED = (phone: string) =>
   `Android is asking the user on ${phone} whether Ducter may record its screen (Android's own dialog, once per recording; the whole screen, no sound). Only they answer it; a card in every window tells them to (that card is the only ask). End your turn now; a message arrives when it is recording, or if they say no, skip it or don't answer within 2 minutes.`;
 export const HANDSET_RECORD_BLIND = (phone: string) =>
@@ -724,11 +732,14 @@ export function createHandsets(o: HandsetsOptions): Handsets {
     if (id) o.log.append({ stream: "channel", origin: "system", kind: "decision_resolved", body: { decisionId: id, option, by } });
   };
 
+  /** Ducter's language, else the one the task is written in. */
+  const askLang = (taskId: string): LangTag => o.language?.() ?? langOfText(taskTitle(taskId));
+
   /** D280: Android's prompt shows only on the phone: one card in every window says it is the person's turn there. */
   const askRecord = (taskId: string, device: string, rec: Rec) => {
     const card = o.tasks.get(taskId);
     const until = new Date(now() + recordAskMs).toISOString();
-    const q: Question = { id: "handset_record", text: recordAskText(name(device)), blocking: true, reversible: false, handset: { kind: "record", device, name: name(device), until } };
+    const q: Question = { id: "handset_record", text: recordAskText(name(device), askLang(taskId)), blocking: true, reversible: false, handset: { kind: "record", device, name: name(device), until } };
     rec.decisionId = ""; // its id arrives with its decision event, right behind this report
     const body: Bodies["report"] = { taskId, state: "needs_input", summary: q.text, questions: [q], evidence: [] };
     o.log.append({ persona: card?.persona, stream: `task:${taskId}`, origin: "task", kind: "report", body });
@@ -745,11 +756,13 @@ export function createHandsets(o: HandsetsOptions): Handsets {
     (t as { unref?: () => void }).unref?.();
   };
 
+  const askWords = (k: "use" | "setup" | "useLine" | "setupLine", taskId: string, device: string) => fill(words(ASK_WORDS, askLang(taskId))[k], { task: taskTitle(taskId), phone: name(device) });
+
   const ask = (taskId: string, device: string) => {
     const card = o.tasks.get(taskId);
-    const q: Question = { id: "handset_use", text: `「${taskTitle(taskId)}」想用你的 ${name(device)}`, blocking: true, reversible: false, handset: { kind: "use", device, name: name(device) } };
+    const q: Question = { id: "handset_use", text: askWords("use", taskId, device), blocking: true, reversible: false, handset: { kind: "use", device, name: name(device) } };
     asking.set(taskId, ""); // the decision's id arrives with its event, right behind this report
-    const body: Bodies["report"] = { taskId, state: "needs_input", summary: q.text, questions: [q], evidence: [] };
+    const body: Bodies["report"] = { taskId, state: "needs_input", summary: askWords("useLine", taskId, device), questions: [q], evidence: [] };
     o.log.append({ persona: card?.persona, stream: `task:${taskId}`, origin: "task", kind: "report", body });
     o.tasks.setState(taskId, "needs_you", (card?.residency as any) ?? "hot");
   };
@@ -757,9 +770,9 @@ export function createHandsets(o: HandsetsOptions): Handsets {
   /** D247: the task needs a phone and this one's app is here, without 用这台手机: one card to turn it on. */
   const askSetup = (taskId: string, device: string) => {
     const card = o.tasks.get(taskId);
-    const q: Question = { id: "handset_setup", text: `「${taskTitle(taskId)}」要用你的 ${name(device)}：先在 ${name(device)} 上打开「用这台手机」`, blocking: true, reversible: false, handset: { kind: "setup", device, name: name(device) } };
+    const q: Question = { id: "handset_setup", text: askWords("setup", taskId, device), blocking: true, reversible: false, handset: { kind: "setup", device, name: name(device) } };
     setups.set(taskId, { device, decisionId: "", go: false }); // the id arrives with its decision event
-    const body: Bodies["report"] = { taskId, state: "needs_input", summary: q.text, questions: [q], evidence: [] };
+    const body: Bodies["report"] = { taskId, state: "needs_input", summary: askWords("setupLine", taskId, device), questions: [q], evidence: [] };
     o.log.append({ persona: card?.persona, stream: `task:${taskId}`, origin: "task", kind: "report", body });
     o.tasks.setState(taskId, "needs_you", (card?.residency as any) ?? "hot");
   };
