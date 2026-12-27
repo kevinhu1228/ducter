@@ -15,6 +15,10 @@ en: Forms from another site inside a page now work, and you see where a card goe
 - A saved sign-in is never filled into another site's form.
 - Filling in a form takes fewer steps: a task can do several in one go, each checked as before.
 
+**Borrowing your phone**
+- A phone that is locked when you say yes waits quietly for you to unlock it. It was asked again about once a second,
+  each time renewing its notification.
+
 ## 0.1.306 - 2026-12-27
 
 <!-- whats-new
