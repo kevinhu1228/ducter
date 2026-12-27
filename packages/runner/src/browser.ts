@@ -697,7 +697,8 @@ export function ducterBrowserBrief(b: { partnerName: string; evidenceDir: string
 You have a browser of your own: Ducter's browser, a real Chrome that runs where Ducter runs, with no window. Use its tools on the \`ducter\` MCP server:
 
 - \`browser_open\` {url} opens a page in your tab and returns its start as text. Things you can act on carry a number: \`[3] button "Sign in"\`.
-- \`browser_read\` {query?} reads the page again; pass a few words as query to get only the part you need. Read again after every click or navigation: numbers change when the page does.
+- \`browser_read\` {query?} reads the page again; pass a few words as query to get only the part you need. Every action answers with what is on screen then; a number stays good while its page does.
+- \`browser_do\` {steps} does up to 8 steps in one call when you already know them all from what you've read: a whole form and then its button. One at a time when the next step depends on what comes up.
 - \`browser_click\` {ref}, \`browser_type\` {ref, text, submit?}, \`browser_press\` {key}, \`browser_scroll\` {direction}, \`browser_back\`, \`browser_tabs\` {switch_to?}.
 - \`browser_screenshot\` saves a picture of the page as evidence and returns its path.
 

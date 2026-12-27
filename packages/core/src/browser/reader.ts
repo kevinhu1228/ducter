@@ -7,7 +7,9 @@
 // D748: nothing is written into the page. Each thing it can act on is handed back as an
 // element (globalThis.__ducterEls in Ducter's world) and the home binds its number to the
 // browser's own node id (page.ts); the lines carry a placeholder the page's text can't hold.
-// Same-origin frames and open shadow roots are read in place.
+// Same-origin frames and open shadow roots are read in place. A frame from another site can't be
+// entered from here: it is handed back the same way (__ducterFrames) with where its inside sits,
+// and page.ts runs this same reader in it, in its own world (D-PENDING-BROWSER).
 
 // In-page globals, typed loosely: this file has no DOM lib (the functions run in the page).
 declare const document: any, location: any, getComputedStyle: any, CSS: any, Node: any, innerWidth: number, innerHeight: number, performance: any, MutationObserver: any;
@@ -75,10 +77,105 @@ function topRect(el: any): { left: number; top: number; width: number; height: n
   return { left, top, width: r.width, height: r.height };
 }
 
-const HELPERS = [clean, tagOf, secretField, cardField, labelOf, sigOf, topRect].map((f) => f.toString()).join("\n");
+/** Where a frame's inside sits in this page's viewport (its box without border and padding), and its scale. */
+function insideOf(fe: any): { left: number; top: number; width: number; height: number; sx: number; sy: number } {
+  const r = topRect(fe);
+  const cs = getComputedStyle(fe);
+  const n = (v: string) => parseFloat(v) || 0;
+  const sx = fe.offsetWidth ? r.width / fe.offsetWidth : 1;
+  const sy = fe.offsetHeight ? r.height / fe.offsetHeight : 1;
+  return {
+    left: r.left + (fe.clientLeft + n(cs.paddingLeft)) * sx,
+    top: r.top + (fe.clientTop + n(cs.paddingTop)) * sy,
+    width: (fe.clientWidth - n(cs.paddingLeft) - n(cs.paddingRight)) * sx,
+    height: (fe.clientHeight - n(cs.paddingTop) - n(cs.paddingBottom)) * sy,
+    sx,
+    sy,
+  };
+}
 
-/** Serialised into the page; returns { title, url, lines, sigs, count, more, below }. */
-function readPage(maxLines: number, viewport: boolean) {
+/** What is topmost at (x, y) of this page's viewport, through open shadow roots and same-origin frames. */
+function topmostAt(x: number, y: number): any {
+  let doc: any = document;
+  let lx = x;
+  let ly = y;
+  let hit = doc.elementFromPoint(lx, ly);
+  for (let i = 0; i < 20 && hit; i++) {
+    if (hit.shadowRoot) {
+      const inner = hit.shadowRoot.elementFromPoint(lx, ly);
+      if (inner && inner !== hit) {
+        hit = inner;
+        continue;
+      }
+    }
+    const ht = tagOf(hit);
+    if (ht === "iframe" || ht === "frame") {
+      let d: any = null;
+      try {
+        d = hit.contentDocument;
+      } catch {
+        d = null;
+      }
+      if (d) {
+        const fr = hit.getBoundingClientRect();
+        lx -= fr.left + hit.clientLeft;
+        ly -= fr.top + hit.clientTop;
+        const inner = d.elementFromPoint(lx, ly);
+        if (inner) {
+          doc = d;
+          hit = inner;
+          continue;
+        }
+      }
+    }
+    break;
+  }
+  return hit;
+}
+
+/** `hit` is `el` or something inside it. */
+function withinEl(el: any, hit: any): boolean {
+  for (let k = hit; k; k = k.parentNode || k.host) if (k === el) return true;
+  return false;
+}
+
+/** The layer on top (a banner, a dialog, an overlay), not just the leaf under the point. */
+function coverOf(hit: any): { what: string; text: string } {
+  let layer = hit;
+  for (let k = hit; k && k.nodeType === 1; k = k.parentElement || (k.parentNode && k.parentNode.host)) {
+    const p = getComputedStyle(k).position;
+    if (p === "fixed" || p === "sticky" || tagOf(k) === "dialog" || k.getAttribute("role") === "dialog" || k.getAttribute("aria-modal") === "true") {
+      layer = k;
+      break;
+    }
+  }
+  return { what: layer.getAttribute("role") || tagOf(layer), text: clean(layer.getAttribute("aria-label") || layer.innerText || layer.textContent || "").slice(0, 100) };
+}
+
+const HELPERS = [clean, tagOf, secretField, cardField, labelOf, sigOf, topRect, insideOf, topmostAt, withinEl, coverOf].map((f) => f.toString()).join("\n");
+
+/** A part of a page's viewport, in its own coordinates. */
+export interface Clip {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** A frame the reader couldn't enter: whose it says it is, and where its inside sits. */
+export interface FrameSeen {
+  host: string;
+  src: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  sx: number;
+  sy: number;
+}
+
+/** Serialised into the page; returns { title, url, lines, sigs, count, frames, cards, clip, more, below }. */
+function readPage(maxLines: number, viewport: boolean | Clip) {
   const INTERACTIVE = 'a[href], button, input:not([type="hidden"]), textarea, select, [role="button"], [role="link"], [role="checkbox"], [role="tab"], [role="menuitem"], [contenteditable="true"], summary';
   // A 0×0 control whose ::before/::after is laid over its row is still the thing to click
   // (the "stretched click area": Stripe Checkout's payment-method rows, Bootstrap's stretched-link).
@@ -105,8 +202,13 @@ function readPage(maxLines: number, viewport: boolean) {
   const onScreen = (el: any): boolean => {
     if (!viewport) return true;
     const r = topRect(el);
-    return r.top < innerHeight && r.top + Math.max(r.height, 1) > 0 && r.left < innerWidth && r.left + Math.max(r.width, 1) > 0;
+    return r.top < clip.bottom && r.top + Math.max(r.height, 1) > clip.top && r.left < clip.right && r.left + Math.max(r.width, 1) > clip.left;
   };
+  // Inside a frame, only the part of it that shows on screen.
+  const clip: Clip = typeof viewport === "object" ? viewport : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  const frames: FrameSeen[] = [];
+  const frameEls: any[] = [];
+  let cards = 0;
   const els: any[] = [];
   const sigs: string[] = [];
   const lines: string[] = [];
@@ -146,6 +248,7 @@ function readPage(maxLines: number, viewport: boolean) {
       if (tag === "input") {
         kind = el.type === "submit" || el.type === "button" ? "button" : `${el.type || "text"} field`;
         const card = cardField(el);
+        if (card) cards++;
         if (el.getAttribute("data-ducter-filled")) {
           // D191: filled from saved: the value never comes back.
           if (secretField(el)) kind = el.type === "password" ? "password field" : "one-time-code field";
@@ -176,7 +279,7 @@ function readPage(maxLines: number, viewport: boolean) {
       return;
     }
     if (!shown(el) && el !== el.ownerDocument.body) return;
-    // A frame from this page's own site is read in place; another site's is named, not read.
+    // A frame from this page's own origin is read in place; another's is handed back (page.ts reads it).
     if (tag === "iframe" || tag === "frame") {
       let doc: any = null;
       try {
@@ -186,13 +289,15 @@ function readPage(maxLines: number, viewport: boolean) {
       }
       if (doc && doc.body) walk(doc.body);
       else {
+        const at = insideOf(el);
+        if (at.width < 10 || at.height < 10) return; // a tracker's: nothing a person sees
         let host = "";
         try {
           host = new URL(el.src, location.href).hostname;
         } catch {
           host = "";
         }
-        if (host) push(`(a frame from ${host}: its inside can't be read yet)`, el);
+        if (push(`${MARK_}f${frames.length}${MARK_}`, el)) frames.push({ host, src: String(el.src || ""), ...at }), frameEls.push(el);
       }
       return;
     }
@@ -211,12 +316,13 @@ function readPage(maxLines: number, viewport: boolean) {
   const out: string[] = [];
   for (const l of lines) if (!(l === "" && out[out.length - 1] === "")) out.push(l);
   (globalThis as any).__ducterEls = els;
-  return { title: document.title, url: location.href, lines: out, sigs, count: els.length, more: lines.length >= maxLines, below };
+  (globalThis as any).__ducterFrames = frameEls;
+  return { title: document.title, url: location.href, lines: out, sigs, count: els.length, frames, cards, clip, more: lines.length >= maxLines, below };
 }
 
 /** The expression for Runtime.evaluate (returnByValue), in Ducter's world. */
-export function readExpression(maxLines = 600, viewport = false): string {
-  return `(() => { const MARK_ = ${JSON.stringify(MARK)};\n${HELPERS}\nreturn (${readPage.toString()})(${maxLines}, ${viewport}); })()`;
+export function readExpression(maxLines = 600, viewport: boolean | Clip = false): string {
+  return `(() => { const MARK_ = ${JSON.stringify(MARK)};\n${HELPERS}\nreturn (${readPage.toString()})(${maxLines}, ${JSON.stringify(viewport)}); })()`;
 }
 declare const MARK_: string;
 
@@ -250,63 +356,10 @@ function locateEl(this: any, scroll: boolean) {
   const enabled = !(el.matches(":disabled") || el.closest('[aria-disabled="true"]'));
   const tag = tagOf(el);
   const field = tag === "input" || tag === "textarea" || el.isContentEditable;
-  // What is topmost at (x, y), through shadow roots and same-origin frames.
-  let hit: any = null;
-  if (visible && inView(r)) {
-    let doc: any = document;
-    let lx = x;
-    let ly = y;
-    hit = doc.elementFromPoint(lx, ly);
-    for (let i = 0; i < 20 && hit; i++) {
-      if (hit.shadowRoot) {
-        const inner = hit.shadowRoot.elementFromPoint(lx, ly);
-        if (inner && inner !== hit) {
-          hit = inner;
-          continue;
-        }
-      }
-      const ht = tagOf(hit);
-      if (ht === "iframe" || ht === "frame") {
-        let d: any = null;
-        try {
-          d = hit.contentDocument;
-        } catch {
-          d = null;
-        }
-        if (d) {
-          const fr = hit.getBoundingClientRect();
-          lx -= fr.left + hit.clientLeft;
-          ly -= fr.top + hit.clientTop;
-          const inner = d.elementFromPoint(lx, ly);
-          if (inner) {
-            doc = d;
-            hit = inner;
-            continue;
-          }
-        }
-      }
-      break;
-    }
-  }
-  const within = (n: any) => {
-    for (let k = n; k; k = k.parentNode || k.host) if (k === el) return true;
-    return false;
-  };
+  const hit = visible && inView(r) ? topmostAt(x, y) : null;
   const lab = hit && hit.closest ? hit.closest("label") : null;
-  const reaches = !!hit && (within(hit) || (!!lab && lab.control === el));
-  let covered: { what: string; text: string } | undefined;
-  if (hit && !reaches) {
-    // Name the layer on top (a banner, a dialog, an overlay), not just the leaf under the point.
-    let layer = hit;
-    for (let k = hit; k && k.nodeType === 1; k = k.parentElement || (k.parentNode && k.parentNode.host)) {
-      const p = getComputedStyle(k).position;
-      if (p === "fixed" || p === "sticky" || tagOf(k) === "dialog" || k.getAttribute("role") === "dialog" || k.getAttribute("aria-modal") === "true") {
-        layer = k;
-        break;
-      }
-    }
-    covered = { what: layer.getAttribute("role") || tagOf(layer), text: clean(layer.getAttribute("aria-label") || layer.innerText || layer.textContent || "").slice(0, 100) };
-  }
+  const reaches = !!hit && (withinEl(el, hit) || (!!lab && lab.control === el));
+  const covered = hit && !reaches ? coverOf(hit) : undefined;
   // D190: what the watcher's line names (a field's label or placeholder, never its value).
   const fieldName = field ? (el.labels && el.labels[0] ? el.labels[0].innerText : "") || el.getAttribute("aria-label") || el.placeholder || "" : "";
   const label = clean(field ? fieldName : el.getAttribute("aria-label") || el.innerText || el.value || el.title || el.alt || "").slice(0, 40);
@@ -337,6 +390,25 @@ declare const PAY: (el: any) => unknown;
 export function locateFunction(): string {
   return `function (scroll) { const PAY = ${PAY_FACTS};\n${HELPERS}\nreturn (${locateEl.toString()}).call(this, scroll); }`;
 }
+
+/**
+ * D-PENDING-BROWSER: `this` = a frame's element; (x, y) = a point inside the frame. Where that point
+ * is in this page, whether it is on screen, and whether the frame is the topmost thing there.
+ */
+function pointInFrame(this: any, x: number, y: number) {
+  const el = this;
+  if (!el || !el.isConnected) return { gone: true };
+  const at = insideOf(el);
+  const px = at.left + x * at.sx;
+  const py = at.top + y * at.sy;
+  const cs = getComputedStyle(el);
+  const visible = at.width > 0 && at.height > 0 && cs.visibility !== "hidden" && cs.display !== "none" && (!el.checkVisibility || el.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+  const inView = px >= 0 && px <= innerWidth && py >= 0 && py <= innerHeight;
+  const hit = visible && inView ? topmostAt(px, py) : null;
+  const reaches = hit === el;
+  return { x: px, y: py, vw: innerWidth, vh: innerHeight, visible, inView, reaches, ...(hit && !reaches ? { covered: coverOf(hit) } : {}) };
+}
+export const POINT_IN_FRAME = `function (x, y) { ${HELPERS}\nreturn (${pointInFrame.toString()}).call(this, x, y); }`;
 
 /** Just what this element is now (sigOf), and whether it is still on the page. */
 export const SIG_FUNCTION = `function () { ${HELPERS}\nreturn this && this.isConnected ? sigOf(this) : null; }`;
@@ -376,7 +448,8 @@ export const QUIET_EXPRESSION = `(() => {
  * D446: what tells a press would pay beyond the control's own words, read in the page (source of a
  * function of an element): every name it has (aria-label, aria-labelledby, title, value, an icon's
  * label or an image's alt inside it), whether it submits a form, that form's action (or the
- * button's own formaction), and whether the form holds a card's number or code. tools.ts paysAt
+ * button's own formaction), whether the form holds a card's number or code, and whether it holds a
+ * frame (page.ts knows if a frame on the page asks for a card). tools.ts paysAt
  * judges them; an icon-only pay button has no words but has these.
  */
 export const PAY_FACTS = `(el) => {
@@ -392,8 +465,12 @@ export const PAY_FACTS = `(el) => {
   const f = submit ? el.form : null;
   const action = f ? t(attr(el, "formaction") || attr(f, "action") || "") : "";
   const cardForm = !!(f && [...f.querySelectorAll("input")].some((i) => { const ac = (i.autocomplete || "").toLowerCase(); return ac.includes("cc-number") || ac.includes("cc-csc") || /card.?num|cc.?num|cardnumber|cvc|cvv|csc|security.?code/i.test(i.name + " " + i.id); }));
-  return { words, submit, action, cardForm };
+  const frameForm = !!(f && f.querySelector("iframe"));
+  return { words, submit, action, cardForm, frameForm };
 }`;
+
+/** The focused element, deep (through open shadow roots and same-origin frames): Enter or Space on it presses it. */
+export const DEEP_ACTIVE = `(() => { let el = document.activeElement; for (let i = 0; i < 10 && el; i++) { if (el.shadowRoot && el.shadowRoot.activeElement) { el = el.shadowRoot.activeElement; continue; } let d = null; try { d = el.contentDocument; } catch { d = null; } if (d && d.activeElement && d.activeElement !== d.body) { el = d.activeElement; continue; } break; } return el && el !== el.ownerDocument.body ? el : null; })()`;
 
 /** Narrow a read to lines near the words asked for (a few lines either side). */
 export function narrow(lines: string[], query: string | undefined, around = 3): string[] {

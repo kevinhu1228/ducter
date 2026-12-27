@@ -39,8 +39,13 @@ export interface TaskBrowser {
  */
 export interface RefState {
   loader?: string;
-  /** The isolated world Ducter's own scripts run in (the page's scripts can't reach it). */
+  /** The isolated world Ducter's own scripts run in (the page's scripts can't reach it), and the mark that proves it is ours. */
   world?: number;
+  mark?: string;
+  /** D-PENDING-BROWSER: another site's frame has numbers of its own: the document it is in (its key) and its element there. */
+  via?: { key: string; node: number; frameId: string };
+  /** A field for a card's number or code was read in it. */
+  card?: boolean;
   /** The task's one counter, shared by its tabs: a number names one element, ever. */
   counter: { n: number };
   byNode: Map<number, number>;
@@ -62,6 +67,12 @@ export interface RunningBrowser {
   launched?: Launched;
   /** Flat session per target (attached on first use). */
   sessions: Map<string, string>;
+  /**
+   * D-PENDING-BROWSER: the frames Chrome runs apart from their page (another site's), by frame id: the
+   * session that reaches inside one and the tab it is in. Chrome attaches them by itself
+   * (Target.setAutoAttach on each tab a task works in, and on each such frame).
+   */
+  frames: Map<string, { sessionId: string; tab: string }>;
   /** Each launch gets a new generation: tab ids from an older one are gone. */
   gen: number;
   /** What CDP said it is (Browser.getVersion): "HeadlessChrome/157.0.8103.38". */
@@ -126,6 +137,12 @@ export interface BrowserHost {
   close(profile: string): Promise<boolean>;
   stop(): Promise<void>;
 }
+
+/** Frames only: a page's workers are none of ours. */
+const autoAttach = (b: RunningBrowser, sessionId: string) =>
+  b.cdp.send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false, flatten: true, filter: [{ type: "iframe" }, { exclude: true }] }, sessionId).then(() => {}, () => {});
+/** The tab a session is on, or whose frame it is in. */
+const tabOfSession = (b: RunningBrowser, sessionId: string): string | undefined => [...b.sessions].find(([, s]) => s === sessionId)?.[0] ?? [...b.frames.values()].find((f) => f.sessionId === sessionId)?.tab;
 
 export function createBrowserHost(o: HostOptions): BrowserHost {
   const root = profileRoot(o.dataDir);
@@ -210,7 +227,7 @@ export function createBrowserHost(o: HostOptions): BrowserHost {
     }
     const v = await cdp.send("Browser.getVersion", {}, undefined, 5_000).catch(() => undefined);
     if (auth) await attachProxyAuth(cdp, auth);
-    const b: RunningBrowser = { name: profile, dir, cdp, launched, sessions: new Map(), gen: ++gen };
+    const b: RunningBrowser = { name: profile, dir, cdp, launched, sessions: new Map(), frames: new Map(), gen: ++gen };
     if (v?.product) b.product = String(v.product);
     cdp.onClose(() => forget(profile, b));
     void launched.proc.exited?.then(() => forget(profile, b));
@@ -218,10 +235,18 @@ export function createBrowserHost(o: HostOptions): BrowserHost {
     cdp.on((e) => {
       if (e.method === "Target.targetCreated" && e.params?.targetInfo?.type === "page") {
         const info = e.params.targetInfo;
-        const owner = [...tasks.values()].find((t) => t.profile === profile && info.openerId && t.tabs.includes(info.openerId));
+        const opener = b.frames.get(info.openerId ?? "")?.tab ?? info.openerId;
+        const owner = [...tasks.values()].find((t) => t.profile === profile && opener && t.tabs.includes(opener));
         if (owner && !owner.tabs.includes(info.targetId)) {
           owner.tabs.push(info.targetId), (owner.current = info.targetId);
           tell(owner, { kind: "tab", targetId: info.targetId, ...(info.url ? { url: String(info.url) } : {}) });
+        }
+      }
+      if (e.method === "Target.attachedToTarget" && e.sessionId && e.params?.targetInfo?.type === "iframe") {
+        const tab = tabOfSession(b, e.sessionId);
+        if (tab) {
+          b.frames.set(String(e.params.targetInfo.targetId), { sessionId: String(e.params.sessionId), tab });
+          void autoAttach(b, String(e.params.sessionId));
         }
       }
       // D748: a JS dialog on a task's tab never hangs it, and is never accepted for the person.
@@ -237,7 +262,7 @@ export function createBrowserHost(o: HostOptions): BrowserHost {
       if ((e.method === "Page.downloadWillBegin" || e.method === "Browser.downloadWillBegin") && e.params?.guid) {
         const guid = String(e.params.guid);
         if ([...tasks.values()].some((t) => t.downloading?.has(guid))) return;
-        const targetId = e.sessionId ? [...b.sessions].find(([, s]) => s === e.sessionId)?.[0] : e.params.frameId;
+        const targetId = e.sessionId ? tabOfSession(b, e.sessionId) : (b.frames.get(e.params.frameId)?.tab ?? e.params.frameId);
         const owner = targetId ? ownerOf(profile, targetId) : undefined;
         if (owner) (owner.downloading ??= new Map()).set(guid, { name: String(e.params.suggestedFilename ?? "download") });
       }
@@ -252,14 +277,18 @@ export function createBrowserHost(o: HostOptions): BrowserHost {
       }
       if (e.method === "Target.targetDestroyed") {
         b.sessions.delete(e.params?.targetId);
+        b.frames.delete(e.params?.targetId);
         for (const t of tasks.values()) {
           if (t.profile !== profile) continue;
           t.tabs = t.tabs.filter((x) => x !== e.params?.targetId);
-          t.refs?.delete(e.params?.targetId);
+          for (const k of t.refs?.keys() ?? []) if (k === e.params?.targetId || k.startsWith(`${e.params?.targetId}/`)) t.refs!.delete(k);
           if (t.current === e.params?.targetId) t.current = t.tabs[t.tabs.length - 1];
         }
       }
-      if (e.method === "Target.detachedFromTarget") for (const [k, v] of b.sessions) if (v === e.params?.sessionId) b.sessions.delete(k);
+      if (e.method === "Target.detachedFromTarget") {
+        for (const [k, v] of b.sessions) if (v === e.params?.sessionId) b.sessions.delete(k);
+        for (const [k, v] of b.frames) if (v.sessionId === e.params?.sessionId) b.frames.delete(k);
+      }
     });
     await cdp.send("Target.setDiscoverTargets", { discover: true }).catch(() => {});
     return b;
@@ -305,6 +334,7 @@ export function createBrowserHost(o: HostOptions): BrowserHost {
       const { sessionId } = await b.cdp.send("Target.attachToTarget", { targetId, flatten: true });
       b.sessions.set(targetId, sessionId);
       await b.cdp.send("Page.enable", {}, sessionId).catch(() => {});
+      await autoAttach(b, sessionId);
       return sessionId;
     },
     async newTab(taskId, url = "about:blank") {

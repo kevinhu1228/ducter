@@ -61,6 +61,10 @@ Tests and the eval always use the key file (`DUCTER_SAVED_KEY=file`, and `bun te
 - A brief that names a saved handle makes the task run on **Ducter's own browser** wherever it can
   start (`DucterBrowserPort.wants`), on a Mac too, since only there is the fill out of the model's
   reach. If it can't start there, the usual order holds and the owner signs in or pays themselves.
+- A field in a frame from another site is that site's (D-PENDING-BROWSER): a sign-in fills there only when the
+  frame is on the sign-in's own site too; a private detail asks its first-use OK for the frame's site
+  by name; a card fills there under the Go for the page around it, since a shop's card form is often
+  its payment company's. A frame that isn't an https page of its own gets nothing.
 - `browser_fill` types the value with CDP `Input.insertText` into field `[ref]`, then marks it
   `data-ducter-filled` and draws it as dots (`-webkit-text-security: disc`), so later reads say
   **(filled from saved; hidden)** and a screenshot shows dots.

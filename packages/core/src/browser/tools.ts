@@ -18,10 +18,10 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import type { Bodies, BrowserAbout, CheckoutAsk, MediaRef, Question } from "@ducter/protocol";
 import type { LogStore, TaskRegistry } from "@ducter/protocol/src/internal.ts";
 import type { CoreMcpHub } from "../mcp.ts";
-import type { BrowserEvent, BrowserHost } from "./host.ts";
+import type { BrowserEvent, BrowserHost, RunningBrowser } from "./host.ts";
 import { isKey, pressKey } from "./keys.ts";
-import { FOCUS_FUNCTION, locateFunction, narrow, PAY_FACTS, VALUE_FUNCTION } from "./reader.ts";
-import { openPage, stale, type Page, type ReadResult } from "./page.ts";
+import { FOCUS_FUNCTION, narrow, PAY_FACTS, VALUE_FUNCTION } from "./reader.ts";
+import { frameSessions, openPage, stale, type Page, type PageEl, type ReadResult, type SendTo } from "./page.ts";
 import type { BrowserNotes } from "./notes.ts";
 import { siteOf } from "./sites.ts";
 import { siteOf as savedSite } from "@ducter/protocol/src/saved.ts";
@@ -32,6 +32,8 @@ const OPEN_LINES = 120;
 /** D748: the screen after an action: the viewport, at most this much. */
 const SCREEN_LINES = 40;
 const SCREEN_CHARS = 4_000;
+/** Steps in one browser_do. */
+const STEPS = 8;
 /** A target that isn't ready (hidden, disabled, covered) is tried again for up to this long... */
 const ACT_WAIT_MS = 3_000;
 /** ...unless the page has been quiet this long: then it isn't about to change by itself. */
@@ -48,6 +50,7 @@ export const BROWSER_TOOL_NAMES = [
   "browser_type",
   "browser_press",
   "browser_scroll",
+  "browser_do",
   "browser_back",
   "browser_tabs",
   "browser_screenshot",
@@ -79,6 +82,8 @@ export interface PayFacts {
   submit?: boolean;
   action?: string;
   cardForm?: boolean;
+  /** The form holds a frame; whether a frame of the page asks for a card is page.ts's to say. */
+  frameForm?: boolean;
 }
 
 const actionPath = (a: string): string => {
@@ -104,15 +109,10 @@ export function paysAt(at: { label?: string; tag?: string; type?: string; field?
   return (!!p.action && PAY_ACTION.test(actionPath(p.action))) || !!p.cardForm;
 }
 
-/** The focused element, deep (through open shadow roots and same-origin frames): Enter or Space on it presses it. */
-const DEEP_ACTIVE = `(() => { let el = document.activeElement; for (let i = 0; i < 10 && el; i++) { if (el.shadowRoot && el.shadowRoot.activeElement) { el = el.shadowRoot.activeElement; continue; } let d = null; try { d = el.contentDocument; } catch { d = null; } if (d && d.activeElement && d.activeElement !== d.body) { el = d.activeElement; continue; } break; } return el && el !== el.ownerDocument.body ? el : null; })()`;
-/** The focused element as paysAt reads it. */
-const ACTIVE_FACTS = `(() => { const el = ${DEEP_ACTIVE}; if (!el) return null; const tag = el.tagName.toLowerCase(); return { tag, type: el.type || "", label: ((el.getAttribute("aria-label") || el.innerText || el.value || "") + "").replace(/\\s+/g, " ").trim().slice(0, 80), pay: (${PAY_FACTS})(el) }; })()`;
-const SUBMITS_OF = (form: string) =>
-  `const f = ${form}; if (!f) return []; return [...f.querySelectorAll('button:not([type]), button[type="submit"], input[type="submit"], input[type="image"]')].map((b) => ({ tag: b.tagName.toLowerCase(), type: b.type || "", pay: (${PAY_FACTS})(b) }));`;
-/** A form's submit buttons, as paysAt reads them: of the field `this`, or of the focused element. */
-const SUBMITS_FUNCTION = `function () { ${SUBMITS_OF("this.form")} }`;
-const ACTIVE_SUBMITS = `(() => { const a = ${DEEP_ACTIVE}; ${SUBMITS_OF("a && a.form")} })()`;
+/** The focused element (`this`) as paysAt reads it. */
+const FACTS_FUNCTION = `function () { const tag = this.tagName.toLowerCase(); return { tag, type: this.type || "", label: ((this.getAttribute("aria-label") || this.innerText || this.value || "") + "").replace(/\\s+/g, " ").trim().slice(0, 80), pay: (${PAY_FACTS})(this) }; }`;
+/** The submit buttons of a field's (`this`) form, as paysAt reads them. */
+const SUBMITS_FUNCTION = `function () { const f = this.form; if (!f) return []; return [...f.querySelectorAll('button:not([type]), button[type="submit"], input[type="submit"], input[type="image"]')].map((b) => ({ tag: b.tagName.toLowerCase(), type: b.type || "", pay: (${PAY_FACTS})(b) })); }`;
 /** Choose a select's option by its words; `this` = the select. */
 const CHOOSE_FUNCTION = `function (w) { const os = [...this.options]; const o = os.find((o) => o.text.trim().toLowerCase() === w || o.value.toLowerCase() === w) || os.find((o) => o.text.trim().toLowerCase().includes(w)); if (!o) return { none: os.slice(0, 12).map((o) => o.text.trim()) }; this.value = o.value; this.dispatchEvent(new Event("input", { bubbles: true })); this.dispatchEvent(new Event("change", { bubbles: true })); return { text: o.text.trim() }; }`;
 
@@ -268,14 +268,14 @@ export function registerBrowserTools(d: BrowserToolsDeps): void {
     host.touch(t.profile);
     return t;
   };
-  const pageOn = (taskId: string, at: { b: { cdp: { send(m: string, p?: object, s?: string): Promise<any> } }; sessionId: string; targetId: string }): Page => {
-    const send: Send = (m, p = {}) => {
+  const pageOn = (taskId: string, at: { b: RunningBrowser; sessionId: string; targetId: string }): Page => {
+    const send: SendTo = (m, p = {}, frame) => {
       // Checked again on every call: the user may have opened the live view mid-tool.
       const t = host.task(taskId);
       if (t && host.blind(t.profile)) return Promise.reject(new Error(BLIND));
-      return at.b.cdp.send(m, p, at.sessionId);
+      return at.b.cdp.send(m, p, frame ?? at.sessionId);
     };
-    return openPage(send, host.task(taskId)!, at.targetId);
+    return openPage(send, host.task(taskId)!, at.targetId, frameSessions(at.b, at.targetId));
   };
   // The tab each task last had in front: a tab left behind another is throttled (its input waits
   // for frames that don't come), so the one a task works in is brought to the front first.
@@ -361,7 +361,7 @@ export function registerBrowserTools(d: BrowserToolsDeps): void {
     throw new Error(PAY_REFUSED);
   };
 
-  type At = { x: number; y: number; vw?: number; vh?: number; visible: boolean; enabled: boolean; readOnly?: boolean; reaches: boolean; covered?: { what: string; text: string }; secret: boolean; field: boolean; card?: boolean; filled?: boolean; label?: string; tag?: string; type?: string; pay?: PayFacts; gone?: boolean };
+  type At = PageEl & { x: number; y: number; vw?: number; vh?: number; visible: boolean; enabled: boolean; readOnly?: boolean; reaches: boolean; covered?: { what: string; text: string }; secret: boolean; field: boolean; card?: boolean; filled?: boolean; label?: string; tag?: string; type?: string; pay?: PayFacts; gone?: boolean };
 
   /** Why [n] can't be acted on now, and what to do next. */
   const notReady = (n: number, at: At, problem: string, idle: boolean): Error => {
@@ -384,14 +384,15 @@ export function registerBrowserTools(d: BrowserToolsDeps): void {
     if (!Number.isInteger(n) || n < 1) throw new Error("ref must be a number from the last browser_read");
     const t0 = Date.now();
     await p.quiet(); // starts the page's quiet clock
+    const calm = async (at: PageEl) => Math.min((await p.quiet()).quiet, at.doc.via ? (await at.doc.quiet()).quiet : Infinity);
     for (;;) {
-      const { objectId, node } = await p.el(n);
-      const at = (await p.call(objectId, locateFunction(), [true])) as At | null;
-      if (!at || at.gone) throw stale(n, "it is no longer on the page");
+      const found = await p.el(n);
+      const at: At = { ...(await p.locate(found, true)), ...found };
+      if (at.gone) throw stale(n, "it is no longer on the page");
       const problem = !at.visible ? "hidden" : !at.enabled ? "disabled" : o.press && !at.reaches ? "covered" : o.field && at.readOnly ? "readonly" : "";
-      if (!problem) return { n, objectId, node, ...at };
+      if (!problem) return { n, ...at };
       const waited = Date.now() - t0;
-      const idle = waited >= IDLE_MS && (await p.quiet()).quiet >= IDLE_MS;
+      const idle = waited >= IDLE_MS && (await calm(found)) >= IDLE_MS;
       if (idle || waited >= ACT_WAIT_MS) throw notReady(n, at, problem, idle);
       await Bun.sleep(100);
     }
@@ -403,33 +404,40 @@ export function registerBrowserTools(d: BrowserToolsDeps): void {
     ...(at.label && !at.secret ? { label: at.label } : {}),
   });
 
-  reg(
-    "browser_click",
-    "Click a link, button or field by its [number]. Ducter clicks only when it is shown, enabled and not covered (else the error says what is in the way), and answers with what happened (a new page or tab, a download, a dialog) and what is on screen now.",
-    { type: "object", properties: { ref: { type: "number" } }, required: ["ref"] },
-    async (args, taskId) => {
-      const p = await page(taskId);
-      const before = String((await p.eval("location.href").catch(() => "")) ?? "");
-      const at = await actionable(p, args.ref, { press: true });
-      if (paysAt(at)) await refusePay(taskId, p);
-      note(taskId, { kind: "click", ...where(at) });
-      await p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y, button: "none" });
-      // Checked again right before the press: hovering can lay something over it, or move it.
-      const again = (await p.call(at.objectId, locateFunction(), [false]).catch(() => null)) as At | null;
-      if (!again || again.gone) throw stale(at.n, "it went from the page when the pointer reached it");
-      if (!again.visible || !again.enabled || !again.reaches) throw notReady(at.n, again, !again.visible ? "hidden" : !again.enabled ? "disabled" : "covered", false);
-      for (const type of ["mousePressed", "mouseReleased"]) await p.send("Input.dispatchMouseEvent", { type, x: again.x, y: again.y, button: "left", clickCount: 1 });
-      return observe(taskId, p, before, `Clicked [${at.n}]${at.label && !at.secret ? ` "${at.label}"` : ""}.`);
-    },
-  );
+  // ---------- one step each: browser_click, _type, _press, _scroll, and every step of browser_do ----------
+  // The same functions with the same checks, so a step in a row is held to all a single one is.
+
+  /** What a step did, and the page's address before it (for `observe`). */
+  type Step = { before: string; head: string };
+  const href = async (p: Page) => String((await p.eval("location.href").catch(() => "")) ?? "");
+  /** D446: Enter in a field submits its form; if a button of that form pays, that is a press on pay. */
+  const refusePaidSubmit = async (taskId: string, p: Page, at: { doc: PageEl["doc"]; objectId: string }) => {
+    // A form that can't be read is not known to be safe: refused, never let through.
+    const subs = (await at.doc.call(at.objectId, SUBMITS_FUNCTION)) as { tag: string; pay?: PayFacts }[] | undefined;
+    if ((subs ?? []).some((x) => paysAt(x.pay?.frameForm && p.asksCard() ? { ...x, pay: { ...x.pay, cardForm: true } } : x))) await refusePay(taskId, p);
+  };
+
+  const clickStep = async (taskId: string, p: Page, ref: unknown): Promise<Step> => {
+    const before = await href(p);
+    const at = await actionable(p, ref, { press: true });
+    if (paysAt(at)) await refusePay(taskId, p);
+    note(taskId, { kind: "click", ...where(at) });
+    if (!(await p.point(at, at.x, at.y))) throw new Error(`[${at.n}] is in a frame that isn't taking the pointer, so it wasn't pressed. browser_read, then try again.`);
+    // Checked again right before the press: hovering can lay something over it, or move it.
+    const again = (await p.locate(at, false).catch(() => null)) as At | null;
+    if (!again || again.gone) throw stale(at.n, "it went from the page when the pointer reached it");
+    if (!again.visible || !again.enabled || !again.reaches) throw notReady(at.n, again, !again.visible ? "hidden" : !again.enabled ? "disabled" : "covered", false);
+    for (const type of ["mousePressed", "mouseReleased"]) await p.send("Input.dispatchMouseEvent", { type, x: again.x, y: again.y, button: "left", clickCount: 1 });
+    return { before, head: `Clicked [${at.n}]${at.label && !at.secret ? ` "${at.label}"` : ""}.` };
+  };
 
   /** D748: how a typed value came out: as typed, reformatted by the site, or not taken. */
-  const readBack = async (p: Page, objectId: string, want: string, old: string): Promise<{ took: "exact" | "reformatted" | "changed" | "no"; now: string }> => {
+  const readBack = async (at: PageEl, want: string, old: string): Promise<{ took: "exact" | "reformatted" | "changed" | "no"; now: string }> => {
     const norm = (s: string) => s.replace(/\s+/g, " ").trim();
     const alnum = (s: string) => s.replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase();
     let now = "";
     for (let i = 0; i < 5; i++) {
-      now = String((await p.call(objectId, VALUE_FUNCTION).catch(() => now)) ?? "");
+      now = String((await at.doc.call(at.objectId, VALUE_FUNCTION).catch(() => now)) ?? "");
       if (norm(now) === norm(want)) return { took: "exact", now };
       await Bun.sleep(50);
     }
@@ -438,90 +446,200 @@ export function registerBrowserTools(d: BrowserToolsDeps): void {
     return { took: "changed", now };
   };
 
-  reg(
+  const typeStep = async (taskId: string, p: Page, args: { ref?: unknown; text?: unknown; append?: unknown; submit?: unknown }, only?: "select"): Promise<Step> => {
+    const before = await href(p);
+    const at = await actionable(p, args.ref, { field: true });
+    if (only && at.tag !== "select") throw new Error(`[${at.n}] isn't a dropdown: click it, or type into it.`);
+    // D436: Enter in a form whose only way out pays is a press on pay.
+    if (args.submit) await refusePaidSubmit(taskId, p, at);
+    if (at.secret)
+      throw new Error(
+        `[${at.n}] is a password or one-time-code field. Signing in is the user's: call browser_ask_sign_in with the site, and end your turn.`,
+      );
+    // D191: a card's number or code comes only from a saved card after the user's Go.
+    const filled = at.filled || at.doc.refs.filled.has(at.node);
+    if (at.card || filled)
+      throw new Error(at.card && !filled ? `[${at.n}] is a card field. Cards are filled only from a saved card after the user's Go (browser_ask_to_pay, then browser_fill), never typed.` : `[${at.n}] was filled from saved; leave it as it is.`);
+    note(taskId, { kind: "type", ...where(at) });
+    const text = String(args.text ?? "");
+    if (at.tag === "select") {
+      // A dropdown can't be typed into or opened headless: pick the choice by its words.
+      const r = await at.doc.call(at.objectId, CHOOSE_FUNCTION, [text.trim().toLowerCase()]);
+      if (r?.none) throw new Error(`[${at.n}] has no choice matching "${args.text}"; its choices begin: ${r.none.join(", ")}`);
+      return { before, head: `Chose "${r?.text}" in [${at.n}].` };
+    }
+    const old = String((await at.doc.call(at.objectId, VALUE_FUNCTION).catch(() => "")) ?? "");
+    await at.doc.call(at.objectId, FOCUS_FUNCTION, [!args.append]);
+    await at.doc.send("Input.insertText", { text });
+    const back = await readBack(at, args.append ? old + text : text, old);
+    const shown = (s: string) => `"${s.replace(/\s+/g, " ").trim().slice(0, 120)}"`;
+    if (back.took === "no")
+      throw new Error(
+        `[${at.n}] didn't take what was typed: it still says ${shown(back.now)}. The field may want a choice from a list (browser_read: suggestions may be showing), or a click first (browser_click it, then type again).${args.submit ? " Enter was not pressed." : ""}`,
+      );
+    const head =
+      back.took === "exact"
+        ? `Typed into [${at.n}].`
+        : back.took === "reformatted"
+          ? `Typed into [${at.n}]; the site reformatted it to ${shown(back.now)}.`
+          : `Typed into [${at.n}], but it now says ${shown(back.now)}, not what was typed: check it is right before going on.`;
+    if (args.submit) await pressKey(at.doc.send, "Enter");
+    return { before, head: `${head}${args.submit ? " Pressed Enter." : ""}` };
+  };
+
+  const pressStep = async (taskId: string, p: Page, key: unknown): Promise<Step> => {
+    if (!isKey(key)) throw new Error(`unknown key ${key}`);
+    const before = await href(p);
+    const active = await p.active();
+    if (key === "Enter" || key === "Space") {
+      if (active === "unseen") throw new Error("The focus is inside a frame Ducter can't look into, so it can't tell what that key would press. Click what you mean by its [number] instead.");
+      if (active) {
+        const facts = (await active.doc.call(active.objectId, FACTS_FUNCTION)) as Parameters<typeof paysAt>[0];
+        if (facts.pay?.frameForm && p.asksCard()) facts.pay.cardForm = true;
+        if (paysAt(facts)) await refusePay(taskId, p);
+        // Enter in a field submits its form: the same rule as browser_type's submit.
+        if (key === "Enter" && (facts.tag === "input" || facts.tag === "select")) await refusePaidSubmit(taskId, p, active);
+      }
+    }
+    note(taskId, { kind: "press", key });
+    await pressKey(active && active !== "unseen" ? active.doc.send : p.send, key);
+    return { before, head: `Pressed ${key}.` };
+  };
+
+  const scrollStep = async (taskId: string, p: Page, args: { direction?: unknown; screens?: unknown }): Promise<Step> => {
+    const vp = (await p.eval("({ w: innerWidth, h: innerHeight })")) ?? { w: 1280, h: 800 };
+    const screens = Math.max(0.25, Math.min(10, Number(args.screens) || 1));
+    note(taskId, { kind: "scroll" });
+    const dy = (args.direction === "up" ? -1 : 1) * vp.h * 0.85 * screens;
+    await p.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: vp.w / 2, y: vp.h / 2, deltaX: 0, deltaY: dy });
+    await Bun.sleep(150);
+    return { before: "", head: `Scrolled ${args.direction === "up" ? "up" : "down"}.` };
+  };
+
+  /** Until the words are on the page (its frames too), or not within the time given. */
+  const waitStep = async (p: Page, args: { text?: unknown; seconds?: unknown }): Promise<Step> => {
+    const want = String(args.text ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+    if (!want) throw new Error("wait_for needs text: the words to wait for");
+    const secs = Math.max(1, Math.min(10, Number(args.seconds) || 5));
+    const until = Date.now() + secs * 1000;
+    for (;;) {
+      const r = await p.read();
+      if (r.lines.some((l) => l.toLowerCase().includes(want))) return { before: "", head: `"${args.text}" is on the page.` };
+      if (Date.now() >= until) throw new Error(`"${args.text}" didn't come up in ${secs} s.`);
+      await Bun.sleep(200);
+    }
+  };
+
+  /** A tool that is one step: do it, then say what happened and what is on screen. */
+  const regStep = (name: string, description: string, schema: object, step: (taskId: string, p: Page, args: any) => Promise<Step>) =>
+    reg(name, description, schema, async (args, taskId) => {
+      const p = await page(taskId);
+      const { before, head } = await step(taskId, p, args);
+      return observe(taskId, p, before, head);
+    });
+
+  regStep(
+    "browser_click",
+    "Click a link, button or field by its [number]. Ducter clicks only when it is shown, enabled and not covered (else the error says what is in the way), and answers with what happened (a new page or tab, a download, a dialog) and what is on screen now.",
+    { type: "object", properties: { ref: { type: "number" } }, required: ["ref"] },
+    (taskId, p, args) => clickStep(taskId, p, args.ref),
+  );
+
+  regStep(
     "browser_type",
     "Type text into a field by its [number]. Replaces what is in it unless append is true; submit presses Enter after. On a select (a dropdown), picks the choice whose words match. Ducter reads the field back and says if it didn't take, then what is on screen now. Never for passwords or codes: those are the user's (browser_ask_sign_in).",
     { type: "object", properties: { ref: { type: "number" }, text: { type: "string" }, append: { type: "boolean" }, submit: { type: "boolean" } }, required: ["ref", "text"] },
-    async (args, taskId) => {
-      const p = await page(taskId);
-      const before = String((await p.eval("location.href").catch(() => "")) ?? "");
-      const at = await actionable(p, args.ref, { field: true });
-      // D436: Enter in a form whose only way out pays is a press on pay.
-      if (args.submit) {
-        const subs = ((await p.call(at.objectId, SUBMITS_FUNCTION).catch(() => [])) ?? []) as Parameters<typeof paysAt>[0][];
-        if (subs.some(paysAt)) await refusePay(taskId, p);
-      }
-      if (at.secret)
-        throw new Error(
-          `[${at.n}] is a password or one-time-code field. Signing in is the user's: call browser_ask_sign_in with the site, and end your turn.`,
-        );
-      // D191: a card's number or code comes only from a saved card after the user's Go.
-      if (at.card || at.filled || p.refs.filled.has(at.node))
-        throw new Error(at.card && !at.filled && !p.refs.filled.has(at.node) ? `[${at.n}] is a card field. Cards are filled only from a saved card after the user's Go (browser_ask_to_pay, then browser_fill), never typed.` : `[${at.n}] was filled from saved; leave it as it is.`);
-      note(taskId, { kind: "type", ...where(at) });
-      const text = String(args.text ?? "");
-      if (at.tag === "select") {
-        // A dropdown can't be typed into or opened headless: pick the choice by its words.
-        const r = await p.call(at.objectId, CHOOSE_FUNCTION, [text.trim().toLowerCase()]);
-        if (r?.none) throw new Error(`[${at.n}] has no choice matching "${args.text}"; its choices begin: ${r.none.join(", ")}`);
-        return observe(taskId, p, before, `Chose "${r?.text}" in [${at.n}].`);
-      }
-      const old = String((await p.call(at.objectId, VALUE_FUNCTION).catch(() => "")) ?? "");
-      await p.call(at.objectId, FOCUS_FUNCTION, [!args.append]);
-      await p.send("Input.insertText", { text });
-      const back = await readBack(p, at.objectId, args.append ? old + text : text, old);
-      const shown = (s: string) => `"${s.replace(/\s+/g, " ").trim().slice(0, 120)}"`;
-      if (back.took === "no")
-        throw new Error(
-          `[${at.n}] didn't take what was typed: it still says ${shown(back.now)}. The field may want a choice from a list (browser_read: suggestions may be showing), or a click first (browser_click it, then type again).${args.submit ? " Enter was not pressed." : ""}`,
-        );
-      const head =
-        back.took === "exact"
-          ? `Typed into [${at.n}].`
-          : back.took === "reformatted"
-            ? `Typed into [${at.n}]; the site reformatted it to ${shown(back.now)}.`
-            : `Typed into [${at.n}], but it now says ${shown(back.now)}, not what was typed: check it is right before going on.`;
-      if (args.submit) await pressKey(p.send, "Enter");
-      return observe(taskId, p, before, `${head}${args.submit ? " Pressed Enter." : ""}`);
-    },
+    typeStep,
   );
 
-  reg(
+  regStep(
     "browser_press",
     "Press one key on the page: Enter, Tab, Escape, Backspace, Delete, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Home, End, PageUp, PageDown, Space. Answers with what happened and what is on screen now.",
     { type: "object", properties: { key: { type: "string" } }, required: ["key"] },
-    async (args, taskId) => {
-      if (!isKey(args.key)) throw new Error(`unknown key ${args.key}`);
-      const p = await page(taskId);
-      const before = String((await p.eval("location.href").catch(() => "")) ?? "");
-      if (args.key === "Enter" || args.key === "Space") {
-        const active = await p.eval(ACTIVE_FACTS).catch(() => null);
-        if (active && paysAt(active)) await refusePay(taskId, p);
-        // Enter in a field submits its form: the same rule as browser_type's submit.
-        if (args.key === "Enter" && active && (active.tag === "input" || active.tag === "select")) {
-          const subs = ((await p.eval(ACTIVE_SUBMITS).catch(() => [])) ?? []) as Parameters<typeof paysAt>[0][];
-          if (subs.some(paysAt)) await refusePay(taskId, p);
-        }
-      }
-      note(taskId, { kind: "press", key: args.key });
-      await pressKey(p.send, args.key);
-      return observe(taskId, p, before, `Pressed ${args.key}.`);
-    },
+    (taskId, p, args) => pressStep(taskId, p, args.key),
   );
 
-  reg(
+  regStep(
     "browser_scroll",
     "Scroll the page down (or up) by about one screen. Answers with what is on screen then.",
     { type: "object", properties: { direction: { type: "string", enum: ["down", "up"] }, screens: { type: "number" } } },
+    scrollStep,
+  );
+
+  /** What a step in a row does, by its `do`. */
+  const DO: Record<string, (taskId: string, p: Page, a: any) => Promise<Step>> = {
+    click: (t, p, a) => clickStep(t, p, a.ref),
+    type: (t, p, a) => typeStep(t, p, a),
+    select: (t, p, a) => typeStep(t, p, { ref: a.ref, text: a.text }, "select"),
+    press: (t, p, a) => pressStep(t, p, a.key),
+    scroll: scrollStep,
+    wait_for: (_t, p, a) => waitStep(p, a),
+  };
+
+  reg(
+    "browser_do",
+    `Several steps on this page in one call, when you already know them all from what you've read (filling a form, then its button). At most ${STEPS}, in order, each checked just as the single tools are. Stops at the first step that fails, or once a step opens a new page or tab, a dialog or a download; answers with what each step did and what is on screen at the end.`,
+    {
+      type: "object",
+      properties: {
+        steps: {
+          type: "array",
+          maxItems: STEPS,
+          items: {
+            type: "object",
+            properties: {
+              do: { type: "string", enum: Object.keys(DO) },
+              ref: { type: "number", description: "click, type, select: the [number]." },
+              text: { type: "string", description: "type: the text; select: the choice's words; wait_for: words to wait for on the page." },
+              append: { type: "boolean" },
+              submit: { type: "boolean", description: "type: press Enter after." },
+              key: { type: "string", description: "press: the key." },
+              direction: { type: "string", enum: ["down", "up"] },
+              seconds: { type: "number", description: "wait_for: at most this long (default 5, up to 10)." },
+            },
+            required: ["do"],
+          },
+        },
+      },
+      required: ["steps"],
+    },
     async (args, taskId) => {
+      const asked = Array.isArray(args.steps) ? args.steps : [];
+      const steps = asked.slice(0, STEPS);
+      if (!steps.length) throw new Error("steps is empty: give at least one");
+      const odd = asked.find((s: any) => !Object.hasOwn(DO, String(s?.do)));
+      if (odd) throw new Error(`unknown step "${odd?.do}": use ${Object.keys(DO).join(", ")}; nothing was done`);
       const p = await page(taskId);
-      const vp = (await p.eval("({ w: innerWidth, h: innerHeight })")) ?? { w: 1280, h: 800 };
-      const screens = Math.max(0.25, Math.min(10, Number(args.screens) || 1));
-      note(taskId, { kind: "scroll" });
-      const dy = (args.direction === "up" ? -1 : 1) * vp.h * 0.85 * screens;
-      await p.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: vp.w / 2, y: vp.h / 2, deltaX: 0, deltaY: dy });
-      await Bun.sleep(150);
-      return observe(taskId, p, "", `Scrolled ${args.direction === "up" ? "up" : "down"}.`);
+      const first = await p.top.loader();
+      const did: string[] = [];
+      let before = "";
+      let why = "";
+      for (const [i, a] of steps.entries()) {
+        let step: Step;
+        try {
+          step = await DO[a.do]!(taskId, p, a);
+        } catch (e) {
+          if (!i) throw e; // nothing was done: the plain error, as the single tool gives it
+          did.push(`${i + 1}. ${a.do} failed: ${(e as Error).message}`);
+          why = "that step failed";
+          break;
+        }
+        did.push(`${i + 1}. ${step.head}`);
+        before ||= step.before;
+        if (i === asked.length - 1) break;
+        // The next step may count on what this one set off (a list, an enabled button).
+        await Bun.sleep(50);
+        await settlePage(p, 8_000);
+        const t = host.task(taskId);
+        if (t?.events?.length || host.downloading(taskId) || t?.current !== p.targetId) why = "something happened that you should see first";
+        else if ((step.before && (await href(p)) !== step.before) || (await p.top.loader()) !== first) why = "the page changed";
+        if (why) break;
+      }
+      const left = asked.length - did.length;
+      why ||= `one call does at most ${STEPS}`;
+      const head = [...did, ...(left ? [`Stopped there, because ${why}: ${left} step${left === 1 ? " was" : "s were"} not done.`] : [])].join("\n");
+      if (host.blind(host.task(taskId)!.profile)) return head; // the person has the browser: what was done, nothing of the page
+      return observe(taskId, p, before, head);
     },
   );
 
