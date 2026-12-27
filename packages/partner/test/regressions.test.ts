@@ -63,10 +63,10 @@ describe("live-run regressions", () => {
     expect(fr.sessions[0]!.spec.env).toBeUndefined();
   });
 
-  test("task_open without title derives one; with no note the user's words are the brief (D1198); with neither it fails before touching the channel", async () => {
+  test("task_open without title derives one; with no facts the user's words are the brief (D1198); with neither it fails before touching the channel", async () => {
     let bad: any, good: any;
     const { fc, fr, partner, user } = setup(async (_i, s, n) => {
-      if (n === 0) good = await fc.callTool("task_open", { note: "The test is in ~/dev/foo/test/cart.test.ts" });
+      if (n === 0) good = await fc.callTool("task_open", { facts: ["The test is in ~/dev/foo/test/cart.test.ts"] });
       else bad = await fc.callTool("task_open", { title: "x" });
       s.end();
     });

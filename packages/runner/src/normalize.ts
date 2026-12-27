@@ -211,14 +211,14 @@ export class Normalizer {
           } catch {}
           out.push({ role: "tool", tool: { name: t.name, input: { title, ...(group ? { group } : {}) } }, raw: { kind: "tool_call_title", callId: ev.callId } });
         }
-        // Early head (D120): everything written before the "note" key (title, place, …; "brief" before
+        // Early head (D120): everything written before the "facts" key (title, place, …; "brief" before
         // D1198), so the partner can open the task while the model is still writing it.
-        const head = headBefore(t.partial, "note") ?? headBefore(t.partial, "brief");
+        const head = headBefore(t.partial, "facts") ?? headBefore(t.partial, "brief");
         if (head) {
           t.headed = true;
           t.partial = undefined;
           out.push({ role: "tool", tool: { name: t.name, input: head }, raw: { kind: "tool_call_head", callId: ev.callId } });
-        } else if (t.partial.length > 8192) t.headed = true; // no note key early on: give up
+        } else if (t.partial.length > 8192) t.headed = true; // no facts key early on: give up
       }
       return out;
     }

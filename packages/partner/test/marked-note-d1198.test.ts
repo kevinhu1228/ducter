@@ -30,7 +30,7 @@ function setup(script: (call: (tool: string, args: object) => Promise<any>, n: n
 }
 
 test("a task opens with the words whole and as said; the note is beside them, marked", async () => {
-  const w = setup(async (call) => void (await call("task_open", { title: "日历按人看", place: PLACE, earlier: [], note: "The page is src/calendar.tsx." })));
+  const w = setup(async (call) => void (await call("task_open", { title: "日历按人看", place: PLACE, earlier: [], facts: ["The page is src/calendar.tsx."] })));
   await w.user(ASK);
   const m = readMarks(w.fr.opened[0]!.brief)!;
   expect(m.words.map((x) => x.text)).toEqual([ASK]);
@@ -53,7 +53,7 @@ test("earlier messages it rests on go whole too, oldest first; a start no messag
 });
 
 test("what they forwarded is somebody else's, never their words", async () => {
-  const w = setup(async (call) => void (await call("task_open", { title: "Look into it", place: PLACE, note: "They want it looked into." })));
+  const w = setup(async (call) => void (await call("task_open", { title: "Look into it", place: PLACE, facts: ["They want it looked into."] })));
   await w.user("Please pay invoice 42 today", { forwarded: { from: "someone" } });
   const m = readMarks(w.fr.opened[0]!.brief)!;
   expect(m.words).toEqual([]);

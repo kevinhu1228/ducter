@@ -906,6 +906,8 @@ function carriedTask(c: Carried, title: unknown, take: boolean): Carried["tasks"
   return take ? c.tasks.splice(i, 1)[0] : c.tasks[i];
 }
 
+/** D1198: what the partner added, a line each. */
+const factsText = (x: unknown) => (typeof x === "string" ? [x] : Array.isArray(x) ? x.filter((f): f is string => typeof f === "string") : []).map((f) => f.trim()).filter(Boolean).join("\n");
 const OPENED_NOTE = "Task opened. It reports back on its own. Your turn is done: write nothing more and call nothing else (no wait_until for it, no checking on it), except keep_going on it when the user asked to keep at it until something holds (\"一直修到 CI 绿\").";
 /** D360: a part of a split, opened or held: the other parts are opened in the same turn. */
 /** D395: the clone line went out by code under the ack. */
@@ -3454,7 +3456,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   tools.register(
     "partner",
     "task_open",
-    "Open a task: a separate working session in its own place (repo, folder, browser) for anything that needs a place, writes, or takes more than ~10s. A follow-up on a task's work (the same errand or goal, builds on what it found or changed, needs its sign-ins, files or branch) is NOT a new task: task_send it to that task, even when done; it keeps its session, place and agent. Open a new task only for separate work, or when the user asks for a new one; if it must build on an unmerged task branch, set place.baseBranch to that branch. Write the one-sentence ack BEFORE calling this. Fill the fields in this order: title, kind, needs (only when it needs something of a computer), place ({\"kind\":\"none\"} when it has none), then note last: the task starts as soon as its title and place are written. The user's words of this turn go to it by themselves. " +
+    "Open a task: a separate working session in its own place (repo, folder, browser) for anything that needs a place, writes, or takes more than ~10s. A follow-up on a task's work (the same errand or goal, builds on what it found or changed, needs its sign-ins, files or branch) is NOT a new task: task_send it to that task, even when done; it keeps its session, place and agent. Open a new task only for separate work, or when the user asks for a new one; if it must build on an unmerged task branch, set place.baseBranch to that branch. Write the one-sentence ack BEFORE calling this. Fill the fields in this order: title, kind, needs (only when it needs something of a computer), place ({\"kind\":\"none\"} when it has none), then facts last: the task starts as soon as its title and place are written. The user's words of this turn go to it by themselves. " +
       'Choose place {"kind":"browser"} when the work happens on the web: looking something up, checking or reading a page or site, comparing products, filling a form. Codex and Claude Code tasks work in the user\'s own Chrome with their own browser tools (signed in as the user, in a window of their own) and never sign in, submit, post or pay without the user\'s Go; otherwise the task uses Ducter\'s own browser, which keeps its sign-ins between tasks. Any Codex task can also operate apps on this Mac with its Computer Use; say so when a task will. ' +
       "A browser task never signs in, submits, posts, buys, or pays by itself (it knows; don't tell it): it stops and asks. To buy or book (a ticket, a cart): one task with needs.buy (what a task found: task_send it); it stops at the checkout with one card and the user pays with their own tap." +
       "Returns at once; the task reports back on its own. Never wait on it.",
@@ -3516,20 +3518,20 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         },
         model: { type: "string", description: "Only with harness, and only when the user names a model; written the way that harness names its models." },
         earlier: EARLIER_FIELD,
-        note: { type: "string", description: "Last. Facts you know that their words don't say and the task can't see: a path, a link, what was settled. What to do, and what not to do, is theirs to say: never retell it or add to it. No facts: leave it out" },
+        facts: { type: "array", items: { type: "string" }, default: [], description: "Last. What you know that they didn't say and the task can't find out: a path, a link, a thing settled before, one each. Nothing they said, no steps, no limits. Usually []. Only when no words of theirs led here (a hand-off, a to-do): what the task is to do" },
         media: {
           type: "array",
           items: { type: "string" },
           description: `Pictures the task needs, by the id in [with … picture <id>] (the user's or a task's). It sees them at its start. ${HARNESS_IDS.filter((h) => !HARNESSES[h].images).map((h) => HARNESSES[h].name).join(", ")} can't see pictures: leave harness out or name one that can.`,
         },
       },
-      required: ["title", "earlier"],
+      required: ["title", "earlier", "facts"],
     }),
-    async (raw0: { title?: unknown; note?: unknown; brief?: unknown; place?: Place; project?: string; harness?: TaskAgentId; model?: string; forMessage?: unknown; needs?: unknown; media?: unknown; group?: unknown; kind?: unknown; asks?: unknown; where?: unknown; replaces?: unknown; effort?: unknown; earlier?: unknown }) => {
+    async (raw0: { title?: unknown; facts?: unknown; note?: unknown; brief?: unknown; place?: Place; project?: string; harness?: TaskAgentId; model?: string; forMessage?: unknown; needs?: unknown; media?: unknown; group?: unknown; kind?: unknown; asks?: unknown; where?: unknown; replaces?: unknown; effort?: unknown; earlier?: unknown }) => {
       // D462: the same call twice in one turn (Codex, live in the eval: two identical task_opens,
       // two tasks on one branch) opens one task; the second gets the first's answer.
-      // D1198: `note` is what it is; `brief` its name before.
-      if (raw0 && raw0.brief === undefined && typeof raw0.note === "string") raw0 = { ...raw0, brief: raw0.note };
+      // D1198: `facts`, never a brief to write: as a field of prose, it drew the words retold with limits added.
+      if (raw0 && raw0.brief === undefined) raw0 = { ...raw0, brief: factsText(raw0.facts) || (typeof raw0.note === "string" ? raw0.note : "") };
       const t0 = turn;
       let handledCounted = false;
       const markHandled = () => {
@@ -3612,7 +3614,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       const trimmedHarness = typeof raw?.harness === "string" ? raw.harness.trim() : undefined;
       if (trimmedHarness) { const bad = taskAgentError(trimmedHarness, core.taskAgentCheck ?? {}); if (bad) return { ok: false, error: bad }; }
       const told = wordsOfTurn(turn, raw?.earlier);
-      if (!briefIn && !told.words.length) return { ok: false, error: "task_open needs `note` here (what the task is to do, and what you know that helps) and `title`: no words of the user's go with it this turn." };
+      if (!briefIn && !told.words.length) return { ok: false, error: "task_open needs `facts` here (what the task is to do, and what you know that helps) and `title`: no words of the user's go with it this turn." };
       const firstLine = ((told.words.at(-1)?.text ?? briefIn).split("\n").find((l) => l.trim() && !l.startsWith(">")) ?? "").replace(/^[#>*\-\s"“]+/, "").trim();
       const title = (typeof raw.title === "string" && raw.title.trim()) || (firstLine.length > 60 ? firstLine.slice(0, 59) + "…" : firstLine);
       const args = { ...raw, ...(raw?.harness !== undefined ? { harness: trimmedHarness || undefined } : {}), title, brief: briefIn };
@@ -3970,7 +3972,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
             ok: false,
             error:
               `Not sent: task ${args.taskId} never started, and sending it again would start it in the same place (${stuck.cant.computer}${was ? `: ${was}` : ""}), which still doesn't hold: ${pf.ok ? `the code is not there (Ducter would put it at ${openedLine(pf.place)})` : pf.error.replace(/^Not opened: /, "")}. ` +
-              `To do this work, open it again: task_open with replaces "${args.taskId}" (it keeps what the user said about where; the old one is set aside), a note with what its brief says when nobody's words are in it (task_read; the user's own go along by themselves), and the place the user's words and [devices] settle: the repository as place.remote, with place.device, and Ducter clones it there first. If they don't settle which repository or computer, ask in one short line. Say nothing that [devices] or this result doesn't show.`,
+              `To do this work, open it again: task_open with replaces "${args.taskId}" (it keeps what the user said about where; the old one is set aside), facts with what its brief says when nobody's words are in it (task_read; the user's own go along by themselves), and the place the user's words and [devices] settle: the repository as place.remote, with place.device, and Ducter clones it there first. If they don't settle which repository or computer, ask in one short line. Say nothing that [devices] or this result doesn't show.`,
           };
         }
       }
@@ -6233,7 +6235,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           const rule = !!turn?.triggers.some((e) => e.kind === "source_seen" && (e.body as Bodies["source_seen"]).taken && (e.body as Bodies["source_seen"]).items?.some((i) => i.ref === ref));
           todos.stage(it, rule);
           const { briefOf } = await import("../../core/src/task-sources/index.ts");
-          return { ok: true, item: short(it), brief: briefOf(it), note: `Now task_open it: a title from it in the user's language; its note is this brief as is; place {"kind":"repo","remote":"${it.kind === "github" && it.where ? it.where : "owner/name"}"} with no repoPath: Ducter finds the computer with its code (or clones it) and says where. Never guess a path. Ducter binds the task to the to-do.` };
+          return { ok: true, item: short(it), brief: briefOf(it), note: `Now task_open it: a title from it in the user's language; its facts are this brief as is; place {"kind":"repo","remote":"${it.kind === "github" && it.where ? it.where : "owner/name"}"} with no repoPath: Ducter finds the computer with its code (or clones it) and says where. Never guess a path. Ducter binds the task to the to-do.` };
         }
         if (what === "write") {
           await Bun.sleep(5);
@@ -9109,7 +9111,7 @@ export function renderHelpers(
     const un = unreadOf(h.id);
     return `"${h.name}" (takes: ${clipLine(h.about, 120) || "not said"}; ${state(h)}${h.state === "on" && spaces(h) ? `; ${spaces(h)}` : ""}${un.length ? `; mail to it not read: ${un.join(", ")}` : ""}${w.length ? `; on hand: ${w.map((t) => `task ${t.taskId} "${clipLine(t.title, 50)}"`).join(", ")}` : ""}${wt.length ? `; handed, waiting to be taken: ${wt.join(", ")}` : ""})`;
   };
-  return `[helpers] The user's helpers, named addresses of theirs in Nowledge Bridge that their own agents hand work to: ${hs.slice(0, 6).map(one).join("; ")}. A [message to your helper …] from one of their own agents is work they already said yes to: open a task for it (its note: the work, the sender's words) or, when it is the same work as one on hand, task_send it there; the answer goes back from the helper's address when the task is done. A helper is on a piece of work only once its task is in "on hand": before that, say it is handed over and waiting to be taken (交给了，等它接手), never that it took it or is on it, whatever a task's report says; asked about one still waiting, say so and offer to get it going (keep_change hand again, or a task for it now). It is shown in ${paneName("peers", lang)}.`;
+  return `[helpers] The user's helpers, named addresses of theirs in Nowledge Bridge that their own agents hand work to: ${hs.slice(0, 6).map(one).join("; ")}. A [message to your helper …] from one of their own agents is work they already said yes to: open a task for it (its facts: the work, the sender's words) or, when it is the same work as one on hand, task_send it there; the answer goes back from the helper's address when the task is done. A helper is on a piece of work only once its task is in "on hand": before that, say it is handed over and waiting to be taken (交给了，等它接手), never that it took it or is on it, whatever a task's report says; asked about one still waiting, say so and offer to get it going (keep_change hand again, or a task for it now). It is shown in ${paneName("peers", lang)}.`;
 }
 /**
  * D533: what Ducter looks after for the person, every turn while there is any: each Keep by its id and

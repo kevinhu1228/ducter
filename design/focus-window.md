@@ -12,7 +12,7 @@ opens a task with or sends it is one text with its parts marked:
 |---|---|---|
 | `<user-words at="…">` | code, from the Log | The person's words of this turn, whole and as said, with the lines they answered or quoted. `earlier`: a message from before that these rest on, which the partner names by its first words and code finds. `tap`: the card's question and what they pressed |
 | `<came-in>` | code | What came along and is somebody else's: a forward, a share. Data, never the person's words |
-| `<partner-note>` | the partner | What it knows that the words don't say and the task can't see: a path, what was settled, which part is this task's. Its first line says it is the partner's |
+| `<partner-note>` | the partner | What it knows that the words don't say and the task can't see (`task_open`'s `facts`, a list and usually empty; `task_send`'s `text`): a path, what was settled, which part is this task's. Its first line says it is the partner's |
 | after them | code | What a helper's rules, words typed into the task it carries on (D1181) and the asks to tick off add |
 
 - A note never holds the words retold, nor a limit, ban or step the person didn't give. One that slips in is read as the
