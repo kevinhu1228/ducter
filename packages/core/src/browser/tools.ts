@@ -21,7 +21,7 @@ import type { CoreMcpHub } from "../mcp.ts";
 import type { BrowserEvent, BrowserHost, RunningBrowser } from "./host.ts";
 import { isKey, pressKey } from "./keys.ts";
 import { FOCUS_FUNCTION, narrow, PAY_FACTS, VALUE_FUNCTION } from "./reader.ts";
-import { frameSessions, openPage, stale, type Page, type PageEl, type ReadResult, type SendTo } from "./page.ts";
+import { frameSessions, openPage, stale, type Doc, type Page, type PageEl, type ReadResult, type SendTo } from "./page.ts";
 import type { BrowserNotes } from "./notes.ts";
 import { siteOf } from "./sites.ts";
 import { siteOf as savedSite } from "@ducter/protocol/src/saved.ts";
@@ -233,7 +233,7 @@ export interface BrowserToolsDeps {
   /** D1156: why 1Password didn't fill this site's sign-in, for its card. */
   signInWhy?: (taskId: string, site: string) => Promise<import("@ducter/protocol").OnePasswordWhy | undefined>;
   /** D436: a D191 Pay Go is open for this task on this site (the only time a press may pay). */
-  mayPay?: (taskId: string, site: string) => boolean;
+  mayPay?: (taskId: string, site: string, frame?: string) => boolean;
   /** D436: keeps the checkout's picture for the card (the home's media store). */
   media?: () => { put(bytes: Uint8Array, o?: { name?: string }): MediaRef } | undefined;
   /** D505: a sign-in the person already has on another awake computer: the task goes there instead of the card. */
@@ -354,10 +354,12 @@ export function registerBrowserTools(d: BrowserToolsDeps): void {
   );
 
   /** D436: a press that would pay goes only under an open D191 Pay Go for this task on this site. */
-  const refusePay = async (taskId: string, p: Page) => {
+  const refusePay = async (taskId: string, p: Page, doc: Doc) => {
     const url = String((await p.eval("location.href").catch(() => "")) ?? "");
     const site = hostOf(url) ?? "";
-    if (site && d.mayPay?.(taskId, savedSite(url))) return;
+    // D1186: a button in another site's frame pays only where the Pay card named that site too.
+    const frame = doc.via ? savedSite(String((await doc.eval("location.href").catch(() => "")) ?? "")) || "?" : undefined;
+    if (site && d.mayPay?.(taskId, savedSite(url), frame)) return;
     throw new Error(PAY_REFUSED);
   };
 
@@ -414,13 +416,13 @@ export function registerBrowserTools(d: BrowserToolsDeps): void {
   const refusePaidSubmit = async (taskId: string, p: Page, at: { doc: PageEl["doc"]; objectId: string }) => {
     // A form that can't be read is not known to be safe: refused, never let through.
     const subs = (await at.doc.call(at.objectId, SUBMITS_FUNCTION)) as { tag: string; pay?: PayFacts }[] | undefined;
-    if ((subs ?? []).some((x) => paysAt(x.pay?.frameForm && p.asksCard() ? { ...x, pay: { ...x.pay, cardForm: true } } : x))) await refusePay(taskId, p);
+    if ((subs ?? []).some((x) => paysAt(x.pay?.frameForm && p.asksCard() ? { ...x, pay: { ...x.pay, cardForm: true } } : x))) await refusePay(taskId, p, at.doc);
   };
 
   const clickStep = async (taskId: string, p: Page, ref: unknown): Promise<Step> => {
     const before = await href(p);
     const at = await actionable(p, ref, { press: true });
-    if (paysAt(at)) await refusePay(taskId, p);
+    if (paysAt(at)) await refusePay(taskId, p, at.doc);
     note(taskId, { kind: "click", ...where(at) });
     if (!(await p.point(at, at.x, at.y))) throw new Error(`[${at.n}] is in a frame that isn't taking the pointer, so it wasn't pressed. browser_read, then try again.`);
     // Checked again right before the press: hovering can lay something over it, or move it.
@@ -496,7 +498,7 @@ export function registerBrowserTools(d: BrowserToolsDeps): void {
       if (active) {
         const facts = (await active.doc.call(active.objectId, FACTS_FUNCTION)) as Parameters<typeof paysAt>[0];
         if (facts.pay?.frameForm && p.asksCard()) facts.pay.cardForm = true;
-        if (paysAt(facts)) await refusePay(taskId, p);
+        if (paysAt(facts)) await refusePay(taskId, p, active.doc);
         // Enter in a field submits its form: the same rule as browser_type's submit.
         if (key === "Enter" && (facts.tag === "input" || facts.tag === "select")) await refusePaidSubmit(taskId, p, active);
       }

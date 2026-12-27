@@ -3195,7 +3195,7 @@ note and a `Dn`) before it is built.
       way: a one-computer home refused browser places; the sidecar chose before the brief was logged
       (a saved handle didn't get Ducter's browser); two OK cards for one sign-in; fills into a
       re-rendered field; Stripe's 0x0 payment-method buttons; no way to choose a select.
-- [x] **Card fields in a cross-origin iframe** (D-PENDING-BROWSER): read, and filled after the Go for the page
+- [x] **Card fields in a cross-origin iframe** (D1186): read, and filled after a Go whose card names the frame's site, on the page
       around them. A real embedded card form is still owed (below, "Another site's frame on a real site").
 - [ ] **Say the result of a payment the page shows only as an icon** (Stripe's green check): read the
       button's state or aria, or a screenshot to the user. Trigger: a task reports "not sure" after Go.
@@ -5102,9 +5102,8 @@ The live check on the real PC is the lead's. What waits:
 
 - [ ] **Answer a page's confirm after the person's yes.** Today confirm, prompt and beforeunload are always dismissed and the task asks in its report; a yes can't yet be carried back to the page (a `browser_dialog` step, armed before the press, Go-gated). Trigger: a real errand that stops on a confirm the person wanted OK'd.
 - [ ] **A JS dialog in the live view.** While the person holds the browser, a dialog waits for them, but the headless screencast doesn't draw it, so the page looks frozen until they hand it back. Draw it on the live view with its two buttons. Trigger: the first report of a frozen live view.
-- [x] **Cross-origin frames in reads and presses** (D-PENDING-BROWSER, `system.md`): each with its own numbers, every guard holding inside. Checked on made-up pages in a real Chrome.
+- [x] **Cross-origin frames in reads and presses** (D1186, `system.md`): each with its own numbers, every guard holding inside. Checked on made-up pages in a real Chrome.
 - [ ] **Another site's frame on a real site** (a payment company's card form, a sign-in widget, a consent banner). Trigger: the next real errand that meets one; the first card form after a Go is the one to watch.
-- [ ] **Say on the Pay card whose card form it is.** A fill into a frame goes to the frame's site under the Go for the page around it; the card names only the page. A made-up card form in an ad on a shop's own checkout would get the card. Trigger: before cards in frames are used often.
 - [ ] **A frame turned by CSS** (rotate, skew): only its size and scale are counted, so a press inside could land beside its target. Trigger: the first page that has one.
 - [ ] **In-flight requests in the quiet clock.** The quiet test sees requests that finished, not ones still under way (the worker refuses `Network.enable`, D505). Trigger: a page that gives up early while a slow request is out.
 

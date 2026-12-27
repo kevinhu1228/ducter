@@ -1,6 +1,6 @@
 # 330: Ducter's own browser, measured
 
-2026-12-27, for D-PENDING-BROWSER. Our own measurements, on made-up pages, on one Mac. Nothing here ran on a real site.
+2026-12-27, for D1186. Our own measurements, on made-up pages, on one Mac. Nothing here ran on a real site.
 
 ## The benchmark
 

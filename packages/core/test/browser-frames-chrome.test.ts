@@ -1,4 +1,4 @@
-// D-PENDING-BROWSER against a real headless Chrome: another site's frame is read and acted on in place
+// D1186 against a real headless Chrome: another site's frame is read and acted on in place
 // (a sign-in widget, a card form), every guard of the page holding inside it, and browser_do runs
 // several steps with the very checks of the single tools. Only a real Chrome has what this rests on:
 // frames in a renderer of their own, sessions Chrome attaches, input routed by where a point falls.
@@ -26,7 +26,7 @@ const PASSWORD = "correct-horse-battery-staple-9";
 const html = (title: string, body: string) => new Response(`<!doctype html><meta charset="utf-8"><title>${title}</title><style>body{margin:8px}</style>${body}`, { headers: { "content-type": "text/html" } });
 const HIT = `<script>const hit = (k) => fetch("/hit?" + encodeURIComponent(k));</script>`;
 
-run("Another site's frame, and several steps in one call (D-PENDING-BROWSER)", () => {
+run("Another site's frame, and several steps in one call (D1186)", () => {
   let site: ReturnType<typeof Bun.serve>;
   let near: ReturnType<typeof Bun.serve>;
   let far: ReturnType<typeof Bun.serve>;
@@ -202,7 +202,7 @@ run("Another site's frame, and several steps in one call (D-PENDING-BROWSER)", (
   test("a private detail in a frame asks for the frame's site by name", async () => {
     const read = await open("/address");
     await call("browser_fill", { ref: refOf(read, "Passport"), use: "me.passport_number" });
-    expect(decisions().at(-1)!.fill?.site).toBe(`localhost:${far.port}`);
+    expect(decisions().at(-1)!.fill).toMatchObject({ site: `localhost:${far.port}`, page: new URL(base).host });
     expect(await inFar("document.getElementById('a').value")).toBe("");
   }, 30_000);
 
@@ -303,6 +303,7 @@ run("Another site's frame, and several steps in one call (D-PENDING-BROWSER)", (
     await call("browser_ask_to_pay", { use: "card:visa-4242", amount: "48.00", currency: "USD", what: "A kettle" });
     const d = decisions().at(-1)!;
     expect(d.pay?.site).toBe(new URL(base).host); // the page's site, not its frame's
+    expect(d.pay?.frame).toBe(`localhost:${far.port}`); // and whose form it is, as a fact of its own (D1186)
     const ws = new WebSocket(core.url);
     await new Promise((r) => (ws.onopen = r));
     ws.send(JSON.stringify({ t: "hello" }));
@@ -317,6 +318,17 @@ run("Another site's frame, and several steps in one call (D-PENDING-BROWSER)", (
     await expect(call("browser_type", { ref: num, text: "1" })).rejects.toThrow(/filled from saved/);
     await call("browser_click", { ref: refOf(await call("browser_read"), "Next") });
     expect(await until(() => hits.includes("ordered"))).toBe(true);
+
+    // The Go is still open; the frame now shows another site's card form, which the card never named.
+    hits = [];
+    await tab(`document.querySelector("iframe").src = "http://127.0.0.1:${near.port}/card"`);
+    let now = "";
+    for (const end = Date.now() + 5_000; !now.includes("a frame from 127.0.0.1") && Date.now() < end; ) now = await call("browser_read");
+    await expect(call("browser_fill", { ref: refOf(now, "Card number"), use: "card:visa-4242", part: "number" })).rejects.toThrow(/nothing was filled.*browser_ask_to_pay again/);
+    await Bun.sleep(200);
+    expect(hits).toEqual([]);
+    await call("browser_ask_to_pay", { use: "card:visa-4242", amount: "48.00", currency: "USD", what: "A kettle" });
+    expect(decisions().at(-1)!.pay).toMatchObject({ site: new URL(base).host, frame: `127.0.0.1:${near.port}` });
   }, 45_000);
 
   // ---------- what leaves the browser's computer ----------

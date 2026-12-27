@@ -1693,7 +1693,7 @@ so the main process holds one.
     dismissed only when they hand it back. Not yet: accepting after the person's yes (todo).
   - *Frames and shadow roots.* The reader walks open shadow roots (and slots) and same-origin
     iframes in place; any other frame is read by the same reader in its own document (below).
-- **Another site's frame (D-PENDING-BROWSER, `page.ts`, `host.ts`):**
+- **Another site's frame (D1186, `page.ts`, `host.ts`):**
   - *Reaching in.* A page is a tree of documents. Chrome runs another site's frame in a process of its
     own: each tab a task works in, and each such frame, has `Target.setAutoAttach` on (frames only), and
     `RunningBrowser.frames` keeps each one's session and tab. A frame of another origin on the same site
@@ -1715,7 +1715,7 @@ so the main process holds one.
     pressed: the read says it is the person's own step.
   - *Ducter's mark.* A script checks a random mark before it runs, since a world's number can come to
     name another world once its document has gone.
-- **Several steps in one call (D-PENDING-BROWSER, `browser_do`):** at most 8 of click, type, select, press,
+- **Several steps in one call (D1186, `browser_do`):** at most 8 of click, type, select, press,
   scroll and wait_for (words on the page, up to 10 s), each through the same function, with the same
   checks, as its single tool. It stops at the first step that fails or is refused, and once a step
   opens a page or a tab, a dialog or a download; the answer says what each step did, how many were not done, and what

@@ -96,7 +96,7 @@ let op: FakeOp;
 let page = { url: "https://github.com/login", host: "github.com" };
 let typed: { ref: number; value: string }[] = [];
 let heard: string[] = []; // every tool answer, error and client frame of a test
-const seam: FillSeam = { where: async () => page, fill: async (_t, ref, value) => void typed.push({ ref, value }) };
+const seam: FillSeam = { where: async () => page, cardForms: async () => [], fill: async (_t, ref, value) => void typed.push({ ref, value }) };
 
 const boot = () => {
   core = startCore({ dataDir: td.dir, port: 0, push: false, browser: false, op, opLimits: { readMs: 60, listMs: 60, lookWaitMs: 500 } });

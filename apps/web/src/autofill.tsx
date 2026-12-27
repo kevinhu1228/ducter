@@ -849,6 +849,12 @@ export function PayBody({ d, compact }: { d: DecisionState; compact?: boolean })
         </dd>
         <dt>{t("pay.card")}</dt>
         <dd>{p.card}</dd>
+        {p.frame && (
+          <>
+            <dt>{t("pay.frame")}</dt>
+            <dd>{p.frame}</dd>
+          </>
+        )}
       </dl>
       {open ? (
         <>
@@ -888,7 +894,15 @@ export function FillBody({ d, compact }: { d: DecisionState; compact?: boolean }
   return (
     <>
       {!compact && <div class="q">{fillTitle(f)}</div>}
-      <div class="small sub">{t(f.kind === "signin" ? "fill.why.signin" : "fill.why.detail")}</div>
+      {f.page && (
+        <dl class="pay-facts">
+          <dt>{t("pay.frame")}</dt>
+          <dd>{f.site}</dd>
+          <dt>{t("fill.page")}</dt>
+          <dd>{f.page}</dd>
+        </dl>
+      )}
+      <div class="small sub">{t(f.kind === "signin" ? "fill.why.signin" : f.page ? "fill.why.page" : "fill.why.detail")}</div>
       {open && f.noUser && <div class="small sub">{t("fill.nouser")}</div>}
       {open ? (
         <div class={compact ? "tray" : "btns decide"}>

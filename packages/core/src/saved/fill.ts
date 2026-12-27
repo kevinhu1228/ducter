@@ -12,8 +12,8 @@
 //     15 minutes; the security code comes with that Go and is never kept;
 //   - only https pages (or this machine's own, for tests);
 //   - a field in another site's frame is that site's: a sign-in goes there only if it is the
-//     sign-in's own site too, a private detail asks for that site by name, and a card goes there only
-//     under the Go for the page around it (D-PENDING-BROWSER);
+//     sign-in's own site too; a private detail's card names both sites, and the OK is for that form on
+//     that page; a card goes there only if the Pay card named that very site (D1186);
 //   - every use is a line in 用在了哪儿 / Where it was used.
 //
 // The seam: `FillSeam` is the browser side (where the task's tab is, type one value into one
@@ -35,6 +35,8 @@ export const PAY_WINDOW_MS = 15 * 60_000;
 export interface FillSeam {
   /** The page the task's tab is on now; with a field's [number], also the frame of another site it is in. */
   where(taskId: string, ref?: number): Promise<{ url: string; host: string; frame?: { url: string; host: string } }>;
+  /** Whose card forms the page shows now, read afresh: its own, and those of other sites in frames on it. */
+  cardForms(taskId: string): Promise<{ url: string; host: string }[]>;
   /** Type `value` into field [ref] of that page and hide it from reads and pictures. */
   fill(taskId: string, ref: number, value: string): Promise<void>;
 }
@@ -79,6 +81,13 @@ export function hostSeam(host: BrowserHost): FillSeam {
       const inside = String((await doc.eval("location.href").catch(() => "")) ?? "");
       return { ...at, frame: { url: inside, host: siteOf(inside) } };
     },
+    async cardForms(taskId) {
+      const p = await page(taskId);
+      await p.read();
+      const out: { url: string; host: string }[] = [];
+      for (const url of await p.cardUrls()) out.push({ url, host: siteOf(url) });
+      return out;
+    },
     async fill(taskId, ref, value) {
       const p = await page(taskId);
       const { objectId, node, doc } = await field(p, ref);
@@ -116,6 +125,7 @@ interface Approval {
   decisionId: string;
   handle: string;
   site: string;
+  frame?: string; // D1186: the other site whose form on that page the person said Go to
   amount: string;
   currency: string;
   until: number;
@@ -149,8 +159,8 @@ export interface Fill {
   /** Whether a decision is a pay card that still needs its code. */
   needsCvc(decisionId: string): boolean;
   approvals(): ReadonlyMap<string, Omit<Approval, "cvc">>;
-  /** D436: this task's payment Go is open on this site (the only time a press may pay). */
-  mayPay(taskId: string, site: string): boolean;
+  /** D436: this task's payment Go is open on this site (the only time a press may pay); D1186: and for the frame the button is in, if another site's. */
+  mayPay(taskId: string, site: string, frame?: string): boolean;
   /** The security codes held for payments still open: scrubbed as whole numbers while they are. */
   codes(): string[];
   /** D1156: why this site's sign-in is the person's to do, when it should have come from 1Password. */
@@ -182,9 +192,11 @@ export function registerFillTools(d: FillDeps): Fill {
   // D1156: what was wrong with this very item just now, by task and site: a sign-in card the task asks
   // for next says it too. What is wrong with 1Password as a whole is read fresh (whyNot).
   const failed = new Map<string, { why: OnePasswordWhy; at: number }>();
+  // D1186: the card field the task last tried, by its [number]: whose form it is, when the page alone doesn't say.
+  const meant = new Map<string, { site: string; ref: number }>();
   const failKey = (taskId: string, site: string) => `${taskId} ${siteOf(site)}`;
   // By the sign-in's own id, never its handle: a handle is given to another once its own is gone.
-  const okKey = (taskId: string, id: string, site: string) => `${taskId} ${id} ${site}`;
+  const okKey = (taskId: string, id: string, site: string, page?: string) => `${taskId} ${id} ${site} ${page ?? ""}`;
   /** The task's open sign-in cards for this site (never a step of the person's own). */
   const openSignIns = (taskId: string, host: string) =>
     (d.decisions?.pendingOf(taskId) ?? []).flatMap((id) => {
@@ -233,18 +245,18 @@ export function registerFillTools(d: FillDeps): Fill {
     const cvc = cvcs.get(r.decisionId);
     cvcs.delete(r.decisionId);
     const task = title(a.taskId);
-    if (a.fill) pendingOk.delete(okKey(a.taskId, a.fill.id ?? a.fill.handle, a.fill.site));
+    if (a.fill) pendingOk.delete(okKey(a.taskId, a.fill.id ?? a.fill.handle, a.fill.site, a.fill.page));
     try {
       if (a.pay) {
         if (r.option === "go") {
-          approvals.set(a.taskId, { decisionId: r.decisionId, handle: a.pay.handle, site: a.pay.site, amount: a.pay.amount, currency: a.pay.currency, until: now() + PAY_WINDOW_MS, ...(cvc ? { cvc } : {}) });
+          approvals.set(a.taskId, { decisionId: r.decisionId, handle: a.pay.handle, site: a.pay.site, ...(a.pay.frame ? { frame: a.pay.frame } : {}), amount: a.pay.amount, currency: a.pay.currency, until: now() + PAY_WINDOW_MS, ...(cvc ? { cvc } : {}) });
           saved.allow(a.pay.handle, a.pay.site);
           saved.record({ handle: a.pay.handle, label: a.pay.card, site: a.pay.site, what: "approved", taskId: a.taskId, ...(task ? { task } : {}), amount: `${a.pay.currency} ${a.pay.amount}` });
         } else saved.record({ handle: a.pay.handle, label: a.pay.card, site: a.pay.site, what: "declined", taskId: a.taskId, ...(task ? { task } : {}), amount: `${a.pay.currency} ${a.pay.amount}` });
       } else if (a.fill) {
         if (r.option === "go") {
           // Not this one any more, or no longer for that site (or a card from before ids): the next fill asks again.
-          if (!saved.allow(a.fill.handle, a.fill.site, a.fill.id)) return;
+          if (!saved.allow(a.fill.handle, a.fill.site, a.fill.id, a.fill.page)) return;
           saved.record({ handle: a.fill.handle, label: a.fill.label, site: a.fill.site, what: "ok", taskId: a.taskId, ...(task ? { task } : {}) });
         } else saved.record({ handle: a.fill.handle, label: a.fill.label, site: a.fill.site, what: "declined", taskId: a.taskId, ...(task ? { task } : {}) });
       }
@@ -289,11 +301,11 @@ export function registerFillTools(d: FillDeps): Fill {
       if (!r) throw new Error(`nothing is saved as "${handle}": call saved_list for the handles`);
       const at = await d.seam.where(taskId);
       if (!secure(at.url)) throw new Error(`${at.host || "this page"} isn't a secure (https) page: nothing saved is filled here. Tell the user in your report.`);
-      /** The frame of another site the field is in, if it is in one: what is typed goes to that site (D-PENDING-BROWSER). */
+      /** The frame of another site the field is in, if it is in one: what is typed goes to that site (D1186). */
       const frameOf = async () => {
         const { frame } = await d.seam.where(taskId, ref);
         if (frame && !secure(frame.url)) throw new Error(`[${ref}] is in a frame${frame.host ? ` from ${frame.host}` : ""} on this page that isn't a secure (https) page of its own: nothing saved is filled there. Tell the user in your report.`);
-        return frame;
+        return frame?.host === at.host ? undefined : frame;
       };
       let frame: { host: string } | undefined;
       let goesTo = at.host;
@@ -337,23 +349,27 @@ export function registerFillTools(d: FillDeps): Fill {
       } else if (r.kind === "detail") {
         frame = await frameOf();
         goesTo = frame?.host ?? at.host; // whose form it is: that site is the one the user OKs
-        if (DETAIL_CLASS[r.key as DetailKey] === "fill" && !saved.okOn(handle, goesTo)) {
-          if (pendingOk.has(okKey(taskId, handle, goesTo))) return `The user is already being asked to OK giving ${goesTo} their ${r.label.toLowerCase()}. End your turn now; when they answer you'll get a message, then call browser_fill again.`;
-          pendingOk.add(okKey(taskId, handle, goesTo));
-          ask(taskId, { id: "fill", text: `First time giving ${goesTo} the user's ${r.label.toLowerCase()}`, blocking: true, default: "OK", reversible: false, fill: { site: goesTo, handle, label: r.label, kind: "detail" } }, `Wants to give ${goesTo} your ${r.label.toLowerCase()}.`);
+        const page = frame && at.host; // the OK is for that form on this page
+        if (DETAIL_CLASS[r.key as DetailKey] === "fill" && !saved.okOn(handle, goesTo, page)) {
+          if (pendingOk.has(okKey(taskId, handle, goesTo, page))) return `The user is already being asked to OK giving ${goesTo} their ${r.label.toLowerCase()}. End your turn now; when they answer you'll get a message, then call browser_fill again.`;
+          pendingOk.add(okKey(taskId, handle, goesTo, page));
+          ask(taskId, { id: "fill", text: `First time giving ${goesTo} the user's ${r.label.toLowerCase()}${page ? `, in its form on ${page}` : ""}`, blocking: true, default: "OK", reversible: false, fill: { site: goesTo, ...(page ? { page } : {}), handle, label: r.label, kind: "detail" } }, `Wants to give ${goesTo} your ${r.label.toLowerCase()}.`);
           return `The user's ${r.label.toLowerCase()} goes to ${goesTo} for the first time: the user was asked to OK it. End your turn now; when they answer you'll get a message, then call browser_fill again.`;
         }
         value = r.item.value;
       } else {
+        const p = part ?? "number";
+        frame = await frameOf();
+        if (frame || p === "number") meant.set(taskId, { site: at.host, ref });
         const a = approvals.get(taskId);
         if (!a || a.handle !== handle || !onSite(at.host, a.site) || a.until < now()) {
           if (a && a.until < now()) approvals.delete(taskId);
           throw new Error(`${CARD_ONLY}. Call browser_ask_to_pay with this card, the amount and what it buys (on the checkout page), then end your turn.`);
         }
-        // A shop's card form is often its payment company's, in a frame: the Go was for this page's
-        // purchase, so the card may go into the form it shows for it.
-        frame = await frameOf();
-        const p = part ?? "number";
+        // D1186: a shop's card form is often its payment company's, in a frame. The Go was for the sites the
+        // Pay card named: the page's own, and that one. A frame that came later, or went elsewhere, isn't it.
+        if (frame && frame.host !== a.frame)
+          throw new Error(`[${ref}] is in a form from ${frame.host} on this page, and the user's Go ${a.frame ? `was for the one from ${a.frame}` : `didn't name another site's form`}, so nothing was filled. If this is the checkout's real card form, call browser_ask_to_pay again (the new card names ${frame.host}), then end your turn; if not, say so in your report.`);
         if (!(CARD_PARTS as readonly string[]).includes(p)) throw new Error(`a card fills ${CARD_PARTS.join(", ")}, not ${p}`);
         if (p === "cvc") {
           if (!a.cvc) throw new Error("No security code came with the Go (it is never kept). Leave the field empty and say so in your report.");
@@ -378,6 +394,22 @@ export function registerFillTools(d: FillDeps): Fill {
     },
     visible,
   );
+
+  /**
+   * D1186: the other site whose form will take the card, if it isn't the page's own: the field the task tried
+   * last, else the only card form on the page. Read by code from the frame; two of them, and the task says which.
+   */
+  const cardForm = async (taskId: string, site: string): Promise<string | undefined> => {
+    const m = meant.get(taskId);
+    const tried = m?.site === site ? await d.seam.where(taskId, m.ref).catch(() => undefined) : undefined;
+    const forms = tried ? [tried.frame ?? tried] : await d.seam.cardForms(taskId);
+    const hosts = [...new Set(forms.map((f) => f.host))];
+    if (hosts.length > 1) throw new Error(`This page has card forms from ${hosts.map((h) => h || "a frame with no address").join(" and ")}, and the user is told which one gets the card. Call browser_fill with this card on the number field you mean (it fills nothing before the Go), then browser_ask_to_pay again.`);
+    const f = forms[0];
+    if (!f || f.host === site) return undefined;
+    if (!secure(f.url)) throw new Error(`The card form on this page is in a frame${f.host ? ` from ${f.host}` : ""} that isn't a secure (https) page of its own: never pay here. Tell the user in your report.`);
+    return f.host;
+  };
 
   mcp.registerWhen(
     "task",
@@ -404,11 +436,12 @@ export function registerFillTools(d: FillDeps): Fill {
       if (!/^[A-Z]{3}$/.test(currency)) throw new Error("currency must be an ISO code like USD");
       const at = await d.seam.where(taskId);
       if (!secure(at.url)) throw new Error(`${at.host || "this page"} isn't a secure (https) page: never pay here. Tell the user in your report.`);
+      const frame = await cardForm(taskId, at.host);
       const last4 = r.item.number.slice(-4);
       const what = String(args.what ?? "").trim().slice(0, 120);
-      const pay: PayAsk = { site: at.host, amount, currency, ...(what ? { what } : {}), handle, card: r.label, last4, needsCvc: true, firstHere: !saved.paidOn(handle, at.host) };
+      const pay: PayAsk = { site: at.host, ...(frame ? { frame } : {}), amount, currency, ...(what ? { what } : {}), handle, card: r.label, last4, needsCvc: true, firstHere: !saved.paidOn(handle, at.host) };
       approvals.delete(taskId);
-      ask(taskId, { id: "pay", text: `Pay ${currency} ${amount} at ${at.host} with ${r.label}${what ? ` (${what})` : ""}?`, blocking: true, reversible: false, pay }, `Wants to pay ${currency} ${amount} at ${at.host}.`);
+      ask(taskId, { id: "pay", text: `Pay ${currency} ${amount} at ${at.host} with ${r.label}${what ? ` (${what})` : ""}?${frame ? ` The card goes into a form from ${frame} on that page.` : ""}`, blocking: true, reversible: false, pay }, `Wants to pay ${currency} ${amount} at ${at.host}.`);
       return `Asked the user to Go this payment (${currency} ${amount} at ${at.host}, ${r.label}). End your turn now. After Go you'll get a message: fill the card with browser_fill, place the order once, and report what the site confirmed.`;
     },
     visible,
@@ -423,9 +456,9 @@ export function registerFillTools(d: FillDeps): Fill {
     },
     needsCvc: (id) => !!asked.get(id)?.pay?.needsCvc,
     approvals: () => new Map([...approvals].map(([k, { cvc: _c, ...v }]) => [k, v])),
-    mayPay: (taskId, site) => {
+    mayPay: (taskId, site, frame) => {
       const a = approvals.get(taskId);
-      return !!a && a.until >= now() && onSite(site, a.site);
+      return !!a && a.until >= now() && onSite(site, a.site) && (!frame || frame === site || frame === a.frame);
     },
 
     codes: () => [...[...approvals.values()].filter((a) => a.cvc && a.until >= now()).map((a) => a.cvc!), ...cvcs.values()],

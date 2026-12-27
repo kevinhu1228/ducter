@@ -9,7 +9,7 @@
 // browser's own node id (page.ts); the lines carry a placeholder the page's text can't hold.
 // Same-origin frames and open shadow roots are read in place. A frame from another site can't be
 // entered from here: it is handed back the same way (__ducterFrames) with where its inside sits,
-// and page.ts runs this same reader in it, in its own world (D-PENDING-BROWSER).
+// and page.ts runs this same reader in it, in its own world (D1186).
 
 // In-page globals, typed loosely: this file has no DOM lib (the functions run in the page).
 declare const document: any, location: any, getComputedStyle: any, CSS: any, Node: any, innerWidth: number, innerHeight: number, performance: any, MutationObserver: any;
@@ -392,7 +392,7 @@ export function locateFunction(): string {
 }
 
 /**
- * D-PENDING-BROWSER: `this` = a frame's element; (x, y) = a point inside the frame. Where that point
+ * D1186: `this` = a frame's element; (x, y) = a point inside the frame. Where that point
  * is in this page, whether it is on screen, and whether the frame is the topmost thing there.
  */
 function pointInFrame(this: any, x: number, y: number) {

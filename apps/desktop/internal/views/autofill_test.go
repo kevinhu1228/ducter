@@ -14,6 +14,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/client"
 	"github.com/wey-gu/ducter/apps/desktop/internal/i18n"
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
+	"github.com/wey-gu/ducter/apps/desktop/internal/store"
 )
 
 // D191: 设置 › 密码和银行卡 on the Mac: what is saved without a secret, add a
@@ -82,7 +83,7 @@ func TestPayCardSendsTheCodeWithGo(t *testing.T) {
 	app, sent := iaApp(t, i18n.EN)
 	app.Status = client.Connected
 	d := protocol.Decision{DecisionID: "d1", TaskID: "t1", Question: "Pay JPY 38,400 at ryokan-kurashiki.jp with Visa ••4242?", GoLabel: "Pay", DefaultOption: "hold",
-		Pay: &protocol.PayAsk{Site: "ryokan-kurashiki.jp", Amount: "38,400", Currency: "JPY", What: "1 night, Nov 20", Handle: "card:visa-4242", Card: "Visa ••4242", Last4: "4242", NeedsCvc: true, FirstHere: true}}
+		Pay: &protocol.PayAsk{Site: "ryokan-kurashiki.jp", Amount: "38,400", Currency: "JPY", What: "1 night, Nov 20", Handle: "card:visa-4242", Card: "Visa ••4242", Last4: "4242", NeedsCvc: true, FirstHere: true, Frame: "forms.payco.example"}}
 	app.Receive(protocol.ServerFrame{T: "events", Events: []protocol.LogEvent{
 		ev(protocol.TaskStream("t1"), protocol.KindTaskOpen, protocol.TaskOpen{TaskID: "t1", Title: "Book the ryokan", Harness: "codex", Place: protocol.Place{Kind: "browser", Device: "local", Profile: "default"}}),
 		chEv(2, protocol.OriginSystem, protocol.KindDecision, d),
@@ -95,7 +96,7 @@ func TestPayCardSendsTheCodeWithGo(t *testing.T) {
 		ui.Column(c).Padding(24).Gap(12).Children(func() { a := app; a.payButtons(c, sd, decisionStyle{height: a.T.ControlMD, quietBg: a.T.Surface}) })
 	}, 520, 520, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.Frame()
-	for _, want := range []string{"JPY 38,400", "ryokan-kurashiki.jp", "First payment here", "Visa ••4242", "Security code of the card ending 4242"} {
+	for _, want := range []string{"JPY 38,400", "ryokan-kurashiki.jp", "First payment here", "Visa ••4242", "Entered on", "forms.payco.example", "Security code of the card ending 4242"} {
 		if !hasText(tt, want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
 		}
@@ -121,6 +122,21 @@ func TestPayCardSendsTheCodeWithGo(t *testing.T) {
 	}
 	if strings.Contains(fmt.Sprint(tt.Texts()), "737") {
 		t.Error("the code is drawn")
+	}
+}
+
+// D1186: a detail for another site's form names the page it is on too.
+func TestFillCardNamesThePageAroundTheForm(t *testing.T) {
+	for page, want := range map[string]bool{"shop.example": true, "": false} {
+		app, _ := iaApp(t, i18n.EN)
+		d := &store.DecisionState{Decision: protocol.Decision{DecisionID: "d1", Fill: &protocol.FillAsk{Site: "forms.payco.example", Page: page, Handle: "me.passport_number", Label: "Passport number", Kind: "detail"}}}
+		tt := ui.NewTesterWith(func(c *ui.Context) {
+			ui.Column(c).Padding(24).Gap(12).Children(func() { app.fillButtons(c, d, decisionStyle{height: app.T.ControlMD, quietBg: app.T.Surface}) })
+		}, 520, 520, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+		tt.Frame()
+		if hasText(tt, "Page") != want || hasText(tt, "Entered on") != want || (want && !hasText(tt, page)) {
+			t.Errorf("page %q: %q", page, tt.Texts())
+		}
 	}
 }
 

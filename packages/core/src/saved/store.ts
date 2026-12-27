@@ -221,15 +221,19 @@ export interface SavedStore {
   resolve(handle: string): Resolved | undefined;
   /** One value to type into one field. */
   secret(handle: string, part?: string): string;
-  okOn(handle: string, site: string): boolean;
+  /** page: the site it is on, when the form is another site's in a frame there (D1186): an OK for that pair alone. */
+  okOn(handle: string, site: string, page?: string): boolean;
   /** A sign-in is allowed by its own id too: true only when the handle still names that one, and it is still for that site. */
-  allow(handle: string, site: string, id?: string): boolean;
+  allow(handle: string, site: string, id?: string, page?: string): boolean;
   paidOn(handle: string, site: string): boolean;
   record(use: Omit<SavedUse, "at"> & { at?: string }): void;
   /** Every saved value long enough to scrub from what a model reads (D191: belt and braces). */
   scrubList(): string[];
   onChange(fn: () => void): () => void;
 }
+
+/** An OK for one site's form on another's page, among the sites said OK to. */
+const inPage = (site: string, page: string) => `${site} on ${page}`;
 
 const DETAIL_LABEL: Record<DetailKey, string> = {
   name: "Full name",
@@ -602,7 +606,7 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
       const k = id.replace(/^me\./, "") as DetailKey;
       for (const x of v.signins) if (x.id === id) x.okSites = x.okSites.filter((y) => y !== s);
       for (const x of v.cards) if (x.id === id) x.paidSites = x.paidSites.filter((y) => y !== s);
-      if (k in DETAIL_CLASS && v.details[k]) v.details[k]!.okSites = v.details[k]!.okSites.filter((y) => y !== s);
+      if (k in DETAIL_CLASS && v.details[k]) v.details[k]!.okSites = v.details[k]!.okSites.filter((y) => y !== s && !y.startsWith(inPage(s, "")));
       save(v);
     },
     resolve(handle) {
@@ -658,15 +662,15 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
       }
       throw new SavedError("invalid", `a card fills ${CARD_PARTS.join(", ")}, not ${part}`);
     },
-    okOn(handle, site) {
+    okOn(handle, site, page) {
       const r = store.resolve(handle);
       const s = siteOf(site);
       if (!r || !s) return false;
-      if (r.kind === "detail") return DETAIL_CLASS[r.key] === "read" || r.item.okSites.includes(s);
+      if (r.kind === "detail") return DETAIL_CLASS[r.key] === "read" || r.item.okSites.includes(page ? inPage(s, page) : s);
       if (r.kind === "signin") return r.item.okSites.includes(s);
       return false; // a card: every payment asks
     },
-    allow(handle, site, id) {
+    allow(handle, site, id, page) {
       const v = structuredClone(load());
       const s = siteOf(site);
       if (!s) return false;
@@ -674,7 +678,7 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
       if (handle.startsWith("me.")) {
         const d = v.details[handle.slice(3) as DetailKey];
         if (!d) return false;
-        d.okSites = add(d.okSites);
+        d.okSites = page ? [...new Set([...d.okSites, inPage(s, page)])] : add(d.okSites);
       } else if (handle.startsWith("signin:")) {
         // D1156: a handle is given to another sign-in once its own is gone. The OK was for one of them.
         const x = v.signins.find((y) => y.handle === handle && y.id === id);

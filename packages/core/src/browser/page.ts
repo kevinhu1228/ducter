@@ -4,7 +4,7 @@
 // the home in the task's TaskBrowser, never an attribute written into the page. A number stays
 // with its node while the document lives; the node gone, changed, or a new document: stale.
 //
-// D-PENDING-BROWSER: a page is made of documents (Doc): its own, and one for each frame from another
+// D1186: a page is made of documents (Doc): its own, and one for each frame from another
 // site, however deep. Each is read and acted on by the same code in a world of its own, with its own
 // numbers (from the task's one counter), so what holds on the page holds in its frames. A press in a
 // frame goes to the tab at the page's coordinates, after the hit test passes in the frame and at
@@ -72,6 +72,8 @@ export interface Page {
   active(): Promise<{ doc: Doc; objectId: string } | "unseen" | undefined>;
   /** A frame of this page asks for a card's number or code. */
   asksCard(): boolean;
+  /** The addresses of the documents that asked for one at the last read: the page's own first, then its frames'. */
+  cardUrls(): Promise<string[]>;
   /** The page's quiet clock, with its young frames'. */
   quiet(): Promise<{ quiet: number; ready: string }>;
   release(): Promise<void>;
@@ -472,6 +474,10 @@ export function openPage(sendTo: SendTo, tb: TaskBrowser, targetId: string, sess
       return "unseen";
     },
     asksCard: () => frameKeys().some((k) => tb.refs!.get(k)!.card),
+    async cardUrls() {
+      const docs = [top, ...frameKeys().map((k) => docAt(k))].filter((x): x is InnerDoc => !!x?.refs.card);
+      return Promise.all(docs.map(async (x) => String((await x.eval("location.href").catch(() => "")) ?? "")));
+    },
     async quiet() {
       // A frame that has been up a while (an ad that never rests) doesn't hold the page.
       const young = `(() => { const q = ${QUIET_EXPRESSION}; return performance.now() < 3000 ? q.quiet : null; })()`;

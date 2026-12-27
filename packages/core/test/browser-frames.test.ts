@@ -1,4 +1,4 @@
-// D-PENDING-BROWSER without a browser: which frame session belongs to which tab (another tab's frame is
+// D1186 without a browser: which frame session belongs to which tab (another tab's frame is
 // never reached), what a frame starts goes to the task whose page it is on, and which frames are an
 // "are you human" check. The rest needs a real Chrome: browser-frames-chrome.test.ts.
 import { expect, test } from "bun:test";

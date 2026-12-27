@@ -42,7 +42,7 @@ export interface RefState {
   /** The isolated world Ducter's own scripts run in (the page's scripts can't reach it), and the mark that proves it is ours. */
   world?: number;
   mark?: string;
-  /** D-PENDING-BROWSER: another site's frame has numbers of its own: the document it is in (its key) and its element there. */
+  /** D1186: another site's frame has numbers of its own: the document it is in (its key) and its element there. */
   via?: { key: string; node: number; frameId: string };
   /** A field for a card's number or code was read in it. */
   card?: boolean;
@@ -68,7 +68,7 @@ export interface RunningBrowser {
   /** Flat session per target (attached on first use). */
   sessions: Map<string, string>;
   /**
-   * D-PENDING-BROWSER: the frames Chrome runs apart from their page (another site's), by frame id: the
+   * D1186: the frames Chrome runs apart from their page (another site's), by frame id: the
    * session that reaches inside one and the tab it is in. Chrome attaches them by itself
    * (Target.setAutoAttach on each tab a task works in, and on each such frame).
    */
