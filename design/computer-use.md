@@ -75,14 +75,20 @@ in their Claude Code or Codex setup stays, as their own tool.
 Where they run: on the home, always. For a task on the home they call cua-driver's CLI
 (`cua-driver call <tool> <json>`); for a task on a worker the home sends one `computer_call` over
 the worker's socket and the worker runs it, refusing while 用电脑 is off there and any tool outside
-eleven (`list_apps, list_windows, get_window_state, launch_app, click, double_click, type_text,
-press_key, hotkey, scroll, invoke_menu`).
+twelve (`list_apps, list_windows, get_window_state, launch_app, click, double_click, type_text,
+press_key, hotkey, scroll, invoke_menu,
+end_session`).
+
+Every call carries the task's session (D1188): the driver keeps what a window's [numbers] mean per session, and one
+CLI call without a name is a session of its own. The label is new each time one starts, since an ended one is refused.
+A window is chosen by what is in front: a dialog over its document, never a menu.
 
 ## 5. The gate
 
 | What | Who | How |
 |---|---|---|
 | A click, menu item or key whose words send, pay, buy, post, delete, install, call, confirm or sign out | the person's Go | `computer_ask_go`; the Go covers that one action in that app for 15 min |
+| A button with no name, or a spot in the picture where nothing has one, in a mail or chat app (D1188) | the person's Go | it can be Send; elsewhere it goes |
 | Return in a mail or chat app, ⌘Return anywhere; ⌘Delete | the person's Go | counted as a send; a delete |
 | Password managers, Keychain and Passwords, authenticators, banks, wallets, payment apps, System Settings, cua-driver, Ducter | nobody | never listed, read, opened or acted on (`gate.ts`) |
 | Password fields | the person | numbered, never read or typed |
@@ -137,8 +143,10 @@ The rules hold for every screen a task drives; what is built is for Ducter's pho
 
 ## 9. Next
 
-- On the author's Mac: a real task in a real app (Keynote export, a Mail reply behind Go), the agent
-  pointer seen, the guide walked from a phone while the Mac is elsewhere.
+- **Tried on a real Mac (D1188, 2026-12-27):** Ducter's own tools against cua-driver 0.84.1 in the background, the
+  person's app staying in front throughout: 7 × 6 in Calculator, and a made-up mail window filled in, its draft saved,
+  Send refused until Go and sent once after it, a password field left alone. Not yet: a real agent doing a whole task in
+  Keynote or Mail, the guide walked from a phone while the Mac is elsewhere.
 - Electron and Catalyst apps, where cua-driver's tree can be thin: fall back to the picture and
   pixel actions, with the gate on the element under the point.
 - Linux and Windows desktops (cua-driver runs there).

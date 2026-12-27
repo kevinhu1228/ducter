@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.306 - 2026-12-27
+
+<!-- whats-new
+zh: 用电脑里的 app 现在真的点得动了，发送前照样先问你
+en: Tasks can really press and type in your Mac's apps, and still ask before sending
+-->
+
+**Using the apps on your Mac**
+- A task using an app on your Mac can really press and type in it. Until now cua-driver, which does the pressing,
+  turned every press away.
+- It asks before pressing a button it can't name in a mail or chat app, and before moving something to the trash.
+- A press by position on Send now always waits for your Go.
+- An app that opened without a window gets one, and a dialog in front of a document is what the task reads.
+
 ## 0.1.305 - 2026-12-27
 
 <!-- whats-new

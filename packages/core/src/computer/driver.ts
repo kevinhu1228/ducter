@@ -53,6 +53,17 @@ export interface CuaAnswer {
   image?: string;
 }
 
+/** cua-driver's refusal (its JSON) in words; "not done: " says nothing happened, so a Go is not spent on it. */
+export function refusalWords(out: string): string | undefined {
+  try {
+    const j = JSON.parse(out);
+    if (j?.status !== "refused" || !j.refusal) return undefined;
+    return `not done: ${[j.refusal.message, j.hint].filter((x) => typeof x === "string" && x).join(" ")}`.slice(0, 800);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Calls one cua-driver tool on this Mac (tests replace it). */
 export type CuaCall = (tool: string, args: object) => Promise<CuaAnswer>;
 
@@ -67,7 +78,7 @@ export function localCuaCall(env: Record<string, string | undefined> = process.e
       const timer = setTimeout(() => p.kill(), 60_000);
       const [out, err, code] = await Promise.all([new Response(p.stdout as ReadableStream).text(), new Response(p.stderr as ReadableStream).text(), p.exited]);
       clearTimeout(timer);
-      if (code !== 0) throw new Error((err.trim() || out.trim() || `cua-driver ${tool} failed`).slice(0, 800));
+      if (code !== 0) throw new Error(refusalWords(out) ?? refusalWords(err) ?? (err.trim() || out.trim() || `cua-driver ${tool} failed`).slice(0, 800));
       let json: any;
       try {
         json = JSON.parse(out);
