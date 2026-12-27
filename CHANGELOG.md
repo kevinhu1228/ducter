@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.308 - 2026-12-27
+
+<!-- whats-new
+zh: 你说了用你手上这台手机，任务就直接借，不再弹卡问一遍
+en: Say to use the phone in your hand and the task borrows it, with no card
+-->
+
+**Borrowing your phone**
+- Tell Ducter to use the phone in your hand and the task borrows it straight away. The conversation says **Borrowed your
+  Pixel, as you said**, and no card asks you again.
+- Your words lend it once, for that task. If it isn't clear that you meant this phone, now, you get the card as before.
+- Sending, paying and deleting still ask every time, and a locked phone still waits for you to unlock it.
+
 ## 0.1.307 - 2026-12-27
 
 <!-- whats-new

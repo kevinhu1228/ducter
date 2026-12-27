@@ -756,6 +756,7 @@ export function createPusher(opts: {
         asked.set(d.decisionId, d);
         // D165: a find's next step rides in its note, which is the one notification.
         if (d.findId) return;
+        if (d.handset?.said) return; // D1189: their own words lent it: nothing to answer
         // D453, D871: an offer never needs the person, so it is never pushed; a
         // time-sensitive to-do offer (a review request, a mention, due by tomorrow: D781) still is.
         if (d.offer && !d.src?.urgent) return;

@@ -192,6 +192,12 @@ func (a *App) homeWords(d *store.DecisionState) string {
 	switch {
 	case by == "default":
 		return a.L.T("decision.resolved.default")
+	case by == "said" && d.Handset != nil: // D1189: their own words lent the phone
+		name := a.handsetName(d.Handset.Device)
+		if name == "phone" && d.Handset.Name != "" {
+			name = phoneShort(d.Handset.Name)
+		}
+		return a.L.T("handset.ask.said", name)
 	case by == "said": // D499: Ducter said Go for them, under what they said
 		return a.L.T("decision.resolved.said")
 	case by == "standin": // D965: answered as they said (taken back: theirs again)

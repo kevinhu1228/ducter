@@ -470,6 +470,11 @@ func (a *App) ask(c *ui.Context, d *store.DecisionState, taskID string) {
 		a.partnerWords(c, d.Record)
 		return
 	}
+	// D1189: their own words lent the phone: one line saying so, never a question they had already answered.
+	if d.Handset != nil && d.Resolved != nil && d.Resolved.By == "said" {
+		a.answeredLine(c, d)
+		return
+	}
 	words := a.questionOf(d)
 	if d.Said != "" && !inTask {
 		words = d.Said

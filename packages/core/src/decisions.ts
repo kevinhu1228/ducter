@@ -502,6 +502,12 @@ export function createDecisions(opts: {
         if (backstory) body.backstory = backstory;
         log.append({ stream: "channel", origin: "system", kind: "decision", body });
         made.push(body.decisionId);
+        // D1189: the person's own words already lent the phone for this: the yes is recorded, nobody is asked.
+        const lent = q.handset?.kind === "use" ? q.handset.said : undefined;
+        if (lent)
+          later(() => {
+            if (!resolved.has(body.decisionId) && !dropped(r.taskId)) log.append({ stream: "channel", origin: "system", kind: "decision_resolved", body: { decisionId: body.decisionId, option: "go", by: "said", said: lent.text } });
+          });
         const covered = dressed?.covered;
         if (covered && q.step)
           later(() => {

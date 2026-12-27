@@ -116,6 +116,7 @@ blocked. The partner sets `needs.phone` for any work on a phone, set up or not.
 | Moment | What happens |
 |---|---|
 | A task's first phone tool | one card, **「{task}」想借你的 {phone} 用一会儿 / "{task}" wants to borrow your {phone}** (under the task's own title only **想借你的 {phone} 用一会儿 / Wants to borrow your {phone}**, D1187), over its buttons **用的时候，屏幕顶上一直有提示，随时能停。发送、付款前会再问你。/ The phone shows it's in use the whole time, and you can stop it any time. It asks again before sending or paying.**; **不借 / Not now** · **借给它 / Lend it**; no default ever (silence never lends a phone); the task is told to end its turn |
+| The person already said it in their own words ("用我手上这台手机看看…"; D1189, §4.0) | no card: the loan starts, the conversation says one line, **按你说的，借用了你的 {phone} / Borrowed your {phone}, as you said**, and nobody is notified. Unclear in any way: the card |
 | The phone isn't connected | the card says so (**现在连不上 {phone}：借给它以后，手机连上就开始。**); a Go waits, and the loan starts when the app's own link connects (D331: it is up whenever the switch is on, so with Ducter closed too); meanwhile the tools and the opened task say it as it stands (§4.5) |
 | Go, the phone locked (D331) | never through the lock: the phone shows **解锁后，「{task}」就开始** with **不借了**, and the loan starts on unlock (§4.5) |
 | Go | the home starts the loan on the phone: the pill appears, the task is told "you may use {phone} now", and works |
@@ -131,9 +132,27 @@ blocked. The partner sets `needs.phone` for any work on a phone, set up or not.
 | The phone stops answering | its tools say so at once; 15 s later the loan ends as lost (§4.1) |
 | Another task wants the phone | it waits: one loan at a time |
 
+### 4.0 Their own words as the yes (D1189)
+
+Someone who says "use the phone in my hand" has said yes; a card a few seconds later asks what they just
+told it. So at a task's first phone tool, before the card, Ducter reads their words (`handset/said.ts`).
+
+- **Code decides whose words count:** the messages that handed this very task over (its goal's own
+  messages), a brief they wrote, and what they typed in the task. Never words that were relayed, passed
+  on, forwarded, shared or from a thread, an Auto's text, a tapped Go, the partner's brief, a task marked
+  as started from outside content, or a partner someone else talks to.
+- **Each message lends once,** for any task, kept in the Log with the answered ask (`handset.said`). It
+  must be under an hour old, and newer than this task's last ask, Stop or loan.
+- **A model reads only the meaning** and must quote the words; code checks the quote stands in a line
+  that may lend. Later lines in the same conversation are shown to it and can only take the yes back.
+  With other phones paired, "this phone" counts only when it was typed on this one.
+- **Doubt, an error or 20 seconds** is the card, as before. Stop while it reads is a Stop.
+- **Only the card goes away.** One loan, the pill, Stop, a locked phone waiting for its unlock, and a card
+  before anything is sent, paid or deleted are unchanged. Turning on 用这台手机 stays a card (§3.1).
+
 ### 4.1 The loan's life (D253)
 
-A **yes is for one loan.** The person's Go on the card starts one loan; every way a loan ends spends
+A **yes is for one loan.** The person's Go on the card (or their own words, §4.0) starts one loan; every way a loan ends spends
 it, ends it on both sides, is said to the task once with why, and never comes back by itself.
 
 | The loan ends because | On the phone | On the home | The task |

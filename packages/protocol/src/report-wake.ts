@@ -11,5 +11,7 @@ export function reportMayWake(r: Bodies["report"]): boolean {
   if (r.state === "done" && r.direct) return false;
   // D1134: a task's write asks on its own card, exact words and all: nothing for the partner to reword.
   if (r.questions?.length && r.questions.every((q) => q.write)) return false;
+  // D1189: a loan their own words already said yes to: nobody is asked, so there is nothing to say.
+  if (r.questions?.length && r.questions.every((q) => q.handset?.said)) return false;
   return r.state !== "progress" || !!r.media?.length;
 }

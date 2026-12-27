@@ -177,6 +177,8 @@ export interface HandsetAsk {
    * the phone or the prompt gives up; its one button is 不录了 / Skip recording.
    */
   until?: string;
+  /** D1189 (use): the person's own words that were the yes, and their message's Log seq (each lends once). Set by the home only. */
+  said?: { seq: number; text: string };
 }
 
 export type HandsetClientFrame =
