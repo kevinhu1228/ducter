@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.313 - 2026-12-27
+
+<!-- whats-new
+zh: Mac 应用在任务列表里不会再突然关闭
+en: The Mac app no longer closes suddenly on the task list
+-->
+
+**The Mac app stays open**
+- On All tasks, shown one line each, the app could close by itself just as a new task arrived. It doesn't any more.
+
 ## 0.1.312 - 2026-12-27
 
 <!-- whats-new
