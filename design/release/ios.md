@@ -20,7 +20,7 @@ that the main serves at `/app`, plus APNs notifications through the notification
 | Version | `MARKETING_VERSION` (default `0.1.0`), build `CURRENT_PROJECT_VERSION` (default `1`); override both on the command line |
 | Deployment target | iOS 17.0, universal (D176): iPhone in portrait and landscape, iPad in all four orientations with Split View, Slide Over and Stage Manager (`UIRequiresFullScreen` false, one scene); the extension too |
 | Icons | The one `AppIcon` 1024 source; Xcode makes every iPhone and iPad size (`AppIcon76x76` for iPad) |
-| SDK | Xcode 26 builds and uploads. iPhone Duo shows the app full-screen only from the iOS 27.1 SDK (research/49): CI sets `DUCTER_XCODE=27` as a minimum and `testflight.sh` uses the newest installed Xcode at or above it (a release before a beta), else the default Xcode with a warning. App Store Connect requires the iOS 27 SDK for uploads from April 2027 (ITMS-90725) |
+| SDK | Xcode 27 builds and uploads, on GitHub's `xcode-27` runner (since 0.1.316). iPhone Duo shows the app full-screen only from the iOS 27.1 SDK (research/49): CI sets `DUCTER_XCODE=27` as a minimum and `testflight.sh` uses the newest installed Xcode at or above it (a release before a beta), else the default Xcode with a warning. App Store Connect requires the iOS 27 SDK for uploads from April 2027 (ITMS-90725) |
 | Export options | `apps/ios/ExportOptions.plist` (`app-store-connect`, automatic signing, `destination = export`) |
 | Encryption | `ITSAppUsesNonExemptEncryption = NO` in Info.plist (no export-compliance question per build). D159's notification encryption uses only CryptoKit, encryption within the Apple OS, which Apple lists as exempt (INFERRED from Apple's export-compliance guidance; confirm if App Store review asks) |
 | Local overrides | `apps/ios/Local.xcconfig` (gitignored) for another team or bundle id |
@@ -71,7 +71,7 @@ xcrun altool --upload-app -f "$RUNNER_TEMP/export/Ducter.ipa" -t ios \
   lets Xcode create the distribution certificate and the App Store profile on the runner. That
   needs the App ID (below) to exist first.
 - Alternative to `altool`: set `destination` to `upload` in `ExportOptions.plist`, and the export step uploads.
-- The runner needs Xcode 26 or newer (the project was made with 26.3).
+- The runner needs Xcode 27 or newer (the project was made with 26.3).
 
 ## One-time setup in the Apple account (the author does this; nothing was created)
 

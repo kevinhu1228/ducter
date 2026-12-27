@@ -38,7 +38,7 @@ concurrency:
 jobs:
   build:
     name: Release archive (unsigned)
-    runs-on: macos-26
+    runs-on: xcode-27 # the iOS 27 SDK (release.yml)
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -53,7 +53,7 @@ jobs:
   testflight:
     name: TestFlight upload (internal only)
     if: github.event_name == 'workflow_dispatch' && inputs.testflight
-    runs-on: macos-26
+    runs-on: xcode-27 # the iOS 27 SDK (release.yml)
     timeout-minutes: 60 # D553: a fallback archives and exports twice
     steps:
       - uses: actions/checkout@v5
