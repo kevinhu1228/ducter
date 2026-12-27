@@ -492,7 +492,7 @@ export function registerPhoneTools(d: PhoneToolsDeps): PhoneTools {
       try {
         await dev(taskId).fill!({ app: place.app, bounds: same.bounds, value: v.value });
       } catch (err) {
-        throw new Error((err as Error).message.replaceAll(v.value, "••••••"));
+        throw new Error((err as Error).message.replaceAll(v.value, "(hidden)"));
       }
       v.filled();
       await Bun.sleep(300);

@@ -940,9 +940,6 @@ func (a *App) appFacts(c *ui.Context, app *protocol.SavedApp) {
 			uiText(c, app.ID).FontSize(t.SM).TextColor(t.InkSoft).Grow(1).MinWidth(0)
 		})
 	}
-	if app.Phone != "" {
-		a.payFact(c, "pay.phone", app.Phone)
-	}
 }
 
 // payButtons is 付款 / Pay on a decision: merchant, amount, card, the

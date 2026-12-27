@@ -188,6 +188,9 @@ func TestCardsNameTheAppOnAPhone(t *testing.T) {
 				t.Errorf("%s: %q isn't on the cards", lang, w)
 			}
 		}
+		if n := strings.Count(strings.Join(tt.Texts(), "\n"), "Pixel Fold"); n != 3 {
+			t.Errorf("%s: the phone is named %d times on three cards", lang, n)
+		}
 		if dir := os.Getenv("DUCTER_AUTOFILL_SHOTS"); dir != "" {
 			f, _ := os.Create(filepath.Join(dir, fmt.Sprintf("mac-app-%s.png", lang)))
 			_ = png.Encode(f, tt.Image())
