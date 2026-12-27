@@ -61,6 +61,14 @@ Tests and the eval always use the key file (`DUCTER_SAVED_KEY=file`, and `bun te
 - A brief that names a saved handle makes the task run on **Ducter's own browser** wherever it can
   start (`DucterBrowserPort.wants`), on a Mac too, since only there is the fill out of the model's
   reach. If it can't start there, the usual order holds and the owner signs in or pays themselves.
+- A field in a frame from another site is that site's (D1186): a sign-in fills there only when the
+  frame is on the sign-in's own site too; a private detail asks its first-use OK for the frame's site
+  by name, with the page it is on, and that OK is for the pair. A shop's card form is often its payment
+  company's, so a card may fill there, but only where the Pay card said so: code reads the frame's site
+  (the one card form on the page, or the field the task last tried; two sites' forms, and the task must
+  say which) into **填在 / Entered on**, and the Go is for the page's site and that one. A frame that
+  came later or shows another site by the time of the fill gets nothing, nor does a pay button in one:
+  the task is told to ask again. A frame that isn't an https page of its own gets nothing.
 - `browser_fill` types the value with CDP `Input.insertText` into field `[ref]`, then marks it
   `data-ducter-filled` and draws it as dots (`-webkit-text-security: disc`), so later reads say
   **(filled from saved; hidden)** and a screenshot shows dots.
@@ -79,8 +87,8 @@ Tests and the eval always use the key file (`DUCTER_SAVED_KEY=file`, and `bun te
 | A saved sign-in | only on its own site (the host or a subdomain of it); a look-alike page gets nothing and the task is told it may be one | the first use on that site: **第一次用存着的登录进 {site}？ / Sign in to {site} with what you saved, for the first time?**, **可以 / OK** · **暂不使用 / Not now**; never again on that site |
 | A private detail | per site | the first time on each site: **第一次把你的{detail}给 {site}？ / Give {site} your {detail} for the first time?** |
 | A readable detail | none | — |
-| **Every payment** | the task calls `browser_ask_to_pay` on the checkout; the merchant is the page's host read by code, never the model's word | **在 {site} 付款？ / Pay on {site}?** with Amount, For, Merchant (+ **第一次在这里付款 / First payment here**), Card; the security-code field; **暂不付款 / Not now** · **支付 {amount} / Pay {amount}**. No default, never pushed past quiet hours as a default. Go without the code is refused. Without a saved card (or without the person's words to pay with it) an errand stops at the checkout instead: **去付款 / Go to checkout**, the person pays in the live view (D436, `errand.md`); a press that pays is refused by code outside this card's Go |
-| After Go | the card fills only on that site, for that task, within 15 minutes; a changed total means a new ask | — |
+| **Every payment** | the task calls `browser_ask_to_pay` on the checkout; the merchant is the page's host read by code, never the model's word | **在 {site} 付款？ / Pay on {site}?** with Amount, For, Merchant (+ **第一次在这里付款 / First payment here**), Card, and **填在 / Entered on** when the card form is another site's (D1186); the security-code field; **暂不付款 / Not now** · **支付 {amount} / Pay {amount}**. No default, never pushed past quiet hours as a default. Go without the code is refused. Without a saved card (or without the person's words to pay with it) an errand stops at the checkout instead: **去付款 / Go to checkout**, the person pays in the live view (D436, `errand.md`); a press that pays is refused by code outside this card's Go |
+| After Go | the card fills only on that site and in the form of the site the card named, for that task, within 15 minutes; a changed total means a new ask | — |
 | Any page that isn't https | nothing fills, nothing pays | the task says so |
 
 A Pay or OK card is never written by `report_to_main`: only Ducter's own tools set `pay` / `fill`

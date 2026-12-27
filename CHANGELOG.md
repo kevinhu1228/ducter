@@ -1,5 +1,64 @@
 # Changelog
 
+## 0.1.309 - 2026-12-27
+
+<!-- whats-new
+zh: Auto 有了自己的样子：一盏小灯，值班时亮着，停下就灭
+en: An Auto has a face of its own: a small lantern, lit while it is on duty
+-->
+
+**Autos**
+- Each Auto now has a small clay lantern. It is lit while the Auto is on duty and dark while it is paused or over, so one
+  look at the list tells you which ones are working for you.
+- A page of its own in the docs explains what an Auto is, how to start one by saying it, and how to change or stop it:
+  https://ducter.ai/docs/auto
+
+## 0.1.308 - 2026-12-27
+
+<!-- whats-new
+zh: 你说了用你手上这台手机，任务就直接借，不再弹卡问一遍
+en: Say to use the phone in your hand and the task borrows it, with no card
+-->
+
+**Borrowing your phone**
+- Tell Ducter to use the phone in your hand and the task borrows it straight away. The conversation says **Borrowed your
+  Pixel, as you said**, and no card asks you again.
+- Your words lend it once, for that task. If it isn't clear that you meant this phone, now, you get the card as before.
+- Sending, paying and deleting still ask every time, and a locked phone still waits for you to unlock it.
+
+## 0.1.307 - 2026-12-27
+
+<!-- whats-new
+zh: 网页里嵌着的登录框、付款框现在也能用了，卡会填到谁家先告诉你
+en: Forms from another site inside a page now work, and you see where a card goes
+-->
+
+**Forms inside a page**
+- Ducter's own browser can work inside the parts of a page that come from another site: booking calendars, cookie
+  banners, card forms.
+- When the card form belongs to another site, the Pay card says so under **Entered on**, and the card goes nowhere else.
+  If that form changes site after your Go, nothing is filled and you are asked again.
+- A saved sign-in is never filled into another site's form.
+- Filling in a form takes fewer steps: a task can do several in one go, each checked as before.
+
+**Borrowing your phone**
+- A phone that is locked when you say yes waits quietly for you to unlock it. It was asked again about once a second,
+  each time renewing its notification.
+
+## 0.1.306 - 2026-12-27
+
+<!-- whats-new
+zh: 用电脑里的 app 现在真的点得动了，发送前照样先问你
+en: Tasks can really press and type in your Mac's apps, and still ask before sending
+-->
+
+**Using the apps on your Mac**
+- A task using an app on your Mac can really press and type in it. Until now cua-driver, which does the pressing,
+  turned every press away.
+- It asks before pressing a button it can't name in a mail or chat app, and before moving something to the trash.
+- A press by position on Send now always waits for your Go.
+- An app that opened without a window gets one, and a dialog in front of a document is what the task reads.
+
 ## 0.1.305 - 2026-12-27
 
 <!-- whats-new

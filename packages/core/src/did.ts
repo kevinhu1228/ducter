@@ -250,7 +250,7 @@ export function createDid(d: DidDeps): Did {
               const c = b.checkout;
               const amount = c.total ? `${c.currency ?? ""} ${c.total}`.trim() : undefined;
               items.push({ id: `e${e.seq}`, kind: "paid", sub: "checkout", at: go.at!, to: c.site, ...(amount ? { amount } : {}), ...(clip(c.what) ? { line: clip(c.what) } : {}), who: who(b.taskId), go: { by: "paid", at: go.at! }, where: { kind: "browser", ...(deviceOf(b.taskId)?.name ? { name: deviceOf(b.taskId)!.name } : {}) }, ...(b.taskId ? { taskId: b.taskId } : {}) });
-            } else if (go.by === "said" && b.taskId) {
+            } else if (go.by === "said" && b.taskId && !b.handset) {
               // D499: a task's own step Ducter said Go to for them (a rerun, a comment, a push of its branch).
               const r = answers.get(b.decisionId)!.body as Bodies["decision_resolved"];
               const k: { kind: DidKind; sub: DidSub } = r.action === "branch_push" ? { kind: "changed", sub: "pr" } : { kind: "sent", sub: "post" };

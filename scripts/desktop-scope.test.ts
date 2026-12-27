@@ -33,8 +33,8 @@ test("what runs: a job is left out only when every changed file says so", () => 
     const r = Bun.spawnSync(["bash", join(root, "scripts/ci/what-runs.sh")], { stdin: Buffer.from(files.join("\n")) });
     return Object.fromEntries(r.stdout.toString().trim().split("\n").map((l) => l.split("="))) as Record<string, string>;
   };
-  expect(runs("packages/core/src/keeps.ts", "design/decisions.md", "packages/cli/package.json")).toEqual({ desktop: "false", android: "false", link: "true" });
-  expect(runs("packages/core/src/keeps.ts")).toEqual({ desktop: "false", android: "false", link: "false" });
+  expect(runs("packages/core/src/keeps.ts", "design/decisions.md", "packages/cli/package.json")).toEqual({ desktop: "false", android: "false", link: "true", browser: "true" });
+  expect(runs("packages/core/src/keeps.ts")).toEqual({ desktop: "false", android: "false", link: "false", browser: "false" });
   expect(runs("packages/core/src/keeps.ts", "apps/desktop/go.mod").desktop).toBe("true");
   expect(runs("packages/core/src/machine.ts").desktop).toBe("true"); // a Go test reads it
   expect(runs("packages/protocol/src/index.ts").desktop).toBe("true");
@@ -42,5 +42,6 @@ test("what runs: a job is left out only when every changed file says so", () => 
   expect(runs("apps/android/app/build.gradle.kts")).toMatchObject({ desktop: "false", android: "true" });
   expect(runs("packages/runner/src/session-link.ts").link).toBe("true");
   expect(runs("packages/cli/src/hold.ts").link).toBe("true");
-  expect(runs()).toEqual({ desktop: "true", android: "true", link: "true" }); // the list couldn't be read
+  expect(runs("packages/core/src/saved/fill.ts").browser).toBe("true");
+  expect(runs()).toEqual({ desktop: "true", android: "true", link: "true", browser: "true" }); // the list couldn't be read
 });

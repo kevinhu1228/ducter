@@ -3195,10 +3195,8 @@ note and a `Dn`) before it is built.
       way: a one-computer home refused browser places; the sidecar chose before the brief was logged
       (a saved handle didn't get Ducter's browser); two OK cards for one sign-in; fills into a
       re-rendered field; Stripe's 0x0 payment-method buttons; no way to choose a select.
-- [ ] **Card fields in a cross-origin iframe** (Stripe Elements, the embedded Checkout on a merchant's
-      page): the reader doesn't enter iframes, so the task can't see or fill them, and the Pay card's
-      merchant would have to be the top page's host while the fill goes into the frame. Trigger: the
-      first real checkout that embeds its card form.
+- [x] **Card fields in a cross-origin iframe** (D1186): read, and filled after a Go whose card names the frame's site, on the page
+      around them. A real embedded card form is still owed (below, "Another site's frame on a real site").
 - [ ] **Say the result of a payment the page shows only as an icon** (Stripe's green check): read the
       button's state or aria, or a screenshot to the user. Trigger: a task reports "not sure" after Go.
 - [ ] **Screenshots of a page that echoes a filled value** show it in clear (httpbin's echo of the
@@ -4054,7 +4052,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 
 ## 用电脑 / Use the computer (D235)
 
-- [ ] **On the author's Mac:** + 用电脑 from the real app, the two switches through cua-driver's guide, a real Keynote export and a Mail reply behind Go, the agent pointer seen, Stop from the phone. Trigger: the author's review.
+- [ ] **On the author's Mac, with their yes** (the tools themselves were tried for real in D1188): + 用电脑 from the real app, a real Keynote export and a Mail reply behind Go by a real agent, Stop from the phone. Trigger: the author's review.
 - [ ] **Electron and Catalyst apps** (Slack, VS Code, Lark): cua-driver's tree can be thin; fall back to the picture and pixel clicks with the gate on the element under the point, checked on real apps. Trigger: the first app task that finds no elements.
 - [ ] **The gate's word lists against real apps** (Mail's 发送 icon-only button, WeChat's Enter-to-send setting, a menu item named only by a symbol). Trigger: the first real run.
 - [ ] **A worker's own re-check of blocked apps per pid** (today the worker refuses blocked apps on launch only; the home's gate holds for every action). Trigger: a review of the worker trust boundary.
@@ -5104,7 +5102,9 @@ The live check on the real PC is the lead's. What waits:
 
 - [ ] **Answer a page's confirm after the person's yes.** Today confirm, prompt and beforeunload are always dismissed and the task asks in its report; a yes can't yet be carried back to the page (a `browser_dialog` step, armed before the press, Go-gated). Trigger: a real errand that stops on a confirm the person wanted OK'd.
 - [ ] **A JS dialog in the live view.** While the person holds the browser, a dialog waits for them, but the headless screencast doesn't draw it, so the page looks frozen until they hand it back. Draw it on the live view with its two buttons. Trigger: the first report of a frozen live view.
-- [ ] **Cross-origin frames in reads** (a Stripe or sign-in widget from another site): attach to them (`Target.setAutoAttach`, a session per frame) and read them with their own numbers, the card guard holding inside. Trigger: a task that needs to act in one.
+- [x] **Cross-origin frames in reads and presses** (D1186, `system.md`): each with its own numbers, every guard holding inside. Checked on made-up pages in a real Chrome.
+- [ ] **Another site's frame on a real site** (a payment company's card form, a sign-in widget, a consent banner). Trigger: the next real errand that meets one; the first card form after a Go is the one to watch.
+- [ ] **A frame turned by CSS** (rotate, skew): only its size and scale are counted, so a press inside could land beside its target. Trigger: the first page that has one.
 - [ ] **In-flight requests in the quiet clock.** The quiet test sees requests that finished, not ones still under way (the worker refuses `Network.enable`, D505). Trigger: a page that gives up early while a slow request is out.
 
 ## A person's own local ACP agent (D763 supersedes D749, issue #343)

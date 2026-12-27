@@ -1651,7 +1651,7 @@ so the main process holds one.
   and loads it; the card words it as "this system doesn't let Chrome start its security sandbox".
   The sandbox stays on; Ducter never falls back to `--no-sandbox` for a normal user. Then one
   headless start that must answer CDP. Devices drives it (`setAbility web on`), and so does `ducter ability add browser`.
-- **Tools (`tools.ts`):** `browser_open, _read, _click, _type, _press, _scroll, _back, _tabs,
+- **Tools (`tools.ts`):** `browser_open, _read, _click, _type, _press, _scroll, _do, _back, _tabs,
   _screenshot, _ask_sign_in, _at_checkout` (D436; `_ask_sign_in` takes `step` for any step that is the person's) on Ducter's MCP, `registerWhen` only for tasks the runner attached
   (`DucterBrowserPort.attach` in the sidecar's `ready`, `release` on done). Each task works in
   tabs of its own (pages its tabs open join them). Reads come from an in-page walker
@@ -1692,8 +1692,36 @@ so the main process holds one.
     elsewhere). While the person holds the browser (a live view), a dialog is theirs and is
     dismissed only when they hand it back. Not yet: accepting after the person's yes (todo).
   - *Frames and shadow roots.* The reader walks open shadow roots (and slots) and same-origin
-    iframes in place; another site's frame is a line naming its host ("its inside can't be read
-    yet"). Cross-origin frames through `Target.setAutoAttach` are in todo.
+    iframes in place; any other frame is read by the same reader in its own document (below).
+- **Another site's frame (D1186, `page.ts`, `host.ts`):**
+  - *Reaching in.* A page is a tree of documents. Chrome runs another site's frame in a process of its
+    own: each tab a task works in, and each such frame, has `Target.setAutoAttach` on (frames only), and
+    `RunningBrowser.frames` keeps each one's session and tab. A frame of another origin on the same site
+    stays in the page's process and is reached on the page's session by its frame id. Either way
+    Ducter's scripts run in a world of their own there, and it has numbers of its own from the task's
+    one counter. Up to 12 frames a read, 4 deep, 120 lines each; one under 10 px a side is left out.
+  - *What a read says.* Its text stands where the frame stands, between "(a frame from HOST:)" and
+    "(end of the frame from HOST)".
+  - *Acting.* The hit test passes in the frame, then at that point in every page around it (its
+    border, padding and scale counted), so a banner over a frame covers what is in it. The pointer is moved
+    first and the press waits until the frame itself has seen it move: a frame just drawn isn't sent
+    the pointer yet, and the press would land on the page around it. A frame that left or went to another
+    page makes its numbers stale.
+  - *Every guard holds inside.* Password, code and card fields are never read or typed; Enter and Space
+    look for the focus through frames, and are refused when it is in one Ducter can't look into; a submit
+    button in a form that holds a frame counts as paying when a frame on the page asks for a card;
+    fills: `autofill.md`; the person's turn blinds frames too; nothing new crosses a worker's relay.
+  - *"Are you human" checks* (`humanCheck`: known services, or a `captcha` path) are never read or
+    pressed: the read says it is the person's own step.
+  - *Ducter's mark.* A script checks a random mark before it runs, since a world's number can come to
+    name another world once its document has gone.
+- **Several steps in one call (D1186, `browser_do`):** at most 8 of click, type, select, press,
+  scroll and wait_for (words on the page, up to 10 s), each through the same function, with the same
+  checks, as its single tool. It stops at the first step that fails or is refused, and once a step
+  opens a page or a tab, a dialog or a download; the answer says what each step did, how many were not done, and what
+  is on screen. It never takes a script.
+- **How well it does** is measured by `packages/core/eval/browser` (15 tasks on made-up pages, a cheap
+  model, scored by what the pages' server got): research/330. Run it for any change to these tools.
 - **Runner (`browser.ts`):** on Linux (or `DUCTER_BROWSER_DRIVER=ducter`) a browser place's
   sidecar is the `ducter` driver: no stdio MCP, `ducterBrowserBrief`, the clean per-harness
   setup as for other browser places, no Codex Computer Use rules. Not ready: the task can't

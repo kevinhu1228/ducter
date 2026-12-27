@@ -548,6 +548,7 @@ function HandsetRecordBody({ d, compact }: { d: DecisionState; compact?: boolean
 export function handsetAskEnd(d: DecisionState): string {
   const h = d.handset!;
   const go = (d.resolved?.option ?? d.pending) === "go";
+  if (d.resolved?.by === "said") return t("handset.ask.said", shownDeviceName(A.reach?.clients.find((c) => c.id === h.device)?.name ?? h.name ?? "")); // D1189: their own words were the yes
   if (h.kind === "record") return t(go ? "handset.record.on" : d.resolved?.by === "default" ? "handset.record.gave_up" : "handset.record.skipped");
   return t(`${h.kind === "setup" ? "handset.setup" : "handset.ask"}.${go ? "go" : "hold"}`);
 }

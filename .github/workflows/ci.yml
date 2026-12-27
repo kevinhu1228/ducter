@@ -45,6 +45,7 @@ jobs:
       desktop: ${{ steps.look.outputs.desktop }}
       android: ${{ steps.look.outputs.android }}
       link: ${{ steps.look.outputs.link }}
+      browser: ${{ steps.look.outputs.browser }}
     steps:
       - uses: actions/checkout@v5
       - id: look
@@ -136,6 +137,27 @@ jobs:
       - env:
           LINK_FAULTS: all
         run: bun test --timeout 20000 packages/cli/test/link-faults.test.ts
+
+  # Another site's frame in a real Chrome, the runner's own, on pages the test serves (D1186): half a minute,
+  # only where Ducter's browser or its fills change, and for a release. No fake has frames in a process apart.
+  browser:
+    name: browser frames
+    needs: what
+    if: ${{ needs.what.outputs.browser == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: bun install --frozen-lockfile
+      # Without a Chrome the tests skip themselves, and a job that ran none would be green.
+      - run: |
+          test -x "$DUCTER_TEST_CHROME"
+          bun test --timeout 45000 packages/core/test/browser-frames-chrome.test.ts
+        env:
+          DUCTER_TEST_CHROME: /opt/google/chrome/chrome
 
   go:
     name: desktop (Go)

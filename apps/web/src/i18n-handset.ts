@@ -76,6 +76,7 @@ export const handset: { zh: Record<string, string>; en: Record<string, string> }
     "handset.ask.away": "现在连不上 %s：借给它以后，手机连上就开始。",
     "handset.ask.go": "借给它",
     "handset.ask.hold": "不借",
+    "handset.ask.said": "按你说的，借用了你的 %s",
     // D247: a task needs a phone; the person's Android app is connected but 用这台手机 isn't on yet.
     "handset.setup.title": "「%s」要用你的 %s",
     "handset.setup.line": "要用你的 %s",
@@ -184,6 +185,7 @@ export const handset: { zh: Record<string, string>; en: Record<string, string> }
     "handset.ask.away": "Can't reach %s right now: lend it, and it starts when the phone connects.",
     "handset.ask.go": "Lend it",
     "handset.ask.hold": "Not now",
+    "handset.ask.said": "Borrowed your %s, as you said",
     "handset.setup.title": "“%s” needs your %s",
     "handset.setup.line": "Needs your %s",
     "handset.setup.what": "First turn on Use this phone on %s: Android wants you to flip one switch yourself, about a minute, once. Then it carries on.",

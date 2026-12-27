@@ -1120,6 +1120,7 @@ export function createChannels(deps: ChannelDeps): Channels {
   const onDecision = (e: LogEvent) => {
     const d = e.body as Bodies["decision"];
     if (d.findId) return; // a find's step rides in its note (D165)
+    if (d.handset?.said) return; // D1189: their own words lent it: nothing to answer
     let route: Route | undefined;
     const place = placeNow();
     // D1076: a task's question goes where the person asked for that task (D1033), and only there:

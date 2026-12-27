@@ -283,6 +283,11 @@ install an app on a clean phone, and it uses Ducter's own phone, never yours.
 **When a task wants it**, you get a card: **"Order lunch" wants to borrow your Pixel**, with
 **Not now** and **Lend it**. Nothing happens until you say.
 
+**If you already said so, it doesn't ask again.** Tell Ducter "use the phone in my hand to check when my
+order arrives" and the task borrows it straight away; the conversation says **Borrowed your Pixel, as you
+said**. Those words lend it once, for that task. If it isn't clear that you meant this phone, now, you
+get the card. Sending, paying and deleting still ask every time.
+
 **You don't need to open Ducter on the phone.** While Use this phone is on, the Ducter app keeps a
 quiet connection to your Ducter (a notification, **Use this phone is on**, which you can hide), so
 when you tap **Lend it** on your Mac or anywhere else, the task starts on the phone with Ducter

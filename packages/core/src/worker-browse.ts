@@ -21,7 +21,7 @@ import type { PhoneHost } from "./android/host.ts";
 import { workerPhoneOps } from "./android/remote.ts";
 
 /** D235: the cua-driver tools the home may call on this Mac for a task, and nothing else. */
-const COMPUTER_TOOLS = new Set(["list_apps", "list_windows", "get_window_state", "launch_app", "click", "double_click", "type_text", "press_key", "hotkey", "scroll", "invoke_menu"]);
+const COMPUTER_TOOLS = new Set(["list_apps", "list_windows", "get_window_state", "launch_app", "click", "double_click", "type_text", "press_key", "hotkey", "scroll", "invoke_menu", "end_session"]);
 
 export interface WorkerBrowse {
   /** 上网 here, now (probes again each time). */

@@ -1722,6 +1722,15 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq }: { d: Decisi
         </div>
       </div>
     );
+  // D1189: their own words lent it: one line saying so, never a question they had already answered.
+  if (d.handset && d.resolved?.by === "said")
+    return (
+      <div ref={ref} class="partner askq" id={`d-${d.decisionId}`} data-seq={seq}>
+        <div class="said-after" dir="auto" role="status">
+          {handsetAskEnd(d)}
+        </div>
+      </div>
+    );
   // D238: may this task borrow the person's own phone (one card, no default).
   if (d.handset)
     return (

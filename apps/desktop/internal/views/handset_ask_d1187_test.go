@@ -32,6 +32,13 @@ func TestD1187LendAsk(t *testing.T) {
 			ev("channel", protocol.KindDecision, ask("d_no", "use")),
 			ev("channel", protocol.KindAIMsg, protocol.AIMsg{Text: w("可以用你的 Pixel Fold 打开健身 App 吗？", "May I open the gym app on your Pixel Fold?"), DecisionID: "d_no"}),
 			ev("channel", protocol.KindDecisionResolved, protocol.DecisionResolved{DecisionID: "d_no", Option: "hold", By: "user"}),
+			// D1189: their own words lent it: one line, no question they had already answered.
+			ev("channel", protocol.KindDecision, func() protocol.Decision {
+				d := ask("d_said", "use")
+				d.Question = "lent by their own words"
+				return d
+			}()),
+			ev("channel", protocol.KindDecisionResolved, protocol.DecisionResolved{DecisionID: "d_said", Option: "go", By: "said", Said: "x"}),
 			ev("channel", protocol.KindDecision, ask("d_use", "use")),
 			ev("channel", protocol.KindAIMsg, protocol.AIMsg{Text: w("现在方便了吗？还是想用你的 Pixel Fold 看一眼。", "Is now a better time? I'd still like to look on your Pixel Fold."), DecisionID: "d_use"}),
 		}})
@@ -48,6 +55,9 @@ func TestD1187LendAsk(t *testing.T) {
 			if !hasText(tt, want) {
 				t.Errorf("%s: no %q in %q", lang, want, tt.Texts())
 			}
+		}
+		if !hasText(tt, L.T("handset.ask.said", "Pixel Fold")) || hasText(tt, "lent by their own words") {
+			t.Errorf("%s: a loan by their own words isn't its one line: %q", lang, tt.Texts())
 		}
 		if hasText(tt, L.T("decision.hold")) && L.T("decision.hold") != L.T("handset.ask.hold") {
 			t.Errorf("%s: the general Hold is said: %q", lang, tt.Texts())

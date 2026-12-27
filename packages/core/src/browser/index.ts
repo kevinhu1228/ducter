@@ -64,7 +64,7 @@ export interface DucterBrowserOptions extends HostOptions {
   /** D191: a task that fills from Autofill (runs on this browser wherever it can start). */
   wants?: (taskId: string, brief?: string, needs?: TaskNeeds) => boolean;
   /** D436: a D191 Pay Go is open for this task on this site (the only time a press may pay). */
-  mayPay?: (taskId: string, site: string) => boolean;
+  mayPay?: (taskId: string, site: string, frame?: string) => boolean;
   /** D436: the home's media store, for the checkout's picture. */
   media?: () => { put(bytes: Uint8Array, o?: { name?: string }): MediaRef } | undefined;
   /** D505: a sign-in the person already has on another awake computer (the loadout's). */
